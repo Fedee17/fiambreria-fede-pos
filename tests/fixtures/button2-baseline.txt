@@ -1,0 +1,28 @@
+  const finalizeSaleN = async (selectedOption) => {
+    if (!activeSale || !pendingPayment || fiscalProcessing) return;
+    setFiscalProcessing(true);
+    setFiscalError("");
+    const transactionId = `${pendingPayment.transactionBaseId}-n`;
+    try {
+      const transaction = await runSaleSQLiteTransaction({
+        transactionId,
+        processedTransactions: processedSaleTransactions.current,
+        work: async () => buildSaleFinalizationN({
+          sale: activeSale,
+          products,
+          paymentResult: pendingPayment,
+          selectedOption,
+          transactionId,
+          createMovement,
+          roundStock,
+          numberFormat,
+        }),
+      });
+      if (!transaction.duplicate) applyFinalizedSaleResult(transaction.result);
+    } catch (error) {
+      setFiscalError(userFacingErrorMessage(error, "No pudimos registrar el cobro. Intentá nuevamente."));
+    } finally {
+      setFiscalProcessing(false);
+    }
+  };
+

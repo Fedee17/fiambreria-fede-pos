@@ -1,0 +1,89 @@
+# Dependencies
+node_modules/
+
+# Build output and generated artifacts
+dist/
+build/
+builds/
+out/
+coverage/
+.cache/
+.vite/
+*.tsbuildinfo
+
+# Environment files and secrets
+.env
+.env.*
+*.env
+*.env.*
+credentials/
+credentials.*
+*credentials*.json
+*service-account*.json
+secrets/
+*.secret
+*.secrets
+*token*.txt
+
+# Private keys and certificates
+*.key
+*.pem
+*.p12
+*.pfx
+*.crt
+*.cer
+*.der
+*.p7b
+*.p7c
+*.jks
+*.keystore
+
+# Local databases and journals
+*.sqlite
+*.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.db
+*.db-wal
+*.db-shm
+
+# Electron local user data
+userData/
+electron-user-data/
+.electron-user-data/
+
+# Backups, exports, diagnostics, logs and temporary files
+backups/
+backup/
+exports/
+export/
+diagnostics/
+diagnostic/
+logs/
+*.log
+*.bak
+*.backup
+*.dump
+*.tmp
+*.temp
+*.swp
+*.swo
+*.orig
+*.rej
+~$*
+.DS_Store
+Thumbs.db
+
+# Potentially real commercial, personal or fiscal data
+private-data/
+sensitive-data/
+customer-data/
+client-data/
+fiscal-data/
+tax-data/
+local-imports/
+generic-products.local.json
+*.xls
+*.xlsx
+inventario.xls
+src/data/inventorySeed.js
