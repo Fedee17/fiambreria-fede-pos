@@ -1914,9 +1914,28 @@ export function App() {
     }
   };
 
-  const onAdjustment = (product, type, qty, reason, owner) => {
+  const onAdjustment = async (product, type, qty, reason, owner) => {
     const config = adjustmentTypes.find((item) => item.key === type);
     const sign = config?.direction === "out" ? -1 : 1;
+    if (isDesktopRuntime() && masterDataSource.stockMovements?.adjust) {
+      try {
+        await masterDataSource.stockMovements.adjust({
+          id: `stock-adjustment-${crypto.randomUUID()}`,
+          productId: product.id,
+          quantity: qty * sign,
+          reason,
+          ownerName: owner,
+          type: `Ajuste: ${config?.label ?? type}`,
+        });
+        const refreshed = await masterDataSource.bootstrap();
+        setProducts(refreshed.products);
+        setMovements(refreshed.movements ?? []);
+        setNotice("Ajuste registrado");
+      } catch (error) {
+        setNotice(userFacingErrorMessage(error, "No pudimos registrar el ajuste de stock."));
+      }
+      return;
+    }
     let movement = null;
     setProducts((current) => current.map((item) => {
       if (item.id !== product.id) return item;

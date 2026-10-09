@@ -290,12 +290,48 @@ test("supplier repository validates CUIT, toggles active state and protects purc
   assert.throws(() => db.prepare("INSERT INTO purchases (id, supplier, supplier_id, supplier_name_snapshot, status, total_cents, created_at, updated_at) VALUES ('bad-supplier', 'Bad', 'missing', 'Bad', 'draft', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')").run(), /FOREIGN KEY/);
 }));
 
+test("stock adjustments persist once and reject invalid quantities without side effects", () => withDatabase((_db, repositories, services) => {
+  const product = repositories.products.save(baseProduct({ id: "adjust-product", internalCode: "701", name: "TEST Ajuste", stock: 5 }));
+  const payload = {
+    id: "adjustment-1",
+    productId: product.id,
+    quantity: 2,
+    reason: "Conteo de prueba",
+    ownerName: "Fede",
+    type: "Ajuste: Inventario inicial",
+  };
+
+  const first = services.stock.registerAdjustment(payload);
+  assert.equal(first.duplicate, false);
+  assert.equal(first.product.stock, 7);
+  assert.equal(first.movement.note, "Conteo de prueba");
+
+  const duplicate = services.stock.registerAdjustment(payload);
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(repositories.products.get(product.id).stock, 7);
+  assert.equal(repositories.stockMovements.list({ productId: product.id }).length, 1);
+  assert.throws(() => services.stock.registerAdjustment({ ...payload, quantity: 1 }), /otros datos/);
+
+  const removal = services.stock.registerAdjustment({ ...payload, id: "adjustment-2", quantity: -1, reason: "Merma de prueba", type: "Ajuste: Merma" });
+  assert.equal(removal.product.stock, 6);
+  assert.equal(removal.movement.quantity, -1);
+
+  assert.throws(() => services.stock.registerAdjustment({ ...payload, id: "adjustment-fraction", quantity: 0.5 }), /cantidades enteras/);
+  assert.equal(repositories.products.get(product.id).stock, 6);
+  assert.equal(repositories.stockMovements.list({ productId: product.id }).length, 2);
+
+  const noStock = repositories.products.save(baseProduct({ id: "adjust-no-stock", internalCode: "702", name: "TEST Sin stock", controlsStock: false }));
+  assert.throws(() => services.stock.registerAdjustment({ ...payload, id: "adjustment-no-stock", productId: noStock.id }), /no controla stock/);
+  assert.equal(repositories.stockMovements.list({ productId: noStock.id }).length, 0);
+}));
+
 test("repository IPC rejects invalid payloads before reaching SQL", () => withDatabase((db) => {
   const handlers = new Map();
   const fakeIpcMain = { handle: (channel, handler) => handlers.set(channel, handler) };
   registerRepositoryIpcHandlers(fakeIpcMain, db);
   assert.ok(handlers.has("repositories:products:save"));
   assert.ok(handlers.has("repositories:suppliers:save"));
+  assert.ok(handlers.has("repositories:stockMovements:adjust"));
   assert.throws(
     () => handlers.get("repositories:products:save")({}, null),
     /product must be an object/,
@@ -307,5 +343,9 @@ test("repository IPC rejects invalid payloads before reaching SQL", () => withDa
   assert.throws(
     () => handlers.get("repositories:suppliers:save")({}, null),
     /supplier must be an object/,
+  );
+  assert.throws(
+    () => handlers.get("repositories:stockMovements:adjust")({}, null),
+    /adjustment must be an object/,
   );
 }));

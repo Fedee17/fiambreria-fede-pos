@@ -91,6 +91,11 @@ export function registerRepositoryIpcHandlers(ipcMain, database) {
     const { repositories } = context();
     return repositories.stockMovements.list(optionalQuery(query));
   });
+  ipcMain.handle("repositories:stockMovements:adjust", (_event, adjustment, ...extra) => {
+    assertNoExtraArgs(extra);
+    const { services } = context();
+    return services.stock.registerAdjustment(assertPlainObject(adjustment, "adjustment"));
+  });
   ipcMain.handle("repositories:suppliers:list", (_event, query, ...extra) => {
     assertNoExtraArgs(extra);
     const { repositories } = context();

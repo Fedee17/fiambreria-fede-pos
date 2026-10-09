@@ -124,6 +124,7 @@ export function createDesktopMasterDataSource() {
     },
     stockMovements: {
       list: (query) => api.repositories.stockMovements.list(query),
+      adjust: (adjustment) => api.repositories.stockMovements.adjust(adjustment),
     },
     diagnostics: () => api.system.getCustomerBackupStatus(),
     technicalDiagnostics: () => api.system.getTechnicalDiagnostics(),

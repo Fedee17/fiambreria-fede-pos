@@ -12,6 +12,7 @@ function rowToMovement(row) {
     stockBefore: milliToQuantity(row.stock_before_milli),
     stockAfter: milliToQuantity(row.stock_after_milli),
     reason: row.reason,
+    note: row.reason,
     origin: row.origin,
     sourceDocumentId: row.source_document_id,
     ownerId: row.owner_id,
