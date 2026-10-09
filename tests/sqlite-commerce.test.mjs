@@ -168,6 +168,35 @@ test("commercial repositories and services preserve exact values and transaction
   assert.equal(duplicate.duplicate, true);
   assert.equal(repositories.products.get(product.id).stock, 0.1);
 
+  assert.throws(() => services.sales.finalizeCommercialSale({
+    id: "sale-1",
+    ownerName: "Fede",
+    idempotencyKey: "idem-sale-1-repeated-id",
+    items: [{ productId: product.id, quantity: 0.1, unitPrice: 1.1 }],
+    payments: [{ method: "cash", amount: 0.11 }],
+  }), /ya fue finalizada/);
+  assert.equal(repositories.products.get(product.id).stock, 0.1);
+  assert.equal(repositories.sales.get("sale-1").idempotencyKey, "idem-sale-1");
+
+  const inconsistentProduct = repositories.products.save(baseProduct({ id: "prod-inconsistent-sale", internalCode: "17", name: "Venta inconsistente", stock: 4 }));
+  assert.throws(() => services.sales.finalizeCommercialSale({
+    id: "sale-inconsistent",
+    ownerName: "Fede",
+    idempotencyKey: "idem-sale-inconsistent",
+    items: [{ productId: inconsistentProduct.id, quantity: 2, unitPrice: 10, total: 19 }],
+    payments: [{ method: "cash", amount: 19 }],
+  }), /total del producto/);
+  assert.throws(() => services.sales.finalizeCommercialSale({
+    id: "sale-inconsistent",
+    ownerName: "Fede",
+    idempotencyKey: "idem-sale-inconsistent",
+    items: [{ productId: inconsistentProduct.id, quantity: 2, unitPrice: 10 }],
+    payments: [{ method: "cash", amount: 19 }],
+  }), /importes del pago/);
+  assert.equal(repositories.sales.get("sale-inconsistent"), null);
+  assert.equal(repositories.products.get(inconsistentProduct.id).stock, 4);
+  assert.equal(repositories.stockMovements.list({ productId: inconsistentProduct.id }).length, 0);
+
   const lowStock = repositories.products.save(baseProduct({ id: "prod-low", internalCode: "14", name: "Stock bajo", stock: 1 }));
   services.sales.finalizeCommercialSale({
     id: "sale-negative",
