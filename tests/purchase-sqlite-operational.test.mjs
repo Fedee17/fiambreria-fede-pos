@@ -220,6 +220,21 @@ test("purchase validation rejects repeated product lines and item ids without ch
   assert.equal(repositories.products.get(kg.id).stock, 1.5);
 }));
 
+test("purchase validation reconciles calculated and declared totals before writing", () => withDatabase(({ repositories, services }) => {
+  const { unit } = seedBase(repositories, services);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ total: 299.99 })), /total calculado/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ declaredTotal: "299,99" })), /total declarado/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ declaredTotal: "-300,00" })), /no puede ser negativo/);
+  assert.equal(repositories.purchases.list().length, 0);
+  assert.equal(repositories.stockMovements.list().length, 0);
+  assert.equal(repositories.products.get(unit.id).stock, 0);
+
+  const confirmed = services.purchases.confirmPurchase(confirmPayload({ total: 300, declaredTotal: "300,00" }));
+  assert.equal(confirmed.purchase.total, 300);
+  assert.equal(repositories.products.get(unit.id).stock, 2);
+  assert.equal(repositories.stockMovements.list({ productId: unit.id }).length, 1);
+}));
+
 test("purchase duplicate prevention works through service, idempotency and SQLite unique indexes", () => withDatabase(({ db, repositories, services }) => {
   seedBase(repositories, services);
   const first = services.purchases.confirmPurchase(confirmPayload());

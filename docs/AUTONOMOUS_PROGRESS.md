@@ -2,11 +2,11 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 3 — Líneas duplicadas en Compras (2026-10-09).
+Checkpoint 4 — Conciliación de totales en Compras (2026-10-09).
 
-- La confirmación rechaza el mismo producto en más de una línea para evitar que dos cálculos basados en el mismo stock inicial se pisen.
-- También rechaza identificadores de ítem repetidos y reutilizar el ID de una compra ya confirmada con otra clave.
-- Los rechazos ocurren antes de persistir compra, actualizar costos/precios o generar movimientos.
+- El proceso principal recalcula el total en centavos y lo compara con el total enviado por la UI.
+- Si el operador completó `Total declarado`, también debe coincidir exactamente con la suma de los ítems.
+- Valores inválidos, negativos o diferentes se rechazan antes de persistir compra, stock, costos, precios o movimientos.
 - Se preservó sin cambios el bloque protegido del botón 2.
 - PR borrador: <https://github.com/Fedee17/fiambreria-fede-pos/pull/1>.
 
@@ -18,12 +18,14 @@ Checkpoint 3 — Líneas duplicadas en Compras (2026-10-09).
 - Checkpoint 2 publicable: `npm test` (84 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - Checkpoint 3 focalizado: `node --test tests/purchase-sqlite-operational.test.mjs tests/sqlite-commerce.test.mjs` (20 aprobadas).
 - Checkpoint 3 publicable: `npm test` (85 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
+- Checkpoint 4 focalizado: `node --test tests/purchase-sqlite-operational.test.mjs` (13 aprobadas).
+- Checkpoint 4 publicable: `npm test` (86 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - `npm run electron:preview:temp`: no inició porque el host no tiene `chrome-sandbox` con propietario root y modo 4755; no se deshabilitó el sandbox.
 
 ## Próximo trabajo
 
-- Revisar consistencia del total declarado de Compras contra el total calculado antes de confirmar.
-- Continuar con Productos y Proveedores, priorizando persistencia y mensajes de error verificables.
+- Revisar Productos y Proveedores, priorizando validaciones de persistencia y mensajes de error verificables.
+- Auditar límites numéricos agregados en ventas y compras para evitar desbordes de enteros seguros.
 
 ## Bloqueos
 

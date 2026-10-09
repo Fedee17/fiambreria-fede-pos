@@ -118,6 +118,25 @@ export function createPurchaseService(database, repositories, backupService) {
     if (new Set(itemIds).size !== itemIds.length) throw new Error("Hay ítems repetidos en la compra. Volvé a agregarlos antes de confirmar.");
     const totalCents = preparedItems.reduce((sum, item) => sum + item.subtotalCents, 0);
     if (totalCents < 0) throw new Error("El total no puede ser negativo.");
+    if (purchase.total != null && purchase.total !== "") {
+      let suppliedTotalCents;
+      try {
+        suppliedTotalCents = moneyToCents(purchase.total, "purchase.total");
+      } catch {
+        throw new Error("El total calculado de la compra no es válido.");
+      }
+      if (suppliedTotalCents !== totalCents) throw new Error("El total calculado de la compra no coincide con sus ítems.");
+    }
+    if (purchase.declaredTotal != null && String(purchase.declaredTotal).trim() !== "") {
+      if (String(purchase.declaredTotal).trim().startsWith("-")) throw new Error("El total declarado no puede ser negativo.");
+      let declaredTotalCents;
+      try {
+        declaredTotalCents = moneyToCents(purchase.declaredTotal, "purchase.declaredTotal");
+      } catch {
+        throw new Error("Ingresá un total declarado válido.");
+      }
+      if (declaredTotalCents !== totalCents) throw new Error("El total de los ítems no coincide con el total declarado del comprobante.");
+    }
     const owner = purchase.ownerName || purchase.owner ? repositories.owners.ensureByName(purchase.ownerName ?? purchase.owner) : null;
     return {
       id,
