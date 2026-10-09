@@ -2,11 +2,11 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 4 — Conciliación de totales en Compras (2026-10-09).
+Checkpoint 5 — Trazabilidad de stock al editar Productos (2026-10-09).
 
-- El proceso principal recalcula el total en centavos y lo compara con el total enviado por la UI.
-- Si el operador completó `Total declarado`, también debe coincidir exactamente con la suma de los ítems.
-- Valores inválidos, negativos o diferentes se rechazan antes de persistir compra, stock, costos, precios o movimientos.
+- Las ediciones de catálogo preservan el stock actual persistido y no aceptan reemplazarlo desde el renderer.
+- La existencia sólo cambia por ventas, compras o ajustes con movimiento auditable.
+- Un producto con stock negativo permitido por la política de ventas puede editar sus datos sin que falle la validación del catálogo.
 - Se preservó sin cambios el bloque protegido del botón 2.
 - PR borrador: <https://github.com/Fedee17/fiambreria-fede-pos/pull/1>.
 
@@ -20,12 +20,14 @@ Checkpoint 4 — Conciliación de totales en Compras (2026-10-09).
 - Checkpoint 3 publicable: `npm test` (85 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - Checkpoint 4 focalizado: `node --test tests/purchase-sqlite-operational.test.mjs` (13 aprobadas).
 - Checkpoint 4 publicable: `npm test` (86 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
+- Checkpoint 5 focalizado: `node --test tests/sqlite-commerce.test.mjs tests/master-data-sqlite.test.mjs` (23 aprobadas).
+- Checkpoint 5 publicable: `npm test` (87 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - `npm run electron:preview:temp`: no inició porque el host no tiene `chrome-sandbox` con propietario root y modo 4755; no se deshabilitó el sandbox.
 
 ## Próximo trabajo
 
-- Revisar Productos y Proveedores, priorizando validaciones de persistencia y mensajes de error verificables.
-- Auditar límites numéricos agregados en ventas y compras para evitar desbordes de enteros seguros.
+- Revisar el cambio entre productos con/sin control de stock para evitar perder una existencia no nula sin ajuste previo.
+- Mejorar mensajes de validación de Productos y Proveedores que todavía llegan en inglés desde repositorios.
 
 ## Bloqueos
 

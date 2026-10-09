@@ -79,10 +79,15 @@ export function createProductRepository(database) {
     },
     save(product) {
       const at = nowIso();
-      const id = optionalString(product.id) ?? `product-${Date.now()}`;
+      const requestedId = optionalString(product.id);
+      const id = requestedId ?? `product-${Date.now()}`;
+      const existing = requestedId ? getById.get(requestedId) : null;
       const unitType = assertAllowed(product.unitType ?? "unit", ["unit", "kg", "variable"], "product.unitType");
       const controlsStock = unitType !== "variable" && product.controlsStock !== false;
-      const stockMilli = controlsStock ? quantityToMilli(product.stock ?? 0, "product.stock") : null;
+      const keptStock = existing?.controls_stock === 1 ? existing.stock_quantity_milli : null;
+      const keptImportedStock = existing?.controls_stock === 1 ? existing.imported_stock_quantity_milli : null;
+      const stockMilli = controlsStock ? (keptStock ?? quantityToMilli(product.stock ?? 0, "product.stock")) : null;
+      const importedStockMilli = controlsStock ? (keptImportedStock ?? quantityToMilli(product.importedStock ?? 0, "product.importedStock")) : null;
       database.prepare(`
         INSERT INTO products (
           id, internal_code, barcode, name, category, unit_type, sale_price_cents,
@@ -125,7 +130,7 @@ export function createProductRepository(database) {
         gainPercentToBasisPoints(product.gainPercent, "product.gainPercent"),
         optionalString(product.priceAutoUpdatedAt),
         stockMilli,
-        controlsStock ? quantityToMilli(product.importedStock ?? 0, "product.importedStock") : null,
+        importedStockMilli,
         quantityToMilli(product.stockMin, "product.stockMin"),
         booleanToInteger(controlsStock),
         booleanToInteger(product.isGeneric || unitType === "variable"),

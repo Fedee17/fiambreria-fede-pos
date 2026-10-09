@@ -325,6 +325,20 @@ test("stock adjustments persist once and reject invalid quantities without side 
   assert.equal(repositories.stockMovements.list({ productId: noStock.id }).length, 0);
 }));
 
+test("catalog edits preserve persisted stock and cannot bypass stock movements", () => withDatabase((_db, repositories, services) => {
+  const product = repositories.products.save(baseProduct({ id: "catalog-stock", internalCode: "703", name: "TEST Catálogo", stock: 5 }));
+  const edited = services.products.saveProduct({ ...product, name: "TEST Catálogo editado", stock: 999 });
+  assert.equal(edited.name, "TEST Catálogo editado");
+  assert.equal(edited.stock, 5);
+  assert.equal(repositories.stockMovements.list({ productId: product.id }).length, 0);
+
+  repositories.products.setStockAndCost(product.id, -1000, repositories.products.getRow(product.id).average_cost_micros);
+  const negativeEdited = services.products.saveProduct({ ...repositories.products.get(product.id), name: "TEST Catálogo negativo" });
+  assert.equal(negativeEdited.name, "TEST Catálogo negativo");
+  assert.equal(negativeEdited.stock, -1);
+  assert.equal(repositories.stockMovements.list({ productId: product.id }).length, 0);
+}));
+
 test("repository IPC rejects invalid payloads before reaching SQL", () => withDatabase((db) => {
   const handlers = new Map();
   const fakeIpcMain = { handle: (channel, handler) => handlers.set(channel, handler) };
