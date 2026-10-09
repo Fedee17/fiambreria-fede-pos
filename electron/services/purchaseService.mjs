@@ -27,6 +27,7 @@ function requireActiveSupplier(repositories, supplierId) {
 }
 
 function validateItem(repositories, item, index, purchaseId) {
+  if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("El ítem de la compra no es válido.");
   const product = repositories.products.getRow(item.productId);
   if (!product) throw new Error("El producto seleccionado no existe.");
   if (product.active !== 1) throw new Error("El producto seleccionado está inactivo.");
@@ -62,8 +63,10 @@ function validateItem(repositories, item, index, purchaseId) {
   if (priceManaged && gainPercentBasisPoints === null) throw new Error("Completá Ganancia sobre costo (%) para cada producto.");
   const salePriceBeforeCents = priceManaged ? product.sale_price_cents : null;
   const salePriceAfterCents = priceManaged ? salePriceCentsFromCostAndGain(costForAverageMicros, gainPercentBasisPoints) : null;
+  const id = String(item.id ?? `${purchaseId}-item-${index + 1}`).trim();
+  if (!id) throw new Error("Falta el identificador de un ítem de la compra.");
   return {
-    id: item.id ?? `${purchaseId}-item-${index + 1}`,
+    id,
     product,
     productId: product.id,
     internalCode: product.internal_code,
@@ -87,7 +90,7 @@ function validateItem(repositories, item, index, purchaseId) {
     stockAfterMilli,
     averageCostBeforeMicros,
     averageCostAfterMicros,
-    stockMovementId: controlsStock ? `${purchaseId}-stock-${item.id ?? index + 1}` : null,
+    stockMovementId: controlsStock ? `${purchaseId}-stock-${id}` : null,
     controlsStock,
     priceManaged,
   };
@@ -97,6 +100,7 @@ export function createPurchaseService(database, repositories, backupService) {
   function preparePurchase(purchase) {
     if (!purchase || typeof purchase !== "object") throw new Error("La compra no es válida.");
     const id = String(purchase.id ?? `purchase-${randomUUID()}`).trim();
+    if (!id) throw new Error("Falta el identificador de la compra.");
     const idempotencyKey = String(purchase.idempotencyKey ?? purchase.idempotency_key ?? "").trim();
     if (!idempotencyKey) throw new Error("Falta la clave de idempotencia de la compra.");
     const supplier = requireActiveSupplier(repositories, purchase.supplierId);
@@ -105,7 +109,13 @@ export function createPurchaseService(database, repositories, backupService) {
     if (!documentDate) throw new Error("Ingresá la fecha del comprobante.");
     const items = Array.isArray(purchase.items) ? purchase.items : [];
     if (!items.length) throw new Error("Agregá al menos un producto.");
+    if (items.length > 500) throw new Error("La compra supera el máximo de 500 ítems.");
+    if (items.some((item) => !item || typeof item !== "object" || Array.isArray(item))) throw new Error("El ítem de la compra no es válido.");
+    const productIds = items.map((item) => String(item?.productId ?? "").trim());
+    if (new Set(productIds).size !== productIds.length) throw new Error("Unificá las líneas repetidas del mismo producto antes de confirmar.");
     const preparedItems = items.map((item, index) => validateItem(repositories, item, index, id));
+    const itemIds = preparedItems.map((item) => item.id);
+    if (new Set(itemIds).size !== itemIds.length) throw new Error("Hay ítems repetidos en la compra. Volvé a agregarlos antes de confirmar.");
     const totalCents = preparedItems.reduce((sum, item) => sum + item.subtotalCents, 0);
     if (totalCents < 0) throw new Error("El total no puede ser negativo.");
     const owner = purchase.ownerName || purchase.owner ? repositories.owners.ensureByName(purchase.ownerName ?? purchase.owner) : null;
@@ -141,6 +151,8 @@ export function createPurchaseService(database, repositories, backupService) {
     const existing = repositories.purchases.getByIdempotencyKey(purchase?.idempotencyKey);
     if (existing) return { duplicate: true, purchase: repositories.purchases.getComplete(existing.id) };
     const prepared = preparePurchase(purchase);
+    const existingId = repositories.purchases.get(prepared.id);
+    if (existingId?.status === "confirmed") throw new Error("La compra ya fue confirmada.");
     const duplicate = repositories.purchases.findDuplicate({
       supplierId: prepared.supplier.id,
       documentTypeCode: prepared.document.documentTypeCode,

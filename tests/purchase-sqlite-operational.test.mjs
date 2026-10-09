@@ -198,6 +198,28 @@ test("purchase validation rejects invalid supplier, product, quantity, cost and 
   assert.equal(repositories.products.get(unit.id).salePrice, 500);
 }));
 
+test("purchase validation rejects repeated product lines and item ids without changing stock", () => withDatabase(({ repositories, services }) => {
+  const { unit, kg } = seedBase(repositories, services);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({
+    items: [
+      { id: "line-a", productId: unit.id, quantity: 1, cost: 100, gainPercent: 40 },
+      { id: "line-b", productId: unit.id, quantity: 2, cost: 120, gainPercent: 40 },
+    ],
+  })), /Unificá las líneas repetidas/);
+
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({
+    items: [
+      { id: "same-line", productId: unit.id, quantity: 1, cost: 100, gainPercent: 40 },
+      { id: "same-line", productId: kg.id, quantity: 0.5, cost: 1200, gainPercent: 25 },
+    ],
+  })), /ítems repetidos/);
+
+  assert.equal(repositories.purchases.list().length, 0);
+  assert.equal(repositories.stockMovements.list().length, 0);
+  assert.equal(repositories.products.get(unit.id).stock, 0);
+  assert.equal(repositories.products.get(kg.id).stock, 1.5);
+}));
+
 test("purchase duplicate prevention works through service, idempotency and SQLite unique indexes", () => withDatabase(({ db, repositories, services }) => {
   seedBase(repositories, services);
   const first = services.purchases.confirmPurchase(confirmPayload());
@@ -206,6 +228,8 @@ test("purchase duplicate prevention works through service, idempotency and SQLit
   assert.equal(repeat.purchase.id, first.purchase.id);
   assert.equal(repositories.products.get("prod-unit").stock, 2);
   assert.equal(repositories.products.get("prod-unit").salePrice, 210);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ id: "purchase-1", idempotencyKey: "idem-reused-purchase-id", point: "5", number: "4321" })), /ya fue confirmada/);
+  assert.equal(repositories.products.get("prod-unit").stock, 2);
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ id: "purchase-dup", idempotencyKey: "idem-dup", point: "00004", number: "00001234" })), /Ya existe una compra/);
   assert.throws(() => db.prepare(`
     INSERT INTO purchases (
