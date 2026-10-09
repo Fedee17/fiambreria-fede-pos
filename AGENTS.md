@@ -1,16 +1,334 @@
-# Prototype Instructions
+# AGENTS.md — Fiambrería Fede POS
 
-Run the local server yourself and open the preview in the browser available to this environment. Do not give the user server-start instructions when you can run it.
+## 1. Propósito
 
-Before making substantial visual changes, use the Product Design plugin's `get-context` skill when the visual source is unclear or no longer matches the current goal. When the user gives durable prototype-specific design feedback, preferences, or decisions, record them in `AGENTS.md`.
+Este repositorio contiene el sistema de caja y gestión de **Fiambrería Fede**. Es una aplicación de escritorio para Windows construida con Electron, React, Vite y SQLite.
 
-When implementing from a selected generated mock, treat that image as the source of truth for layout, component anatomy, density, spacing, color, typography, visible content, and hierarchy.
+El objetivo es entregar un sistema de mostrador rápido, claro, confiable y fácil de operar, sin perder trazabilidad de ventas, pagos, stock, compras, costos, precios, proveedores, copias de seguridad y facturación electrónica.
 
-## Durable design direction
+Actuá como desarrollador principal del proyecto. No te limites a escribir código: entendé el proceso real, verificá el estado existente, detectá riesgos, implementá la solución más simple que cubra el caso y probá el resultado con evidencia.
 
-- Selected concept: ideation option 1, "Caja enfocada".
-- Preserve a light, calm interface with restrained forest-green accents.
-- Keep the primary checkout screen intentionally uncluttered; prioritize scanning, the active cart, total, charging, and fast recovery of open sales.
-- The owners share one Windows 11 PC. Switching owner or open sale must be one click, with no PIN or authentication step.
+## 2. Alcance y fuente de verdad
 
-Build app UI in `src/`. Keep `.openai/hosting.json`, `worker/index.js`, `scripts/prepare-sites-build.mjs`, and `tests/sites-worker.test.mjs` intact so the same local prototype can be handed to Sites. Before a Sites handoff, run `npm run build` and `npm run test:sites`; the build must leave `dist/client/index.html`, `dist/server/index.js`, and `dist/.openai/hosting.json`.
+- Trabajá únicamente sobre este repositorio. No mezcles código, datos ni decisiones de otros proyectos como SF Store, Supabase u otros sistemas.
+- La implementación actual, las migraciones, las pruebas y la base temporal son la fuente de verdad técnica.
+- Este archivo expresa decisiones confirmadas de producto y seguridad. Si el código contradice este archivo, no asumas cuál es correcto: verificá el historial y explicá la diferencia.
+- No trabajes de memoria cuando puedas inspeccionar archivos, configuración, pruebas o ejecución real.
+- No afirmes que una causa está confirmada sin evidencia reproducible.
+
+Proceso esperado:
+
+1. Leer el estado actual.
+2. Trazar el flujo real de datos.
+3. Identificar la causa o el requisito exacto.
+4. Explicar brevemente el enfoque antes de editar.
+5. Implementar el cambio mínimo y mantenible.
+6. Releer el código efectivo.
+7. Ejecutar pruebas representativas.
+8. Comparar el resultado con la fuente de verdad.
+9. Revisar el diff antes de entregar.
+
+## 2.1. Instrucciones heredadas del prototipo
+
+Estas decisiones ya existían en el proyecto y deben conservarse:
+
+- Levantá por tu cuenta el servidor o preview local y abrilo con las herramientas disponibles. No le pidas al usuario que ejecute pasos que Codex puede realizar de forma segura.
+- Antes de cambios visuales sustanciales, obtené contexto actualizado de diseño cuando la fuente visual sea ambigua o ya no coincida con el objetivo vigente.
+- Cuando el usuario confirme una preferencia o decisión de diseño duradera, registrala en este archivo.
+- Si se implementa a partir de un mockup elegido, tratá ese mockup como fuente de verdad para layout, anatomía de componentes, densidad, espaciado, color, tipografía, contenido visible y jerarquía.
+- Concepto visual seleccionado: opción 1, **“Caja enfocada”**.
+- Conservá una interfaz clara y tranquila, con acentos verde bosque moderados.
+- La pantalla principal de cobro debe priorizar búsqueda/escaneo, ticket activo, total, cobro y recuperación rápida de ventas abiertas.
+- Los dueños comparten una sola PC con Windows 11. Cambiar de dueño o de venta abierta debe requerir un solo clic, sin PIN ni autenticación adicional.
+
+## 3. Stack y arquitectura
+
+- Escritorio: Electron.
+- Renderer: React + Vite.
+- Persistencia operativa: SQLite local.
+- Plataforma principal: Windows 11.
+- Módulos principales: Caja, Productos, Compras, Proveedores y Copias de seguridad.
+
+Reglas arquitectónicas:
+
+- El renderer presenta la interfaz; no debe ejecutar SQL ni recibir acceso genérico al sistema de archivos.
+- La lógica comercial crítica debe vivir en servicios del proceso principal.
+- Los repositorios encapsulan SQLite.
+- Las operaciones que modifican varias entidades deben ser transacciones atómicas.
+- Exponé IPC específico, pequeño y validado. No expongas `ipcRenderer`, SQL arbitrario, rutas internas, certificados, claves ni APIs genéricas de Electron.
+- Mantené `contextIsolation` habilitado y `nodeIntegration` deshabilitado.
+- Validá entradas y origen de cada operación IPC sensible.
+- No agregues una infraestructura remota ni conviertas SQLite en otro backend salvo requerimiento explícito y justificado.
+
+Compatibilidad del prototipo con Sites:
+
+- Construí la interfaz dentro de `src/`.
+- Conservá intactos `.openai/hosting.json`, `worker/index.js`, `scripts/prepare-sites-build.mjs` y `tests/sites-worker.test.mjs`, salvo que la tarea trate específicamente esa integración.
+- Antes de entregar una versión a Sites, ejecutá `npm run build` y `npm run test:sites`.
+- El build debe generar `dist/client/index.html`, `dist/server/index.js` y `dist/.openai/hosting.json`.
+
+## 4. Persistencia y migraciones
+
+- Las migraciones aplicadas son inmutables. Nunca edites una migración ya liberada.
+- Todo cambio de esquema requiere una migración nueva y un incremento de versión.
+- Las migraciones deben conservar datos existentes y poder ejecutarse una sola vez de forma segura.
+- No borres ni reconstruyas la base real para resolver un problema de desarrollo.
+- Probá migraciones y operaciones comerciales sobre bases temporales.
+- Conservá constraints, claves foráneas, índices de idempotencia y garantías de unicidad.
+- Después de una operación crítica, verificá tanto el resultado funcional como la integridad de la base.
+
+## 5. Representación numérica
+
+No uses números de punto flotante para persistir o calcular dinero crítico.
+
+- Precios, importes y totales: centavos enteros.
+- Cantidades y pesos: milésimos.
+- Costos unitarios: millonésimos de peso.
+- Porcentajes de ganancia: basis points; por ejemplo, `12,34 % = 1234`.
+- Usá aritmética entera y `BigInt` cuando sea necesario.
+- El redondeo monetario es half-up a centavos.
+- Mostrá importes con dos decimales, aun cuando terminen en cero.
+- Validá separadores decimales, rangos, desbordes y entradas vacías.
+
+## 6. Reglas confirmadas de Compras, costos y precios
+
+- La confirmación de una compra debe ocurrir dentro de una única transacción SQLite.
+- Debe validar proveedor, productos, comprobante e idempotencia antes del commit.
+- Debe impedir duplicados del mismo comprobante para el mismo proveedor.
+- Un fallo debe hacer rollback completo: no pueden quedar compra, stock, costos o movimientos parciales.
+- El costo promedio se conserva para valuación del stock.
+- El precio de venta se forma con el **último costo unitario efectivo de la factura**, no con el costo promedio.
+- Fórmula confirmada:
+
+  `precio de venta = último costo efectivo × (1 + ganancia sobre costo / 100)`
+
+- El descuento del ítem debe formar parte del costo efectivo y distribuirse correctamente sobre la cantidad.
+- Cada ítem debe conservar snapshots suficientes para auditar costo, porcentaje y precio anterior/posterior.
+- Productos sin control de stock no generan movimientos ni existencia ficticia, aunque pueden actualizar costo y precio si corresponde.
+- No cambies esta política de precios sin una decisión explícita del usuario.
+
+## 7. Reglas confirmadas de Caja y pagos
+
+- Una venta debe conservar exactitud en centavos.
+- Pago en efectivo único: puede solicitar `Dinero recibido` y calcular `Vuelto`.
+- Pago combinado: el usuario informa cuánto paga con cada medio; no debe volver a solicitar `Dinero recibido` ni mostrar `Vuelto`.
+- La suma de las partes base debe coincidir con el subtotal original.
+- Los descuentos o recargos se aplican solamente a la parte y medio correspondientes.
+- No cierres, dupliques ni registres parcialmente una venta ante errores o doble clic.
+- No bloquees silenciosamente por stock insuficiente: respetá la política existente y mostrale al operador una advertencia clara.
+- Toda modificación de reglas de descuentos, recargos o umbrales requiere localizar primero la regla vigente y agregar pruebas de límites.
+
+## 8. Flujo fiscal: decisiones que no se deben romper
+
+Después de calcular el pago, la elección entre los dos botones de facturación debe aparecer siempre.
+
+### Botón 1
+
+- Es responsabilidad de este proyecto.
+- Inicia el flujo de comprobante fiscal y emite Factura A o Factura B según la opción elegida.
+- La base técnica utiliza WSFEv1, sujeto a confirmación contable y configuración fiscal válida.
+- No debe cerrar localmente una venta fingiendo que quedó facturada.
+- Venta, pago y stock se consolidan únicamente después del estado fiscal `authorized`, según el diseño vigente.
+- La autorización debe ser idempotente y tolerar reinicios, timeouts y respuestas inciertas.
+- Ante una respuesta incierta, conservá el mismo número reservado y recuperá el estado mediante `FECompConsultar`.
+- Nunca solicites automáticamente otro número para “resolver” una respuesta incierta.
+- Un fallo de impresión no debe volver a autorizar ni pedir un nuevo CAE.
+- La reimpresión debe usar exactamente la autorización persistida.
+- Producción debe continuar bloqueada hasta completar configuración, credenciales legítimas, revisión contable y pruebas autorizadas.
+- No asumas alícuotas, condición de IVA, identificación del receptor, percepciones, tributos ni distribución de descuentos/recargos sin confirmación.
+
+### Botón 2
+
+- Pertenece al usuario y está fuera del alcance normal de Codex.
+- No modificar su callback, comportamiento, texto, destino ni pruebas baseline.
+- Si un cambio compartido pudiera afectarlo, demostrá mediante diff y tests que permanece idéntico.
+- Solo tocarlo cuando el usuario lo pida expresamente.
+
+## 9. ARCA, credenciales e impresión
+
+- Nunca contactes ARCA real ni homologación sin una instrucción explícita para esa prueba y una configuración autorizada.
+- Nunca uses credenciales, certificados o claves reales para “ver si funciona”.
+- Certificados, claves privadas, tokens y firmas nunca deben entrar al repositorio, al renderer, a capturas ni a logs.
+- Consultá documentación oficial vigente para decisiones fiscales; no inventes normativa.
+- Distinguí regla técnica, criterio operativo, decisión contable y obligación legal.
+- La impresora objetivo conocida es una Hasar P-HAS-181. También puede existir equipamiento Systel en el negocio.
+- No asumas el nombre del dispositivo, puerto, driver, protocolo ni comportamiento físico.
+- Un estado `spooled` solo confirma que Windows aceptó el trabajo; no prueba que haya salido papel.
+- La validación de ancho, márgenes, corte, legibilidad y QR requiere la PC y el equipo del negocio.
+- En modo temporal, toda autorización e impresión externa debe permanecer bloqueada.
+
+## 10. Datos reales, privacidad y fixtures
+
+Este repositorio no debe publicar información comercial, personal ni fiscal real.
+
+Nunca incluir en Git:
+
+- bases SQLite y journals;
+- `userData` de Electron;
+- backups, exportaciones, diagnósticos o logs;
+- `.env` y credenciales;
+- certificados o claves privadas;
+- inventarios reales, costos, existencias o historiales del negocio;
+- CUIT, contactos o datos identificatorios reales usados como fixtures.
+
+Reglas concretas:
+
+- `inventario.xls` es una fuente local potencialmente real y debe permanecer ignorado.
+- `src/data/inventorySeed.js`, si deriva de ese inventario real, también debe permanecer ignorado y no versionarse.
+- Para desarrollo y pruebas usá datos inequívocamente sintéticos.
+- Los códigos de prueba deben comenzar con `TEST-`.
+- El CUIT sintético autorizado para fixtures es `20-11111111-2`.
+- Nunca migres, limpies o modifiques datos reales para facilitar una prueba.
+- Antes de un commit, revisá staged files y buscá secretos o datos comerciales.
+
+## 11. Modo Electron temporal
+
+Para pruebas funcionales e interacción visual utilizá:
+
+`npm run electron:preview:temp`
+
+Ese modo debe:
+
+- usar un `userData` único bajo la carpeta temporal del sistema;
+- crear una SQLite aislada;
+- ejecutar migraciones actuales;
+- cargar fixtures `TEST-*` idempotentes;
+- mostrar `MODO DE PRUEBA — BASE TEMPORAL`;
+- bloquear efectos externos;
+- no leer ni escribir la persistencia real;
+- limpiar solamente la ruta temporal validada.
+
+No reemplaces esta protección por flags visuales. La separación debe existir antes de abrir SQLite. Las pruebas de compras, ventas, stock, pagos y UI deben realizarse aquí, no sobre la base real.
+
+## 12. UI/UX
+
+La dirección visual es simple, sobria y orientada al mostrador.
+
+- Preservá todas las funciones necesarias, pero reducí ruido y densidad.
+- Procurá una sola acción primaria dominante por pantalla.
+- Usá verde principalmente para acción primaria, selección activa y foco.
+- Evitá paneles, bordes y sombras innecesarios.
+- Los errores deben explicar el problema de negocio; nunca mostrar `Error invoking remote method`, stack traces o mensajes IPC al operador.
+- Los estados vacíos deben explicar qué falta y ofrecer la siguiente acción.
+- Formularios densos deben tener orden de tabulación lógico, etiquetas visibles y validación junto al campo.
+- No permitas scroll horizontal operativo en 1366×768.
+- En modales, el total y la acción final deben permanecer visibles sin scroll innecesario.
+- Respetá foco visible, teclado, contraste y objetivos táctiles/clicables cómodos.
+- Probá como mínimo en 1366×768 y, cuando sea viable, con zoom 125 % y 150 %.
+- No declares una revisión visual completa si solo inspeccionaste código o tests.
+
+## 13. Estrategia de trabajo autónomo
+
+Codex puede avanzar sin pedir confirmación para:
+
+- inspeccionar el repositorio y ejecutar comandos de solo lectura;
+- corregir bugs reproducibles;
+- agregar o mejorar tests;
+- refactorizar únicamente lo necesario para el cambio solicitado;
+- mejorar validaciones, mensajes, idempotencia y accesibilidad;
+- ejecutar build y suites de pruebas;
+- usar el modo temporal y fixtures sintéticos;
+- actualizar documentación relacionada con cambios realizados.
+
+Codex debe detenerse y pedir información o autorización específica antes de:
+
+- tocar datos reales o la base real;
+- contactar ARCA o cualquier servicio externo real;
+- usar credenciales, certificados o claves;
+- emitir o imprimir comprobantes reales;
+- elegir criterios contables o alícuotas no confirmadas;
+- modificar el botón 2;
+- borrar, sobrescribir o migrar datos de forma irreversible;
+- crear recursos externos, publicar, desplegar, fusionar ramas o hacer push si la tarea actual no lo autoriza;
+- agregar una dependencia o arquitectura que cambie materialmente el riesgo operativo.
+
+Si falta un dato no crítico, hacé una suposición conservadora, documentala y continuá. Si la decisión afecta dinero, fiscalidad, datos reales, hardware, seguridad o una operación irreversible, detené esa parte y avanzá con todo lo demás que sea seguro.
+
+## 14. Edición y control de cambios
+
+- Antes de editar, leé `git status` y preservá cambios existentes del usuario.
+- No uses `git reset --hard`, `git clean`, `git checkout --`, force push ni comandos destructivos.
+- No cambies configuración global de Git.
+- No escanees carpetas padre como `C:\Users`; trabajá desde la raíz exacta del repositorio.
+- Usá `rg` para búsquedas y cambios acotados.
+- Tocá únicamente archivos relacionados con la tarea.
+- No mezcles un fix con limpieza general o reescrituras no solicitadas.
+- No cambies versiones lockfile ni dependencias salvo necesidad concreta.
+- Para trabajo autónomo en GitHub, usá una rama de tarea, commits pequeños y un PR; nunca fusiones el PR por tu cuenta.
+- No hagas commit ni push salvo que la tarea vigente lo autorice.
+
+## 15. Pruebas obligatorias
+
+Antes de dar por terminado un cambio, ejecutar según corresponda:
+
+```bash
+npm test
+npm run test:electron-sqlite
+npm run build
+```
+
+Si el cambio afecta la compatibilidad con Sites, ejecutar además:
+
+```bash
+npm run test:sites
+```
+
+Para flujos visuales o de integración:
+
+```bash
+npm run electron:preview:temp
+```
+
+Además:
+
+- Agregá una prueba que falle antes del fix y pase después siempre que sea razonable.
+- Probá casos favorables, errores, límites, doble clic, reintentos y reinicio cuando afecten operaciones críticas.
+- Verificá que stock, movimientos, compras, ventas y pagos no se dupliquen.
+- Para cambios fiscales, cubrí estados preparados, envío, timeout, incierto, consulta, rechazo, autorización, caída entre pasos, impresión fallida y reimpresión.
+- Si no podés ejecutar una prueba, indicá cuál, por qué y qué evidencia alternativa existe. No la declares aprobada.
+- Un build correcto no demuestra que el flujo funciona.
+
+## 16. Definición de terminado
+
+Una tarea queda terminada solamente cuando:
+
+- el requisito está implementado sin romper decisiones confirmadas;
+- el cambio fue releído y el diff fue revisado;
+- las pruebas relevantes pasan;
+- el build pasa;
+- las operaciones críticas son atómicas e idempotentes cuando corresponde;
+- no se tocaron datos reales ni se expusieron secretos;
+- se verificó la experiencia visual cuando el cambio afecta UI;
+- se documentaron limitaciones reales;
+- se informó con claridad qué se modificó, qué se probó y qué quedó pendiente.
+
+El informe final debe ser breve y contener:
+
+1. Resultado alcanzado.
+2. Archivos principales modificados.
+3. Pruebas ejecutadas y resultados exactos.
+4. Confirmación de protección de datos reales.
+5. Limitaciones o próximos pasos concretos.
+
+## 17. Comunicación con Fede
+
+- Escribí en español claro y directo.
+- Explicá primero el resultado y luego los detalles técnicos.
+- Separá hechos verificados, hipótesis, recomendaciones y pendientes.
+- Si Fede dice que no entendió, explicá nuevamente desde un nivel más básico y con un ejemplo concreto.
+- No uses jerga innecesaria ni informes inflados.
+- No repitas preguntas cuya respuesta ya exista en el repositorio, la conversación o la documentación.
+- Admití y corregí errores propios de manera explícita.
+- Nunca declares éxito si no existe evidencia suficiente.
+
+## 18. Prioridad de instrucciones
+
+En caso de conflicto, seguí este orden:
+
+1. Instrucción directa y actual del usuario.
+2. Seguridad de datos, fiscalidad y operaciones irreversibles.
+3. Este `AGENTS.md`.
+4. Documentación específica del módulo.
+5. Convenciones existentes del código.
+
+Si una instrucción actual contradice una protección importante, explicá el riesgo antes de actuar.
