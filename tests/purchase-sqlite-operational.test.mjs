@@ -91,6 +91,18 @@ test("purchase document normalization keeps fiscal identifiers as text", () => {
   assert.deepEqual(a, b);
 });
 
+test("purchase document normalization rejects invalid types and oversized references", () => {
+  assert.throws(() => normalizePurchaseDocument(confirmPayload({ docType: "unknown" })), /tipo de comprobante válido/);
+  assert.throws(() => normalizePurchaseDocument(confirmPayload({
+    docType: "delivery_note",
+    externalReference: "R".repeat(81),
+  })), /referencia externa.*80 caracteres/);
+  assert.throws(() => normalizePurchaseDocument(confirmPayload({
+    docType: "other",
+    otherDescription: `Nota ${"X".repeat(76)}`,
+  })), /descripción.*80 caracteres/);
+});
+
 test("purchase price formation uses effective last invoice cost and half-up cents", () => {
   assert.equal(gainPercentToBasisPoints(12.34), 1234);
   const subtotal = purchaseSubtotalCents(3000, costToMicros(10), 1);
@@ -196,6 +208,18 @@ test("purchase validation rejects invalid supplier, product, quantity, cost and 
   assert.equal(repositories.stockMovements.list().length, 0);
   assert.equal(repositories.products.get(unit.id).stock, 0);
   assert.equal(repositories.products.get(unit.id).salePrice, 500);
+}));
+
+test("purchase validation rejects malformed and impossible document dates without side effects", () => withDatabase(({ repositories, services }) => {
+  const { unit } = seedBase(repositories, services);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ date: "19/08/2026" })), /formato AAAA-MM-DD/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ date: "2026-02-30" })), /fecha de comprobante válida/);
+  assert.equal(repositories.purchases.list().length, 0);
+  assert.equal(repositories.stockMovements.list().length, 0);
+  assert.equal(repositories.products.get(unit.id).stock, 0);
+
+  const confirmed = services.purchases.confirmPurchase(confirmPayload({ date: "2028-02-29" }));
+  assert.equal(confirmed.purchase.documentDate, "2028-02-29");
 }));
 
 test("purchase validation rejects repeated product lines and item ids without changing stock", () => withDatabase(({ repositories, services }) => {

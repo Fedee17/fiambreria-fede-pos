@@ -2,11 +2,12 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 9 — Operaciones sobre registros inexistentes (2026-10-09).
+Checkpoint 10 — Metadatos del comprobante de compra (2026-10-09).
 
-- Desactivar un producto inexistente ya no devuelve un falso éxito.
-- Activar, desactivar o eliminar un proveedor inexistente informa que el registro ya no existe.
-- El intento de eliminar un proveedor con compras asociadas ahora devuelve un mensaje operativo en español.
+- Las compras rechazan fechas mal formadas o imposibles y exigen el formato `AAAA-MM-DD`.
+- Un tipo de comprobante desconocido ya no se convierte silenciosamente en Factura A.
+- Remitos y comprobantes “Otro” rechazan referencias mayores a 80 caracteres en vez de truncarlas silenciosamente.
+- Las validaciones fallidas no crean compras, movimientos ni cambios de stock.
 - Se preservó sin cambios el bloque protegido del botón 2.
 - PR borrador: <https://github.com/Fedee17/fiambreria-fede-pos/pull/1>.
 
@@ -30,12 +31,14 @@ Checkpoint 9 — Operaciones sobre registros inexistentes (2026-10-09).
 - Checkpoint 8 publicable: `npm test` (91 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - Checkpoint 9 focalizado: `node --test tests/sqlite-commerce.test.mjs` (12 aprobadas).
 - Checkpoint 9 publicable: `npm test` (91 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
+- Checkpoint 10 focalizado: `node --test tests/purchase-sqlite-operational.test.mjs` (16 aprobadas).
+- Checkpoint 10 publicable: `npm test` (93 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - `npm run electron:preview:temp`: no inició porque el host no tiene `chrome-sandbox` con propietario root y modo 4755; no se deshabilitó el sandbox.
 
 ## Próximo trabajo
 
-- Revisar validaciones de fechas y límites de texto en Compras sin inventar reglas contables.
 - Revisar accesibilidad no visual de formularios y diálogos mediante pruebas estáticas seguras.
+- Revisar mensajes operativos y validaciones de texto restantes en Compras.
 
 ## Bloqueos
 

@@ -19,6 +19,15 @@ import {
 
 const DUPLICATE_MESSAGE = "Ya existe una compra de este proveedor con ese comprobante.";
 
+function isValidDocumentDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
+}
+
 function requireActiveSupplier(repositories, supplierId) {
   if (!String(supplierId ?? "").trim()) throw new Error("Elegí un proveedor existente.");
   const supplier = repositories.suppliers.get(supplierId);
@@ -108,6 +117,7 @@ export function createPurchaseService(database, repositories, backupService) {
     const document = normalizePurchaseDocument(purchase);
     const documentDate = String(purchase.documentDate ?? purchase.date ?? "").trim();
     if (!documentDate) throw new Error("Ingresá la fecha del comprobante.");
+    if (!isValidDocumentDate(documentDate)) throw new Error("Ingresá una fecha de comprobante válida con formato AAAA-MM-DD.");
     const items = Array.isArray(purchase.items) ? purchase.items : [];
     if (!items.length) throw new Error("Agregá al menos un producto.");
     if (items.length > 500) throw new Error("La compra supera el máximo de 500 ítems.");
