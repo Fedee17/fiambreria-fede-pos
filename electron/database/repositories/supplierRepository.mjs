@@ -105,13 +105,16 @@ export function createSupplierRepository(database) {
       return this.get(id);
     },
     setActive(id, active) {
-      database.prepare("UPDATE suppliers SET active = ?, updated_at = ? WHERE id = ?").run(booleanToInteger(Boolean(active)), nowIso(), requireString(id, "supplier.id"));
-      return this.get(id);
+      const supplierId = requireString(id, "supplier.id");
+      if (!getById.get(supplierId)) throw new Error("El proveedor seleccionado ya no existe.");
+      database.prepare("UPDATE suppliers SET active = ?, updated_at = ? WHERE id = ?").run(booleanToInteger(Boolean(active)), nowIso(), supplierId);
+      return this.get(supplierId);
     },
     remove(id) {
       const supplierId = requireString(id, "supplier.id");
+      if (!getById.get(supplierId)) throw new Error("El proveedor seleccionado ya no existe.");
       const used = database.prepare("SELECT COUNT(*) AS count FROM purchases WHERE supplier_id = ?").get(supplierId).count;
-      if (used > 0) throw new Error("Supplier has purchase history and cannot be deleted.");
+      if (used > 0) throw new Error("El proveedor tiene compras asociadas y no se puede eliminar.");
       database.prepare("DELETE FROM suppliers WHERE id = ?").run(supplierId);
       return { deleted: true };
     },

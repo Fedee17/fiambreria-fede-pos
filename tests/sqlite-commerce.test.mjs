@@ -253,6 +253,7 @@ test("commercial repositories and services preserve exact values and transaction
   const deactivated = services.products.deactivateProduct(product.id);
   assert.equal(deactivated.deactivated, true);
   assert.equal(deactivated.hadHistory, true);
+  assert.throws(() => services.products.deactivateProduct("missing-product"), /producto seleccionado ya no existe/);
   assert.equal(repositories.products.get(product.id).active, false);
 
   assert.throws(() => db.prepare("INSERT INTO sales (id, owner_id, owner_name_snapshot, status, opened_at, created_at, updated_at) VALUES ('bad', 'missing', 'Missing', 'open', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')").run(), /FOREIGN KEY/);
@@ -277,6 +278,9 @@ test("supplier repository validates CUIT, toggles active state and protects purc
   assert.equal(repositories.suppliers.list({ search: "test-proveedor" }).length, 2);
   assert.equal(services.suppliers.deactivateSupplier(supplier.id).active, false);
   assert.equal(services.suppliers.activateSupplier(supplier.id).active, true);
+  assert.throws(() => services.suppliers.deactivateSupplier("missing-supplier"), /proveedor seleccionado ya no existe/);
+  assert.throws(() => services.suppliers.activateSupplier("missing-supplier"), /proveedor seleccionado ya no existe/);
+  assert.throws(() => services.suppliers.removeSupplier("missing-supplier"), /proveedor seleccionado ya no existe/);
 
   repositories.owners.ensureByName("Fede");
   const product = repositories.products.save(baseProduct({ id: "supplier-product", internalCode: "601", name: "Producto proveedor", stock: 1 }));
@@ -296,7 +300,7 @@ test("supplier repository validates CUIT, toggles active state and protects purc
   services.suppliers.saveSupplier({ ...supplier, name: "Nuevo nombre" });
   assert.equal(repositories.purchases.getComplete("supplier-purchase").supplierNameSnapshot, "TEST-Proveedor");
   assert.equal(repositories.suppliers.history(supplier.id).count, 1);
-  assert.throws(() => services.suppliers.removeSupplier(supplier.id), /purchase history/);
+  assert.throws(() => services.suppliers.removeSupplier(supplier.id), /compras asociadas/);
   assert.throws(() => db.prepare("INSERT INTO purchases (id, supplier, supplier_id, supplier_name_snapshot, status, total_cents, created_at, updated_at) VALUES ('bad-supplier', 'Bad', 'missing', 'Bad', 'draft', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')").run(), /FOREIGN KEY/);
 }));
 

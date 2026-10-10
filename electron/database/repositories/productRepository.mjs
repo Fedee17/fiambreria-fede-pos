@@ -176,6 +176,7 @@ export function createProductRepository(database) {
     },
     deactivate(id) {
       const productId = requireString(id, "product.id");
+      if (!getById.get(productId)) throw new Error("El producto seleccionado ya no existe.");
       const count = historyCount.get(productId, productId, productId).count;
       database.prepare("UPDATE products SET active = 0, updated_at = ? WHERE id = ?").run(nowIso(), productId);
       return { deactivated: true, hadHistory: count > 0 };

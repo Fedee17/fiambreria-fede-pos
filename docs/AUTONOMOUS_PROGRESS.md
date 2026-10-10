@@ -2,11 +2,11 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 8 — Límites monetarios agregados (2026-10-09).
+Checkpoint 9 — Operaciones sobre registros inexistentes (2026-10-09).
 
-- Las sumas de ítems, descuentos, recargos y pagos usan `BigInt` para detectar desbordes antes de convertir a `Number`.
-- Ventas y compras con líneas individualmente válidas pero total agregado fuera del rango seguro se rechazan con rollback completo.
-- Las pruebas verifican que no queden venta/compra, stock, precios, pagos ni movimientos parciales.
+- Desactivar un producto inexistente ya no devuelve un falso éxito.
+- Activar, desactivar o eliminar un proveedor inexistente informa que el registro ya no existe.
+- El intento de eliminar un proveedor con compras asociadas ahora devuelve un mensaje operativo en español.
 - Se preservó sin cambios el bloque protegido del botón 2.
 - PR borrador: <https://github.com/Fedee17/fiambreria-fede-pos/pull/1>.
 
@@ -28,12 +28,14 @@ Checkpoint 8 — Límites monetarios agregados (2026-10-09).
 - Checkpoint 7 publicable: `npm test` (88 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - Checkpoint 8 focalizado: `node --test tests/sqlite-commerce.test.mjs tests/purchase-sqlite-operational.test.mjs` (26 aprobadas).
 - Checkpoint 8 publicable: `npm test` (91 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
+- Checkpoint 9 focalizado: `node --test tests/sqlite-commerce.test.mjs` (12 aprobadas).
+- Checkpoint 9 publicable: `npm test` (91 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - `npm run electron:preview:temp`: no inició porque el host no tiene `chrome-sandbox` con propietario root y modo 4755; no se deshabilitó el sandbox.
 
 ## Próximo trabajo
 
-- Revisar operaciones sobre registros inexistentes en Productos y Proveedores para evitar falsos éxitos.
 - Revisar validaciones de fechas y límites de texto en Compras sin inventar reglas contables.
+- Revisar accesibilidad no visual de formularios y diálogos mediante pruebas estáticas seguras.
 
 ## Bloqueos
 
