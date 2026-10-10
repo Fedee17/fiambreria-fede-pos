@@ -35,11 +35,12 @@ function rowToSupplier(row) {
 }
 
 function validateSupplier(supplier) {
-  const name = requireString(supplier.name, "supplier.name");
+  const name = String(supplier.name ?? "").trim();
+  if (!name) throw new Error("Ingresá el nombre del proveedor.");
   const cuit = normalizeCuit(supplier.cuit);
   const email = String(supplier.email ?? "").trim();
-  if (cuit && !isValidCuit(cuit)) throw new Error("Invalid supplier CUIT.");
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("Invalid supplier email.");
+  if (cuit && !isValidCuit(cuit)) throw new Error("El CUIT del proveedor no es válido.");
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("El email del proveedor no es válido.");
   return { name, cuit, email };
 }
 

@@ -2,11 +2,11 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 6 — Transición segura del control de stock (2026-10-09).
+Checkpoint 7 — Mensajes de Productos y Proveedores (2026-10-09).
 
-- No se puede desactivar el control de stock mientras la existencia sea distinta de cero; primero debe registrarse un ajuste auditable.
-- Al reactivar el control, la existencia se inicializa en cero y no acepta un saldo inyectado desde el renderer.
-- La transición conserva el historial de movimientos y evita perder o crear stock silenciosamente.
+- Los códigos internos y códigos de barras duplicados informan qué campo ya existe, sin mostrar errores SQLite.
+- CUIT duplicado, CUIT inválido, email inválido y nombre faltante del proveedor tienen mensajes operativos en español.
+- Los errores desconocidos siguen propagándose para no esconder fallas no clasificadas.
 - Se preservó sin cambios el bloque protegido del botón 2.
 - PR borrador: <https://github.com/Fedee17/fiambreria-fede-pos/pull/1>.
 
@@ -24,12 +24,14 @@ Checkpoint 6 — Transición segura del control de stock (2026-10-09).
 - Checkpoint 5 publicable: `npm test` (87 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - Checkpoint 6 focalizado: `node --test tests/sqlite-commerce.test.mjs` (10 aprobadas).
 - Checkpoint 6 publicable: `npm test` (88 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
+- Checkpoint 7 focalizado: `node --test tests/sqlite-commerce.test.mjs tests/inventory.test.mjs` (30 aprobadas).
+- Checkpoint 7 publicable: `npm test` (88 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - `npm run electron:preview:temp`: no inició porque el host no tiene `chrome-sandbox` con propietario root y modo 4755; no se deshabilitó el sandbox.
 
 ## Próximo trabajo
 
-- Mejorar mensajes de validación de Productos y Proveedores que todavía llegan en inglés desde repositorios.
 - Auditar límites numéricos agregados en ventas y compras para evitar desbordes de enteros seguros.
+- Revisar operaciones sobre registros inexistentes en Productos y Proveedores para evitar falsos éxitos.
 
 ## Bloqueos
 

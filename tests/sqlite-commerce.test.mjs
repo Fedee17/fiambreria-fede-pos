@@ -125,6 +125,8 @@ test("commercial repositories and services preserve exact values and transaction
   repositories.products.save(baseProduct({ id: "prod-empty-b", internalCode: "12", barcode: "", name: "Sin barra B" }));
   assert.throws(() => repositories.products.save(baseProduct({ id: "dup-code", internalCode: "10", barcode: "7792" })), /UNIQUE/);
   assert.throws(() => repositories.products.save(baseProduct({ id: "dup-bar", internalCode: "13", barcode: "7791" })), /UNIQUE/);
+  assert.throws(() => services.products.saveProduct(baseProduct({ id: "dup-code-service", internalCode: "10", barcode: "7793" })), /código interno/);
+  assert.throws(() => services.products.saveProduct(baseProduct({ id: "dup-bar-service", internalCode: "18", barcode: "7791" })), /código de barras/);
 
   const sale = services.sales.finalizeCommercialSale({
     id: "sale-1",
@@ -260,8 +262,10 @@ test("supplier repository validates CUIT, toggles active state and protects purc
   // CUIT sintético de prueba: no es un valor fiscal real ni un default de producción.
   const supplier = services.suppliers.saveSupplier({ id: "supplier-1", name: "TEST-Proveedor", cuit: "20-11111111-2", phone: "11 0000", email: "test@example.invalid" });
   assert.equal(supplier.cuit, "20111111112");
-  assert.throws(() => services.suppliers.saveSupplier({ id: "supplier-invalid", name: "Inválido", cuit: "20-00000000-0" }), /Invalid supplier CUIT/);
-  assert.throws(() => services.suppliers.saveSupplier({ id: "supplier-dup", name: "TEST-Duplicado", cuit: "20-11111111-2" }), /UNIQUE/);
+  assert.throws(() => services.suppliers.saveSupplier({ id: "supplier-invalid", name: "Inválido", cuit: "20-00000000-0" }), /CUIT del proveedor no es válido/);
+  assert.throws(() => services.suppliers.saveSupplier({ id: "supplier-invalid-email", name: "Inválido", email: "correo-inválido" }), /email del proveedor no es válido/);
+  assert.throws(() => services.suppliers.saveSupplier({ id: "supplier-missing-name", name: "" }), /nombre del proveedor/);
+  assert.throws(() => services.suppliers.saveSupplier({ id: "supplier-dup", name: "TEST-Duplicado", cuit: "20-11111111-2" }), /Ya existe un proveedor con ese CUIT/);
   const sameName = services.suppliers.saveSupplier({ id: "supplier-2", name: "TEST-Proveedor", cuit: "", phone: "22" });
   assert.equal(sameName.name, "TEST-Proveedor");
   assert.equal(repositories.suppliers.list({ search: "test-proveedor" }).length, 2);

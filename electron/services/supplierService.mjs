@@ -3,9 +3,15 @@ import { runInTransaction } from "../database/valueConverters.mjs";
 export function createSupplierService(database, repositories, backupService = null) {
   return {
     saveSupplier(supplier) {
-      if (!supplier || typeof supplier !== "object" || Array.isArray(supplier)) throw new Error("Invalid supplier payload.");
+      if (!supplier || typeof supplier !== "object" || Array.isArray(supplier)) throw new Error("El proveedor no es válido.");
       if (backupService?.isMaintenance?.()) throw new Error("La aplicación está restaurando una copia.");
-      const saved = runInTransaction(database, () => repositories.suppliers.save(supplier));
+      let saved;
+      try {
+        saved = runInTransaction(database, () => repositories.suppliers.save(supplier));
+      } catch (error) {
+        if (String(error?.message ?? error).includes("suppliers.cuit")) throw new Error("Ya existe un proveedor con ese CUIT.");
+        throw error;
+      }
       backupService?.queueAutomaticBackup?.();
       return saved;
     },
