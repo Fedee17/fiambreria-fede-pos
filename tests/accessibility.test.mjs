@@ -50,3 +50,11 @@ test("product and supplier field errors are associated with their inputs", async
   }
   assert.equal((source.match(/aria-invalid=\{/g) ?? []).length, 10);
 });
+
+test("operational success messages are announced without overriding controls", async () => {
+  const source = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const statusTags = [...source.matchAll(/<(?:div|p)\b[^>]*className="(?:success-note|system-note)"[^>]*>/g)].map((match) => match[0]);
+  assert.equal(statusTags.length, 3);
+  for (const tag of statusTags) assert.match(tag, /role="status"/);
+  assert.match(source, /<button className="toast" type="button" aria-live="polite"/);
+});

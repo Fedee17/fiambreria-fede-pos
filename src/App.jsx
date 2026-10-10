@@ -1305,13 +1305,13 @@ function PurchasesView({ products, purchases, setPurchases, onConfirmPurchase, o
           <div className="purchase-total"><span>Total</span><strong>{money.format(total)}</strong>{parseMoneyValue(draft.declaredTotal) != null && Math.abs(parseMoneyValue(draft.declaredTotal) - total) > 0.01 && <small>No coincide con el total declarado.</small>}</div>
           {draft.status === "draft" ? <button className="confirm-payment" type="button" onClick={confirm} disabled={processing}>{processing ? "Confirmando..." : "Confirmar compra"}</button> : viewMode === "success" ? (
             <div className="confirmed-purchase-actions">
-              <p className="success-note">Compra confirmada correctamente. Actualizamos el stock y los costos de los productos.</p>
+              <p className="success-note" role="status">Compra confirmada correctamente. Actualizamos el stock y los costos de los productos.</p>
               <button type="button" onClick={viewConfirmedPurchase}>Ver compra</button>
               <button type="button" onClick={startNew}>Nueva compra</button>
               <button type="button" onClick={backToPurchaseList}>Volver al listado</button>
             </div>
           ) : (
-            <p className="success-note">Compra confirmada. Vista de solo lectura.</p>
+            <p className="success-note" role="status">Compra confirmada. Vista de solo lectura.</p>
           )}
             </>
           )}
@@ -1423,7 +1423,7 @@ function BackupStatusView({ diagnostics, loading, error, supportMode, technicalD
         <button className="primary-small" type="button" onClick={onRefresh} disabled={loading}>Actualizar</button>
       </header>
       {error && <div className="system-alert" role="alert">{error}</div>}
-      {message && <div className="system-note">{message}</div>}
+      {message && <div className="system-note" role="status">{message}</div>}
       {!diagnostics ? <div className="empty-panel"><strong>Cargando estado de copias</strong></div> : (
         <div className="system-stack">
           <section className="backup-summary">
@@ -2240,7 +2240,7 @@ export function App() {
         <footer className="statusbar"><span><i /> Caja activa: 1</span><span>Turno abierto por {activeOwner}</span><span>Productos: {products.length}</span><button type="button" onClick={() => setFiscalHistoryOpen(true)}>Comprobantes y recuperación</button><span>Guardado automático activo</span></footer>
       </section>
 
-      {notice && <button className="toast" type="button" onClick={() => setNotice("")}><CheckCircle size={18} weight="fill" />{notice}<X size={16} /></button>}
+      {notice && <button className="toast" type="button" aria-live="polite" onClick={() => setNotice("")}><CheckCircle size={18} weight="fill" />{notice}<X size={16} /></button>}
       {fiscalHistoryOpen && <FiscalHistoryModal onClose={() => setFiscalHistoryOpen(false)} onRefresh={async () => {
         const refreshed = await masterDataSource.bootstrap();
         setProducts(refreshed.products);
