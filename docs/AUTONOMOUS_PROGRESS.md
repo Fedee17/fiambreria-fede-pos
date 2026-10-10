@@ -2,12 +2,11 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 11 — Nombre accesible de diálogos (2026-10-09).
+Checkpoint 12 — Errores numéricos operativos en Compras (2026-10-09).
 
-- Los diálogos de producto, descarte de compra y cobro registrado ahora exponen un nombre accesible asociado a su encabezado visible.
-- La confirmación de descarte también asocia su explicación mediante `aria-describedby`.
-- Una prueba estática cubre todos los diálogos actuales de `App`, factura fiscal e historial fiscal para impedir regresiones de nombre accesible.
-- El cambio es semántico y no modifica la presentación visual.
+- Las cantidades, costos, descuentos y porcentajes de ganancia mal formados ya no filtran mensajes técnicos de los conversores.
+- Los valores negativos conservan mensajes específicos y los subtotales fuera de rango se informan de forma operativa.
+- Las validaciones fallidas continúan sin crear compras, movimientos ni cambios de stock o precio.
 - Se preservó sin cambios el bloque protegido del botón 2.
 - PR borrador: <https://github.com/Fedee17/fiambreria-fede-pos/pull/1>.
 
@@ -35,12 +34,14 @@ Checkpoint 11 — Nombre accesible de diálogos (2026-10-09).
 - Checkpoint 10 publicable: `npm test` (93 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - Checkpoint 11 focalizado: `node --test tests/accessibility.test.mjs tests/fiscal-checkout.test.mjs` (18 aprobadas).
 - Checkpoint 11 publicable: `npm test` (94 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
+- Checkpoint 12 focalizado: `node --test tests/purchase-sqlite-operational.test.mjs` (16 aprobadas).
+- Checkpoint 12 publicable: `npm test` (94 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - `npm run electron:preview:temp`: no inició porque el host no tiene `chrome-sandbox` con propietario root y modo 4755; no se deshabilitó el sandbox.
 
 ## Próximo trabajo
 
-- Revisar mensajes operativos y validaciones de texto restantes en Compras.
 - Revisar anuncios accesibles de errores de validación sin modificar la presentación visual.
+- Revisar límites y mensajes de identificadores técnicos sin imponer reglas operativas nuevas.
 
 ## Bloqueos
 

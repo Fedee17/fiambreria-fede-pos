@@ -198,9 +198,13 @@ test("purchase validation rejects invalid supplier, product, quantity, cost and 
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: "missing", quantity: 1, cost: 1 }] })), /no existe/);
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 0, cost: 1 }] })), /mayor que cero/);
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: -1, cost: 1 }] })), /mayor que cero/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: "muchas", cost: 1 }] })), /cantidad válida/);
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: -1 }] })), /negativo/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: "caro" }] })), /costo válido/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: 10, discount: "mucho" }] })), /descuento válido/);
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: 10, discount: 11 }] })), /descuento/i);
-  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: 10, gainPercent: -1 }] })), /negative|negativo/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: 10, gainPercent: -1 }] })), /negativa/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: 10, gainPercent: "alta" }] })), /ganancia sobre costo válida/);
   repositories.products.save({ ...repositories.products.get(unit.id), gainPercent: null });
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: 10 }] })), /Ganancia sobre costo/);
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ supplierId: "" })), /proveedor/i);

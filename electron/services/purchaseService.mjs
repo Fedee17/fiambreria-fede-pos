@@ -46,16 +46,34 @@ function validateItem(repositories, item, index, purchaseId) {
     quantityMilli = quantityToMilli(item.quantity ?? item.qty, "purchaseItem.quantity");
   } catch (error) {
     if (String(error?.message ?? "").includes("cannot be negative")) throw new Error("La cantidad debe ser mayor que cero.");
-    throw error;
+    throw new Error("Ingresá una cantidad válida.");
   }
   if (!quantityMilli || quantityMilli <= 0) throw new Error("La cantidad debe ser mayor que cero.");
   if (product.unit_type === "unit" && quantityMilli % 1000 !== 0) throw new Error("Los productos por unidad aceptan cantidades enteras.");
   if (Number(item.cost ?? item.unitCost) < 0) throw new Error("El costo no puede ser negativo.");
-  const unitCostMicros = costToMicros(item.cost ?? item.unitCost, "purchaseItem.cost");
-  if (unitCostMicros === null || unitCostMicros < 0) throw new Error("El costo no puede ser negativo.");
-  const discountCents = moneyToCents(item.discount ?? 0, "purchaseItem.discount") ?? 0;
+  let unitCostMicros = null;
+  try {
+    unitCostMicros = costToMicros(item.cost ?? item.unitCost, "purchaseItem.cost");
+  } catch (error) {
+    if (String(error?.message ?? "").includes("cannot be negative")) throw new Error("El costo no puede ser negativo.");
+    throw new Error("Ingresá un costo válido.");
+  }
+  if (unitCostMicros === null) throw new Error("Ingresá un costo válido.");
+  if (unitCostMicros < 0) throw new Error("El costo no puede ser negativo.");
+  let discountCents = 0;
+  try {
+    discountCents = moneyToCents(item.discount ?? 0, "purchaseItem.discount") ?? 0;
+  } catch (error) {
+    if (String(error?.message ?? "").includes("cannot be negative")) throw new Error("El descuento no puede ser negativo.");
+    throw new Error("Ingresá un descuento válido.");
+  }
   if (discountCents < 0) throw new Error("El descuento no puede ser negativo.");
-  const grossCents = purchaseSubtotalCents(quantityMilli, unitCostMicros, 0);
+  let grossCents;
+  try {
+    grossCents = purchaseSubtotalCents(quantityMilli, unitCostMicros, 0);
+  } catch {
+    throw new Error("El subtotal del ítem está fuera del rango permitido.");
+  }
   if (discountCents > grossCents) throw new Error("El descuento no puede superar el subtotal del ítem.");
   const subtotalCents = grossCents - discountCents;
   const controlsStock = product.controls_stock === 1;
@@ -67,9 +85,15 @@ function validateItem(repositories, item, index, purchaseId) {
   const averageCostAfterMicros = controlsStock
     ? weightedAverageMicros(stockBeforeMilli, averageCostBeforeMicros, quantityMilli, costForAverageMicros)
     : product.average_cost_micros;
-  const gainPercentBasisPoints = priceManaged
-    ? gainPercentToBasisPoints(item.gainPercent ?? item.gain_percent ?? (product.gain_percent_basis_points == null ? null : product.gain_percent_basis_points / 100), "purchaseItem.gainPercent")
-    : null;
+  let gainPercentBasisPoints = null;
+  if (priceManaged) {
+    try {
+      gainPercentBasisPoints = gainPercentToBasisPoints(item.gainPercent ?? item.gain_percent ?? (product.gain_percent_basis_points == null ? null : product.gain_percent_basis_points / 100), "purchaseItem.gainPercent");
+    } catch (error) {
+      if (String(error?.message ?? "").includes("cannot be negative")) throw new Error("La ganancia sobre costo no puede ser negativa.");
+      throw new Error("Ingresá una ganancia sobre costo válida.");
+    }
+  }
   if (priceManaged && gainPercentBasisPoints === null) throw new Error("Completá Ganancia sobre costo (%) para cada producto.");
   const salePriceBeforeCents = priceManaged ? product.sale_price_cents : null;
   const salePriceAfterCents = priceManaged ? salePriceCentsFromCostAndGain(costForAverageMicros, gainPercentBasisPoints) : null;
