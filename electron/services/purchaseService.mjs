@@ -13,6 +13,7 @@ import {
   quantityToMilli,
   runInTransaction,
   salePriceCentsFromCostAndGain,
+  sumSafeIntegers,
   weightedAverageMicros,
 } from "../database/valueConverters.mjs";
 
@@ -116,7 +117,7 @@ export function createPurchaseService(database, repositories, backupService) {
     const preparedItems = items.map((item, index) => validateItem(repositories, item, index, id));
     const itemIds = preparedItems.map((item) => item.id);
     if (new Set(itemIds).size !== itemIds.length) throw new Error("Hay ítems repetidos en la compra. Volvé a agregarlos antes de confirmar.");
-    const totalCents = preparedItems.reduce((sum, item) => sum + item.subtotalCents, 0);
+    const totalCents = sumSafeIntegers(preparedItems.map((item) => item.subtotalCents), "El total de la compra");
     if (totalCents < 0) throw new Error("El total no puede ser negativo.");
     if (purchase.total != null && purchase.total !== "") {
       let suppliedTotalCents;

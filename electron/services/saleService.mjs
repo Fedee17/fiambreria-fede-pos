@@ -7,6 +7,7 @@ import {
   nowIso,
   quantityToMilli,
   runInTransaction,
+  sumSafeIntegers,
 } from "../database/valueConverters.mjs";
 
 const paymentMethods = new Set(["cash", "transfer", "debit", "credit", "qr"]);
@@ -45,10 +46,10 @@ function preparePayments(payments, saleId, subtotalCents, discountCents, surchar
     throw new Error("Un medio de pago no puede tener descuento y recargo a la vez.");
   }
 
-  const amountSum = amounts.reduce((sum, payment) => sum + payment.amountCents, 0);
-  const discountSum = amounts.reduce((sum, payment) => sum + payment.discountCents, 0);
-  const surchargeSum = amounts.reduce((sum, payment) => sum + payment.surchargeCents, 0);
-  const baseSum = amounts.reduce((sum, payment) => sum + payment.amountCents + payment.discountCents - payment.surchargeCents, 0);
+  const amountSum = sumSafeIntegers(amounts.map((payment) => payment.amountCents), "El total pagado");
+  const discountSum = sumSafeIntegers(amounts.map((payment) => payment.discountCents), "El total de descuentos");
+  const surchargeSum = sumSafeIntegers(amounts.map((payment) => payment.surchargeCents), "El total de recargos");
+  const baseSum = sumSafeIntegers(amounts.flatMap((payment) => [payment.amountCents, payment.discountCents, -payment.surchargeCents]), "El subtotal de los pagos");
   if (baseSum !== subtotalCents || discountSum !== discountCents || surchargeSum !== surchargeCents || amountSum !== totalCents) {
     throw new Error("Los importes del pago no coinciden con el total de la venta.");
   }
@@ -116,11 +117,11 @@ export function createSaleService(database, repositories) {
             total: centsToMoney(expectedTotalCents),
           };
         });
-        const subtotal = items.reduce((sum, item) => sum + moneyToCents(item.subtotal, "item.subtotal"), 0);
+        const subtotal = sumSafeIntegers(items.map((item) => moneyToCents(item.subtotal, "item.subtotal")), "El subtotal de la venta");
         const discount = moneyToCents(payload.discount ?? 0, "sale.discount");
         const surcharge = moneyToCents(payload.surcharge ?? 0, "sale.surcharge");
         if (discount < 0 || discount > subtotal || surcharge < 0) throw new Error("El descuento o recargo de la venta no es válido.");
-        const total = subtotal - discount + surcharge;
+        const total = sumSafeIntegers([subtotal, -discount, surcharge], "El total de la venta");
         if (total <= 0) throw new Error("El total de la venta debe ser mayor que cero.");
         if (payload.subtotal != null && moneyToCents(payload.subtotal, "sale.subtotal") !== subtotal) {
           throw new Error("El subtotal de la venta no coincide con sus productos.");

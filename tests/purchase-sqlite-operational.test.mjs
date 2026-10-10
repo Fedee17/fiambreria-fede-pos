@@ -235,6 +235,26 @@ test("purchase validation reconciles calculated and declared totals before writi
   assert.equal(repositories.stockMovements.list({ productId: unit.id }).length, 1);
 }));
 
+test("purchase aggregate overflow is rejected without stock, pricing or movements", () => withDatabase(({ repositories, services }) => {
+  seedBase(repositories, services);
+  const second = repositories.products.save(product({ id: "prod-overflow", internalCode: "104", name: "TEST Compra límite", stock: 0 }));
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({
+    id: "purchase-overflow",
+    idempotencyKey: "idem-purchase-overflow",
+    point: "9",
+    number: "99",
+    items: [
+      { id: "overflow-a", productId: "prod-unit", quantity: 10000, cost: 4510000000, gainPercent: 40 },
+      { id: "overflow-b", productId: second.id, quantity: 10000, cost: 4510000000, gainPercent: 40 },
+    ],
+  })), /total de la compra.*rango seguro/);
+  assert.equal(repositories.purchases.get("purchase-overflow"), null);
+  assert.equal(repositories.products.get("prod-unit").stock, 0);
+  assert.equal(repositories.products.get(second.id).stock, 0);
+  assert.equal(repositories.products.get("prod-unit").salePrice, 500);
+  assert.equal(repositories.stockMovements.list().length, 0);
+}));
+
 test("purchase duplicate prevention works through service, idempotency and SQLite unique indexes", () => withDatabase(({ db, repositories, services }) => {
   seedBase(repositories, services);
   const first = services.purchases.confirmPurchase(confirmPayload());

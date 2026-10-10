@@ -12,6 +12,7 @@ import {
   MAX_SAFE_COST,
   microsToCost,
   quantityToMilli,
+  sumSafeIntegers,
   weightedAverageMicros,
 } from "../electron/database/valueConverters.mjs";
 import { registerRepositoryIpcHandlers } from "../electron/ipcHandlers.mjs";
@@ -75,6 +76,11 @@ test("weighted average cost keeps the same six-decimal scale", () => {
   );
   assert.equal(result, 133_481_481);
   assert.equal(microsToCost(result), 133.481481);
+});
+
+test("safe integer sums reject aggregate monetary overflow", () => {
+  assert.equal(sumSafeIntegers([100, 200, -50], "El total"), 250);
+  assert.throws(() => sumSafeIntegers([Number.MAX_SAFE_INTEGER, 1], "El total"), /fuera del rango seguro/);
 });
 
 test("cost values persist and read back exactly from a temporary database", () => withDatabase((_db, repositories) => {
@@ -341,6 +347,25 @@ test("catalog edits preserve persisted stock and cannot bypass stock movements",
   assert.equal(negativeEdited.name, "TEST Catálogo negativo");
   assert.equal(negativeEdited.stock, -1);
   assert.equal(repositories.stockMovements.list({ productId: product.id }).length, 0);
+}));
+
+test("sale aggregate overflow rolls back before stock or payments are written", () => withDatabase((_db, repositories, services) => {
+  const first = repositories.products.save(baseProduct({ id: "sale-overflow-a", internalCode: "705", name: "TEST Venta límite A", stock: 1 }));
+  const second = repositories.products.save(baseProduct({ id: "sale-overflow-b", internalCode: "706", name: "TEST Venta límite B", stock: 1 }));
+  assert.throws(() => services.sales.finalizeCommercialSale({
+    id: "sale-overflow",
+    idempotencyKey: "idem-sale-overflow",
+    ownerName: "Fede",
+    items: [
+      { productId: first.id, quantity: 1, unitPrice: "45035996273704.96" },
+      { productId: second.id, quantity: 1, unitPrice: "45035996273704.96" },
+    ],
+    payments: [{ method: "cash", amount: 1 }],
+  }), /subtotal de la venta.*rango seguro/);
+  assert.equal(repositories.sales.get("sale-overflow"), null);
+  assert.equal(repositories.products.get(first.id).stock, 1);
+  assert.equal(repositories.products.get(second.id).stock, 1);
+  assert.equal(repositories.stockMovements.list({ productId: first.id }).length, 0);
 }));
 
 test("stock control transitions require zero stock and cannot inject a new balance", () => withDatabase((_db, repositories, services) => {
