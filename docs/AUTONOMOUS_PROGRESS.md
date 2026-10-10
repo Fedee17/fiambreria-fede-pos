@@ -2,10 +2,11 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 14 — Advertencias asociadas a diálogos de riesgo (2026-10-09).
+Checkpoint 15 — Campos inválidos asociados a sus errores (2026-10-09).
 
-- Los diálogos de eliminación de venta, stock insuficiente y restauración asocian su advertencia visible mediante `aria-describedby`.
-- La prueba estática de accesibilidad impide que un diálogo de riesgo pierda su descripción asociada.
+- Diez campos validados de Productos y Proveedores exponen `aria-invalid` y enlazan su mensaje mediante `aria-describedby`.
+- La advertencia por nombre de proveedor repetido también queda asociada al campo correspondiente.
+- La prueba estática de accesibilidad impide perder estas asociaciones.
 - El cambio es exclusivamente semántico y no modifica la presentación visual.
 - Se preservó sin cambios el bloque protegido del botón 2.
 - PR borrador: <https://github.com/Fedee17/fiambreria-fede-pos/pull/1>.
@@ -40,12 +41,14 @@ Checkpoint 14 — Advertencias asociadas a diálogos de riesgo (2026-10-09).
 - Checkpoint 13 publicable: `npm test` (95 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - Checkpoint 14 focalizado: `node --test tests/accessibility.test.mjs tests/fiscal-checkout.test.mjs` (20 aprobadas).
 - Checkpoint 14 publicable: `npm test` (96 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
+- Checkpoint 15 focalizado: `node --test tests/accessibility.test.mjs tests/fiscal-checkout.test.mjs` (21 aprobadas).
+- Checkpoint 15 publicable: `npm test` (97 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - `npm run electron:preview:temp`: no inició porque el host no tiene `chrome-sandbox` con propietario root y modo 4755; no se deshabilitó el sandbox.
 
 ## Próximo trabajo
 
 - Revisar límites y mensajes de identificadores técnicos sin imponer reglas operativas nuevas.
-- Revisar asociaciones accesibles entre campos inválidos y sus mensajes sin modificar la presentación visual.
+- Revisar estados y mensajes accesibles de resultados operativos sin modificar la presentación visual.
 
 ## Bloqueos
 

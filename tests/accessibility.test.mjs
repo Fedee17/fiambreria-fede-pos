@@ -39,3 +39,14 @@ test("destructive and stock-risk dialogs expose their visible warning", async ()
     assert.match(source, new RegExp(`id="${description}"`), `warning dialog is missing ${description}`);
   }
 });
+
+test("product and supplier field errors are associated with their inputs", async () => {
+  const source = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const errorIds = [...source.matchAll(/id="((?:product|supplier)-[^"]+-error)"/g)].map((match) => match[1]);
+  assert.equal(errorIds.length, 10);
+
+  for (const id of errorIds) {
+    assert.match(source, new RegExp(`aria-describedby=\\{[^}]*"${id}"`), `${id} is not associated with an input`);
+  }
+  assert.equal((source.match(/aria-invalid=\{/g) ?? []).length, 10);
+});
