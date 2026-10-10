@@ -339,6 +339,30 @@ test("catalog edits preserve persisted stock and cannot bypass stock movements",
   assert.equal(repositories.stockMovements.list({ productId: product.id }).length, 0);
 }));
 
+test("stock control transitions require zero stock and cannot inject a new balance", () => withDatabase((_db, repositories, services) => {
+  const product = repositories.products.save(baseProduct({ id: "stock-control", internalCode: "704", name: "TEST Control stock", stock: 2 }));
+  assert.throws(() => services.products.saveProduct({ ...product, controlsStock: false }), /Ajustá el stock a cero/);
+  assert.equal(repositories.products.get(product.id).controlsStock, true);
+  assert.equal(repositories.products.get(product.id).stock, 2);
+
+  services.stock.registerAdjustment({
+    id: "stock-control-zero",
+    productId: product.id,
+    quantity: -2,
+    reason: "TEST Cambio de control",
+    ownerName: "Fede",
+  });
+  const withoutControl = services.products.saveProduct({ ...repositories.products.get(product.id), controlsStock: false });
+  assert.equal(withoutControl.controlsStock, false);
+  assert.equal(withoutControl.stock, null);
+
+  const reenabled = services.products.saveProduct({ ...withoutControl, controlsStock: true, stock: 999, importedStock: 999 });
+  assert.equal(reenabled.controlsStock, true);
+  assert.equal(reenabled.stock, 0);
+  assert.equal(reenabled.importedStock, 0);
+  assert.equal(repositories.stockMovements.list({ productId: product.id }).length, 1);
+}));
+
 test("repository IPC rejects invalid payloads before reaching SQL", () => withDatabase((db) => {
   const handlers = new Map();
   const fakeIpcMain = { handle: (channel, handler) => handlers.set(channel, handler) };

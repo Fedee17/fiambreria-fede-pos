@@ -2,11 +2,11 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 5 — Trazabilidad de stock al editar Productos (2026-10-09).
+Checkpoint 6 — Transición segura del control de stock (2026-10-09).
 
-- Las ediciones de catálogo preservan el stock actual persistido y no aceptan reemplazarlo desde el renderer.
-- La existencia sólo cambia por ventas, compras o ajustes con movimiento auditable.
-- Un producto con stock negativo permitido por la política de ventas puede editar sus datos sin que falle la validación del catálogo.
+- No se puede desactivar el control de stock mientras la existencia sea distinta de cero; primero debe registrarse un ajuste auditable.
+- Al reactivar el control, la existencia se inicializa en cero y no acepta un saldo inyectado desde el renderer.
+- La transición conserva el historial de movimientos y evita perder o crear stock silenciosamente.
 - Se preservó sin cambios el bloque protegido del botón 2.
 - PR borrador: <https://github.com/Fedee17/fiambreria-fede-pos/pull/1>.
 
@@ -22,12 +22,14 @@ Checkpoint 5 — Trazabilidad de stock al editar Productos (2026-10-09).
 - Checkpoint 4 publicable: `npm test` (86 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - Checkpoint 5 focalizado: `node --test tests/sqlite-commerce.test.mjs tests/master-data-sqlite.test.mjs` (23 aprobadas).
 - Checkpoint 5 publicable: `npm test` (87 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
+- Checkpoint 6 focalizado: `node --test tests/sqlite-commerce.test.mjs` (10 aprobadas).
+- Checkpoint 6 publicable: `npm test` (88 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - `npm run electron:preview:temp`: no inició porque el host no tiene `chrome-sandbox` con propietario root y modo 4755; no se deshabilitó el sandbox.
 
 ## Próximo trabajo
 
-- Revisar el cambio entre productos con/sin control de stock para evitar perder una existencia no nula sin ajuste previo.
 - Mejorar mensajes de validación de Productos y Proveedores que todavía llegan en inglés desde repositorios.
+- Auditar límites numéricos agregados en ventas y compras para evitar desbordes de enteros seguros.
 
 ## Bloqueos
 
