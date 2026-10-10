@@ -2,10 +2,10 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 13 — Anuncios accesibles de errores (2026-10-09).
+Checkpoint 14 — Advertencias asociadas a diálogos de riesgo (2026-10-09).
 
-- Los errores visibles de Caja, Productos, Proveedores, Compras y Copias se exponen como alertas a tecnologías de asistencia.
-- La prueba estática de accesibilidad ahora rechaza mensajes de validación visibles que no puedan anunciarse.
+- Los diálogos de eliminación de venta, stock insuficiente y restauración asocian su advertencia visible mediante `aria-describedby`.
+- La prueba estática de accesibilidad impide que un diálogo de riesgo pierda su descripción asociada.
 - El cambio es exclusivamente semántico y no modifica la presentación visual.
 - Se preservó sin cambios el bloque protegido del botón 2.
 - PR borrador: <https://github.com/Fedee17/fiambreria-fede-pos/pull/1>.
@@ -38,12 +38,14 @@ Checkpoint 13 — Anuncios accesibles de errores (2026-10-09).
 - Checkpoint 12 publicable: `npm test` (94 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - Checkpoint 13 focalizado: `node --test tests/accessibility.test.mjs tests/fiscal-checkout.test.mjs` (19 aprobadas).
 - Checkpoint 13 publicable: `npm test` (95 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
+- Checkpoint 14 focalizado: `node --test tests/accessibility.test.mjs tests/fiscal-checkout.test.mjs` (20 aprobadas).
+- Checkpoint 14 publicable: `npm test` (96 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - `npm run electron:preview:temp`: no inició porque el host no tiene `chrome-sandbox` con propietario root y modo 4755; no se deshabilitó el sandbox.
 
 ## Próximo trabajo
 
 - Revisar límites y mensajes de identificadores técnicos sin imponer reglas operativas nuevas.
-- Revisar controles de teclado y foco de diálogos mediante cambios semánticos verificables.
+- Revisar asociaciones accesibles entre campos inválidos y sus mensajes sin modificar la presentación visual.
 
 ## Bloqueos
 

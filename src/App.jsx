@@ -480,7 +480,7 @@ function DeleteSaleModal({ sale, onClose, onConfirm }) {
   const total = saleTotal(sale);
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <section className="delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-sale-title" onMouseDown={(event) => event.stopPropagation()}>
+      <section className="delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-sale-title" aria-describedby="delete-sale-warning" onMouseDown={(event) => event.stopPropagation()}>
         <div className="modal-header">
           <div>
             <span className="eyebrow">Eliminar venta</span>
@@ -493,7 +493,7 @@ function DeleteSaleModal({ sale, onClose, onConfirm }) {
           <div><span>Productos</span><strong>{productCount}</strong></div>
           <div><span>Importe total</span><strong>{money.format(total)}</strong></div>
         </div>
-        <p className="delete-warning">Esta acción no se puede deshacer.</p>
+        <p className="delete-warning" id="delete-sale-warning">Esta acción no se puede deshacer.</p>
         <div className="delete-actions">
           <button type="button" onClick={onClose}>Conservar venta</button>
           <button className="danger-action" type="button" onClick={() => onConfirm(sale)}><Trash size={20} /> Eliminar venta</button>
@@ -506,7 +506,7 @@ function DeleteSaleModal({ sale, onClose, onConfirm }) {
 function StockWarningModal({ items, onClose, onContinue }) {
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <section className="delete-modal" role="dialog" aria-modal="true" aria-labelledby="stock-title" onMouseDown={(event) => event.stopPropagation()}>
+      <section className="delete-modal" role="dialog" aria-modal="true" aria-labelledby="stock-title" aria-describedby="stock-warning-description" onMouseDown={(event) => event.stopPropagation()}>
         <div className="modal-header">
           <div>
             <span className="eyebrow">Stock insuficiente</span>
@@ -522,7 +522,7 @@ function StockWarningModal({ items, onClose, onContinue }) {
             </div>
           ))}
         </div>
-        <p className="delete-warning">Podés continuar y dejar el stock en negativo para corregirlo después.</p>
+        <p className="delete-warning" id="stock-warning-description">Podés continuar y dejar el stock en negativo para corregirlo después.</p>
         <div className="delete-actions">
           <button type="button" onClick={onClose}>Volver</button>
           <button className="danger-action" type="button" onClick={onContinue}>Continuar igual</button>
@@ -1483,7 +1483,7 @@ function BackupStatusView({ diagnostics, loading, error, supportMode, technicalD
       )}
       {restoreStep && selectedBackup && (
         <div className="modal-backdrop" role="presentation">
-          <section className="delete-modal restore-modal" role="dialog" aria-modal="true" aria-labelledby="restore-title">
+          <section className="delete-modal restore-modal" role="dialog" aria-modal="true" aria-labelledby="restore-title" aria-describedby="restore-description">
             <div className="modal-header">
               <div><span className="eyebrow">Copias de seguridad</span><h2 id="restore-title">Restaurar una copia</h2></div>
               {!restoring && <button className="icon-button" type="button" onClick={() => setRestoreStep(null)} aria-label="Cerrar"><X size={22} /></button>}
@@ -1496,7 +1496,7 @@ function BackupStatusView({ diagnostics, loading, error, supportMode, technicalD
             </div>
             {restoreStep === "choose" ? (
               <>
-                <p>Los datos volverán al estado que tenían el {formatFriendlyDate(selectedBackup.createdAt)}. Antes de continuar crearemos una copia de tus datos actuales.</p>
+                <p id="restore-description">Los datos volverán al estado que tenían el {formatFriendlyDate(selectedBackup.createdAt)}. Antes de continuar crearemos una copia de tus datos actuales.</p>
                 <div className="modal-actions">
                   <button type="button" onClick={() => setRestoreStep(null)}>Cancelar</button>
                   <button className="confirm-payment" type="button" onClick={() => setRestoreStep("confirm")}>Continuar</button>
@@ -1504,7 +1504,7 @@ function BackupStatusView({ diagnostics, loading, error, supportMode, technicalD
               </>
             ) : (
               <>
-                <p>La restauración reemplaza la base completa guardada en esa copia.</p>
+                <p id="restore-description">La restauración reemplaza la base completa guardada en esa copia.</p>
                 <div className="modal-actions">
                   <button type="button" onClick={() => setRestoreStep("choose")} disabled={restoring}>Volver</button>
                   <button className="confirm-payment" type="button" onClick={runRestore} disabled={restoring}>{restoring ? "Restaurando..." : "Restaurar copia"}</button>

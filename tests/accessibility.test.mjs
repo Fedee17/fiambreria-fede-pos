@@ -27,3 +27,15 @@ test("visible validation errors are announced to assistive technology", async ()
     assert.match(tag, /role="alert"/, `validation error is not announced: ${tag}`);
   }
 });
+
+test("destructive and stock-risk dialogs expose their visible warning", async () => {
+  const source = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const warningDialogs = [...source.matchAll(/<section\b[^>]*className="delete-modal[^"]*"[^>]*role="dialog"[^>]*>/g)].map((match) => match[0]);
+  assert.ok(warningDialogs.length > 0, "App should contain warning dialogs");
+
+  for (const tag of warningDialogs) {
+    const description = tag.match(/aria-describedby="([^"]+)"/)?.[1];
+    assert.ok(description, `warning dialog has no description: ${tag}`);
+    assert.match(source, new RegExp(`id="${description}"`), `warning dialog is missing ${description}`);
+  }
+});
