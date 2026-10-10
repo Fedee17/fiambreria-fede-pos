@@ -2,12 +2,12 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 10 — Metadatos del comprobante de compra (2026-10-09).
+Checkpoint 11 — Nombre accesible de diálogos (2026-10-09).
 
-- Las compras rechazan fechas mal formadas o imposibles y exigen el formato `AAAA-MM-DD`.
-- Un tipo de comprobante desconocido ya no se convierte silenciosamente en Factura A.
-- Remitos y comprobantes “Otro” rechazan referencias mayores a 80 caracteres en vez de truncarlas silenciosamente.
-- Las validaciones fallidas no crean compras, movimientos ni cambios de stock.
+- Los diálogos de producto, descarte de compra y cobro registrado ahora exponen un nombre accesible asociado a su encabezado visible.
+- La confirmación de descarte también asocia su explicación mediante `aria-describedby`.
+- Una prueba estática cubre todos los diálogos actuales de `App`, factura fiscal e historial fiscal para impedir regresiones de nombre accesible.
+- El cambio es semántico y no modifica la presentación visual.
 - Se preservó sin cambios el bloque protegido del botón 2.
 - PR borrador: <https://github.com/Fedee17/fiambreria-fede-pos/pull/1>.
 
@@ -33,12 +33,14 @@ Checkpoint 10 — Metadatos del comprobante de compra (2026-10-09).
 - Checkpoint 9 publicable: `npm test` (91 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - Checkpoint 10 focalizado: `node --test tests/purchase-sqlite-operational.test.mjs` (16 aprobadas).
 - Checkpoint 10 publicable: `npm test` (93 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
+- Checkpoint 11 focalizado: `node --test tests/accessibility.test.mjs tests/fiscal-checkout.test.mjs` (18 aprobadas).
+- Checkpoint 11 publicable: `npm test` (94 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - `npm run electron:preview:temp`: no inició porque el host no tiene `chrome-sandbox` con propietario root y modo 4755; no se deshabilitó el sandbox.
 
 ## Próximo trabajo
 
-- Revisar accesibilidad no visual de formularios y diálogos mediante pruebas estáticas seguras.
 - Revisar mensajes operativos y validaciones de texto restantes en Compras.
+- Revisar anuncios accesibles de errores de validación sin modificar la presentación visual.
 
 ## Bloqueos
 

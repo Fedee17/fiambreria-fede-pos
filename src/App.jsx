@@ -656,9 +656,9 @@ function ProductFormModal({ products, product, onClose, onSave }) {
   };
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <form className="product-modal wide-modal" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
+      <form className="product-modal wide-modal" role="dialog" aria-modal="true" aria-labelledby="product-form-title" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
         <div className="modal-header">
-          <div><span className="eyebrow">{editing ? "Editar" : "Nuevo producto"}</span><h2>{editing ? draft.name : "Crear producto"}</h2></div>
+          <div><span className="eyebrow">{editing ? "Editar" : "Nuevo producto"}</span><h2 id="product-form-title">{editing ? draft.name : "Crear producto"}</h2></div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Cerrar"><X size={22} /></button>
         </div>
         <div className="editor-grid">
@@ -1320,11 +1320,11 @@ function PurchasesView({ products, purchases, setPurchases, onConfirmPurchase, o
       {creatingProduct && <ProductFormModal products={products} onClose={() => setCreatingProduct(false)} onSave={async (product) => { const saved = await onCreateProduct(product); setLine((current) => ({ ...current, productId: saved.id, cost: saved.lastPurchaseCost ?? saved.averageCost ?? "", gainPercent: saved.gainPercent ?? "" })); setQuery(saved.name); setCreatingProduct(false); }} />}
       {creatingSupplier && <SupplierFormModal suppliers={suppliers} onClose={() => setCreatingSupplier(false)} onSave={async (supplierDraft) => { const saved = await onCreateSupplier(supplierDraft); selectSupplier(saved); setCreatingSupplier(false); }} />}
       {pendingDiscard && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <section className="modal">
+        <div className="modal-backdrop" role="presentation">
+          <section className="modal" role="dialog" aria-modal="true" aria-labelledby="discard-purchase-title" aria-describedby="discard-purchase-description">
             <button className="modal-close" type="button" onClick={() => setPendingDiscard(null)} aria-label="Cerrar"><X size={20} /></button>
-            <h2>Compra sin confirmar</h2>
-            <p>Hay una compra sin confirmar. Si salís ahora, perderás los datos cargados.</p>
+            <h2 id="discard-purchase-title">Compra sin confirmar</h2>
+            <p id="discard-purchase-description">Hay una compra sin confirmar. Si salís ahora, perderás los datos cargados.</p>
             <div className="modal-actions">
               <button type="button" onClick={() => setPendingDiscard(null)}>Seguir cargando</button>
               <button className="danger-button" type="button" onClick={() => { const action = pendingDiscard; setPendingDiscard(null); action(); }}>Descartar</button>
@@ -2282,10 +2282,10 @@ export function App() {
       )}
       {receipt && (
         <div className="modal-backdrop">
-          <section className="success-modal" role="dialog" aria-modal="true">
+          <section className="success-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-success-title">
             <CheckCircle className="success-icon" size={54} weight="fill" />
             <span className="eyebrow">Venta #{String(receipt.sale.id).padStart(4, "0")}</span>
-            <h2>Cobro registrado</h2>
+            <h2 id="receipt-success-title">Cobro registrado</h2>
             <strong className="success-total">{money.format(receipt.totalToCharge)}</strong>
             <div className="receipt-actions">
               <button type="button"><Printer size={21} /> Imprimir ticket</button>
