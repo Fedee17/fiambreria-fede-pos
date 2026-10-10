@@ -17,3 +17,13 @@ test("every modal dialog has a visible accessible name", async () => {
     }
   }
 });
+
+test("visible validation errors are announced to assistive technology", async () => {
+  const source = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const errorTags = [...source.matchAll(/<(?:div|p|small)\b[^>]*className="(?:field-error|allocation-warning|system-alert)"[^>]*>/g)].map((match) => match[0]);
+  assert.ok(errorTags.length > 0, "App should contain visible validation errors");
+
+  for (const tag of errorTags) {
+    assert.match(tag, /role="alert"/, `validation error is not announced: ${tag}`);
+  }
+});

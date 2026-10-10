@@ -355,10 +355,10 @@ function PaymentModal({ subtotal, onClose, onComplete, draftState, onDraftChange
                 <label className="payment-field">
                   <span>Dinero recibido</span>
                   <div className="amount-input"><span>$</span><input autoFocus inputMode="decimal" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} /></div>
-                  {cashError && <small className="field-error">{cashError}</small>}
+                  {cashError && <small className="field-error" role="alert">{cashError}</small>}
                 </label>
               )}
-              {paymentState.error && <p className="allocation-warning">{paymentState.error}</p>}
+              {paymentState.error && <p className="allocation-warning" role="alert">{paymentState.error}</p>}
             </div>
             <div className="payment-modal-footer">
               <PaymentSummary plan={plan} cashPayment={cashPayment} />
@@ -396,7 +396,7 @@ function PaymentModal({ subtotal, onClose, onComplete, draftState, onDraftChange
                 </label>
               </div>
               {plan?.payments.map(renderPaymentCard)}
-              {paymentState.error && <p className="allocation-warning">{paymentState.error}</p>}
+              {paymentState.error && <p className="allocation-warning" role="alert">{paymentState.error}</p>}
             </div>
             <div className="payment-modal-footer">
               <PaymentSummary plan={plan} cashPayment={cashPayment} />
@@ -449,7 +449,7 @@ function FiscalChoiceModal({ total, processing, error, temporaryTestMode, onBack
         </div>
         <div className="fiscal-total"><span>Total a cobrar</span><strong>{money.format(total)}</strong></div>
         {temporaryTestMode && <p className="temporary-fiscal-note">Modo temporal: esta acción solo finaliza una venta de prueba. No emite comprobantes fiscales ni realiza efectos externos.</p>}
-        {error && <p className="allocation-warning">{error}</p>}
+        {error && <p className="allocation-warning" role="alert">{error}</p>}
         <div className="fiscal-actions">
           {temporaryTestMode ? (
             <>
@@ -583,7 +583,7 @@ function ProductAmountModal({ product, mode, onClose, onConfirm }) {
           <span>{needsVariableAmount ? "Importe en pesos" : needsWeight ? "Precio por kilogramo" : "Precio unitario"}</span>
           <input autoFocus={needsVariableAmount || product.salePrice == null} inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} />
         </label>
-        {!ready && <p className="allocation-warning">Ingresá valores mayores que cero.</p>}
+        {!ready && <p className="allocation-warning" role="alert">Ingresá valores mayores que cero.</p>}
         {ready && !needsVariableAmount && <div className="modal-total"><span>Importe</span><strong>{money.format(subtotal)}</strong></div>}
         <button className="confirm-payment" type="submit" disabled={!ready || submitted}>
           <Plus size={22} /> Agregar a la venta
@@ -662,16 +662,16 @@ function ProductFormModal({ products, product, onClose, onSave }) {
           <button className="icon-button" type="button" onClick={onClose} aria-label="Cerrar"><X size={22} /></button>
         </div>
         <div className="editor-grid">
-          <label><span>Nombre *</span><input value={draft.name} onChange={(event) => setField("name", event.target.value)} />{errors.name && <small className="field-error">{errors.name}</small>}</label>
-          <label><span>Código interno *</span><input value={draft.internalCode} onChange={(event) => setField("internalCode", event.target.value.trim())} />{errors.internalCode && <small className="field-error">{errors.internalCode}</small>}</label>
-          <label><span>Código de barras</span><input value={draft.barcode ?? ""} onChange={(event) => setField("barcode", event.target.value.trim())} />{errors.barcode && <small className="field-error">{errors.barcode}</small>}</label>
+          <label><span>Nombre *</span><input value={draft.name} onChange={(event) => setField("name", event.target.value)} />{errors.name && <small className="field-error" role="alert">{errors.name}</small>}</label>
+          <label><span>Código interno *</span><input value={draft.internalCode} onChange={(event) => setField("internalCode", event.target.value.trim())} />{errors.internalCode && <small className="field-error" role="alert">{errors.internalCode}</small>}</label>
+          <label><span>Código de barras</span><input value={draft.barcode ?? ""} onChange={(event) => setField("barcode", event.target.value.trim())} />{errors.barcode && <small className="field-error" role="alert">{errors.barcode}</small>}</label>
           <label><span>Rubro</span><input value={draft.category ?? ""} onChange={(event) => setField("category", event.target.value || "Sin clasificar")} /></label>
           <label><span>Unidad</span><select value={draft.unitType} onChange={(event) => setField("unitType", event.target.value)}><option value="unit">Unidad</option><option value="kg">Kilogramo</option><option value="variable">Importe variable</option></select></label>
-          <label><span>Precio de venta</span><input inputMode="decimal" value={draft.salePrice ?? ""} onChange={(event) => setField("salePrice", event.target.value)} />{errors.salePrice && <small className="field-error">{errors.salePrice}</small>}</label>
-          <label><span>Precio de costo</span><input inputMode="decimal" value={draft.averageCost ?? ""} onChange={(event) => setField("averageCost", event.target.value)} />{errors.averageCost && <small className="field-error">{errors.averageCost}</small>}</label>
-          <label><span>Ganancia sobre costo (%)</span><input inputMode="decimal" value={draft.gainPercent ?? ""} onChange={(event) => setField("gainPercent", event.target.value)} />{errors.gainPercent && <small className="field-error">{errors.gainPercent}</small>}</label>
+          <label><span>Precio de venta</span><input inputMode="decimal" value={draft.salePrice ?? ""} onChange={(event) => setField("salePrice", event.target.value)} />{errors.salePrice && <small className="field-error" role="alert">{errors.salePrice}</small>}</label>
+          <label><span>Precio de costo</span><input inputMode="decimal" value={draft.averageCost ?? ""} onChange={(event) => setField("averageCost", event.target.value)} />{errors.averageCost && <small className="field-error" role="alert">{errors.averageCost}</small>}</label>
+          <label><span>Ganancia sobre costo (%)</span><input inputMode="decimal" value={draft.gainPercent ?? ""} onChange={(event) => setField("gainPercent", event.target.value)} />{errors.gainPercent && <small className="field-error" role="alert">{errors.gainPercent}</small>}</label>
           <div className="price-preview"><span>Precio calculado</span><strong>{automaticSalePrice == null ? "Sin datos" : money.format(automaticSalePrice)}</strong><small>Base: {baseCost == null ? "sin costo" : money.format(baseCost)}</small></div>
-          <label><span>Stock mínimo</span><input inputMode="decimal" value={draft.stockMin ?? ""} onChange={(event) => setField("stockMin", event.target.value)} />{errors.stockMin && <small className="field-error">{errors.stockMin}</small>}</label>
+          <label><span>Stock mínimo</span><input inputMode="decimal" value={draft.stockMin ?? ""} onChange={(event) => setField("stockMin", event.target.value)} />{errors.stockMin && <small className="field-error" role="alert">{errors.stockMin}</small>}</label>
           <label className="check-field"><input type="checkbox" checked={draft.controlsStock !== false && draft.unitType !== "variable"} disabled={draft.unitType === "variable"} onChange={(event) => setField("controlsStock", event.target.checked)} /><span>Controla stock</span></label>
           <label className="check-field"><input type="checkbox" checked={draft.active !== false} onChange={(event) => setField("active", event.target.checked)} /><span>Activo</span></label>
         </div>
@@ -841,11 +841,11 @@ function SupplierFormModal({ suppliers, supplier, onClose, onSave }) {
           <button className="icon-button" type="button" onClick={() => { if (!changed || window.confirm("Hay cambios sin guardar. ¿Cerrar igualmente?")) onClose(); }} aria-label="Cerrar"><X size={22} /></button>
         </div>
         <div className="editor-grid supplier-form-grid">
-          <label><span>Nombre comercial *</span><input ref={nameRef} value={draft.name} onChange={(event) => setField("name", event.target.value)} />{touched && errors.name && <small className="field-error">{errors.name}</small>}{warnings.name && <small className="field-warning">{warnings.name}</small>}</label>
+          <label><span>Nombre comercial *</span><input ref={nameRef} value={draft.name} onChange={(event) => setField("name", event.target.value)} />{touched && errors.name && <small className="field-error" role="alert">{errors.name}</small>}{warnings.name && <small className="field-warning">{warnings.name}</small>}</label>
           <label><span>Razón social</span><input value={draft.legalName} onChange={(event) => setField("legalName", event.target.value)} /></label>
-          <label><span>CUIT</span><input value={draft.cuit} onChange={(event) => setField("cuit", event.target.value)} />{touched && errors.cuit && <small className="field-error">{errors.cuit}</small>}</label>
+          <label><span>CUIT</span><input value={draft.cuit} onChange={(event) => setField("cuit", event.target.value)} />{touched && errors.cuit && <small className="field-error" role="alert">{errors.cuit}</small>}</label>
           <label><span>Teléfono o WhatsApp</span><input value={draft.phone} onChange={(event) => setField("phone", event.target.value)} /></label>
-          <label><span>Email</span><input value={draft.email} onChange={(event) => setField("email", event.target.value)} />{touched && errors.email && <small className="field-error">{errors.email}</small>}</label>
+          <label><span>Email</span><input value={draft.email} onChange={(event) => setField("email", event.target.value)} />{touched && errors.email && <small className="field-error" role="alert">{errors.email}</small>}</label>
           <label><span>Contacto</span><input value={draft.contactName} onChange={(event) => setField("contactName", event.target.value)} /></label>
           <label><span>Dirección</span><input value={draft.address} onChange={(event) => setField("address", event.target.value)} /></label>
           <label><span>Observaciones</span><input value={draft.notes} onChange={(event) => setField("notes", event.target.value)} /></label>
@@ -1270,7 +1270,7 @@ function PurchasesView({ products, purchases, setPurchases, onConfirmPurchase, o
               {selectedProduct && <div className="purchase-price-preview"><span>Precio actual: {selectedProduct.salePrice == null ? "pendiente" : money.format(selectedProduct.salePrice)}</span><strong>Nuevo precio: {lineNewSalePrice == null ? "sin datos" : money.format(lineNewSalePrice)}</strong><small>Costo efectivo: {lineEffectiveCost == null ? "sin datos" : money.format(lineEffectiveCost)}</small></div>}
             </form>
           )}
-          {error && <p className="allocation-warning">{error}</p>}
+          {error && <p className="allocation-warning" role="alert">{error}</p>}
           <div className="purchase-items">
             <div className={`products-row table-head ${draft.status === "draft" ? "purchase-item-row" : ""}`}>
               <span>Código</span><span>Producto</span><span>Cant.</span><span>Costo</span><span>Subtotal</span>
@@ -1422,7 +1422,7 @@ function BackupStatusView({ diagnostics, loading, error, supportMode, technicalD
         <div><h1>COPIAS DE SEGURIDAD</h1><span>Estado de resguardo de tus datos</span></div>
         <button className="primary-small" type="button" onClick={onRefresh} disabled={loading}>Actualizar</button>
       </header>
-      {error && <div className="system-alert">{error}</div>}
+      {error && <div className="system-alert" role="alert">{error}</div>}
       {message && <div className="system-note">{message}</div>}
       {!diagnostics ? <div className="empty-panel"><strong>Cargando estado de copias</strong></div> : (
         <div className="system-stack">
