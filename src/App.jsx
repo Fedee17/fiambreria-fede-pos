@@ -59,6 +59,7 @@ import {
   withSupplierSearch,
 } from "./data/inventoryStore.js";
 import { createMasterDataSource, isDesktopRuntime } from "./data/masterDataSource.js";
+import { loadPendingStockAdjustment, savePendingStockAdjustment, clearPendingStockAdjustment } from "./data/pendingStockAdjustment.js";
 import { PURCHASE_DOCUMENT_TYPES, normalizePurchaseDocument, purchaseDocumentDisplay } from "./data/purchaseDocuments.js";
 import {
   buildCombinedPaymentPlan,
@@ -681,7 +682,7 @@ function ProductFormModal({ products, product, onClose, onSave }) {
   );
 }
 
-function ProductsView({ products, selectedProductId, setSelectedProductId, onProductSave, onProductChange, onAdjustment, movements, temporaryTestMode }) {
+function ProductsView({ products, selectedProductId, setSelectedProductId, onProductSave, onProductChange, onAdjustment, movements, temporaryTestMode, stockRecoveryBlocked }) {
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [unit, setUnit] = useState("all");
@@ -714,6 +715,7 @@ function ProductsView({ products, selectedProductId, setSelectedProductId, onPro
   const submitAdjustment = async (event) => {
     event.preventDefault();
     if (adjustmentSubmitting.current) return;
+    if (stockRecoveryBlocked) return;
     if (!selectedProduct?.controlsStock || !adjust.reason.trim()) return;
     const qty = parseQuantityValue(adjust.qty, selectedProduct.unitType);
     if (!qty) return;
@@ -781,7 +783,7 @@ function ProductsView({ products, selectedProductId, setSelectedProductId, onPro
           </div>
           <div className="detail-actions">
             <button type="button" disabled={adjustmentSaving} onClick={() => setModalProduct(selectedProduct)}><PencilSimple size={18} /> Editar</button>
-            {selectedProduct.controlsStock && <button type="button" disabled={adjustmentSaving} onClick={() => setAdjustOpen((value) => !value)}>Ajustar stock</button>}
+            {selectedProduct.controlsStock && <button type="button" disabled={adjustmentSaving || stockRecoveryBlocked} onClick={() => setAdjustOpen((value) => !value)}>Ajustar stock</button>}
             <button type="button" disabled={adjustmentSaving} onClick={() => onProductChange(selectedProduct.id, { active: selectedProduct.active === false })}>{selectedProduct.active === false ? "Activar" : "Desactivar"}</button>
           </div>
           {adjustOpen && selectedProduct.controlsStock && (
@@ -791,7 +793,7 @@ function ProductsView({ products, selectedProductId, setSelectedProductId, onPro
               <input disabled={adjustmentSaving} inputMode="decimal" value={adjust.qty} onChange={(event) => setAdjust((current) => ({ ...current, qty: event.target.value }))} placeholder={selectedProduct.unitType === "kg" ? "Cantidad en kg" : "Cantidad"} />
               <input disabled={adjustmentSaving} value={adjust.reason} onChange={(event) => setAdjust((current) => ({ ...current, reason: event.target.value }))} placeholder="Motivo obligatorio" />
               <select disabled={adjustmentSaving} value={adjust.owner} onChange={(event) => setAdjust((current) => ({ ...current, owner: event.target.value }))}>{owners.map((owner) => <option key={owner}>{owner}</option>)}</select>
-              <button type="submit" disabled={adjustmentSaving}>{adjustmentSaving ? "Guardando..." : "Registrar ajuste"}</button>
+              <button type="submit" disabled={adjustmentSaving || stockRecoveryBlocked}>{adjustmentSaving ? "Guardando..." : "Registrar ajuste"}</button>
               {adjustmentError && <p role="alert">{adjustmentError}</p>}
             </form>
           )}
@@ -1570,6 +1572,8 @@ export function App() {
   const [fiscalHistoryOpen, setFiscalHistoryOpen] = useState(false);
   const processedSaleTransactions = useRef(new Set());
   const stockAdjustmentOperation = useRef(null);
+  const stockRecoveryAttempted = useRef(false);
+  const [stockRecovery, setStockRecovery] = useState(() => ({ blocked: isDesktopRuntime() && !isTemporaryTestMode, saving: false, error: "" }));
   const [receipt, setReceipt] = useState(null);
   const [deleteCandidate, setDeleteCandidate] = useState(null);
   const [stockWarning, setStockWarning] = useState(null);
@@ -1936,13 +1940,14 @@ export function App() {
     }
   };
 
-  const onAdjustment = (product, type, qty, reason, owner) => {
+  const onAdjustment = (product, type, qty, reason, owner, recovering = false) => {
     if (isDesktopRuntime() && !isTemporaryTestMode) {
+      if (stockRecovery.blocked && !recovering) return Promise.reject(new Error("Recuperá el ajuste pendiente antes de registrar otro."));
       const payload = { productId: product.id, quantity: qty, type, reason, ownerName: owner };
       const key = JSON.stringify(payload);
       const previous = stockAdjustmentOperation.current;
       if (previous?.pending) return Promise.reject(new Error("Esperá a que termine el ajuste en curso."));
-      if (previous && previous.key !== key && previous.uncertain) {
+      if (previous && previous.key !== key) {
         return Promise.reject(new Error("Reintentá el ajuste original antes de cambiar sus datos."));
       }
       const operation = previous?.key === key ? previous : { id: crypto.randomUUID(), key, uncertain: false };
@@ -1950,7 +1955,10 @@ export function App() {
       operation.uncertain = true;
       stockAdjustmentOperation.current = operation;
       return (async () => {
+        let sent = false;
         try {
+          savePendingStockAdjustment({ ...payload, id: operation.id });
+          sent = true;
           const result = await window.desktopAPI.repositories.stock.registerAdjustment({ ...payload, id: operation.id });
           if (!result?.ok) {
             operation.uncertain = !["VALIDATION_ERROR", "PRODUCT_NOT_FOUND"].includes(result?.code);
@@ -1969,9 +1977,11 @@ export function App() {
           }
           setProducts((current) => current.map((item) => item.id === product.id ? { ...item, stock: persistedProduct.stock } : item));
           setMovements((current) => [movement, ...current.filter((item) => item.id !== movement.id)].slice(0, 500));
+          clearPendingStockAdjustment();
           stockAdjustmentOperation.current = null;
-          setNotice("Ajuste registrado");
+          setNotice(recovering ? "Ajuste pendiente recuperado" : "Ajuste registrado");
         } catch (error) {
+          if (!sent) throw new Error("No pudimos conservar el ajuste pendiente. No se envió el ajuste. Intentá nuevamente.");
           if (operation.confirmed) {
             throw new Error("El ajuste fue guardado, pero no se pudo actualizar el stock en pantalla. Recargá los datos.");
           }
@@ -2004,6 +2014,30 @@ export function App() {
     if (movement) setMovements((current) => [movement, ...current].slice(0, 500));
     setNotice("Ajuste registrado");
   };
+
+  const recoverStockAdjustment = async () => {
+    if (!isDesktopRuntime() || isTemporaryTestMode || stockAdjustmentOperation.current?.pending) return;
+    setStockRecovery({ blocked: true, saving: true, error: "" });
+    try {
+      const { payload: saved, discarded } = loadPendingStockAdjustment();
+      if (discarded) setNotice("El ajuste pendiente tenía datos inválidos y fue descartado. Revisá el stock antes de registrar otro.");
+      if (saved) {
+        const { id, productId, quantity, type, reason, ownerName } = saved;
+        const payload = { productId, quantity, type, reason, ownerName };
+        stockAdjustmentOperation.current = { id, key: JSON.stringify(payload), uncertain: true };
+        await onAdjustment({ id: productId }, type, quantity, reason, ownerName, true);
+      }
+      setStockRecovery({ blocked: false, saving: false, error: "" });
+    } catch (error) {
+      setStockRecovery({ blocked: true, saving: false, error: userFacingErrorMessage(error, "No pudimos recuperar el ajuste pendiente. Intentá nuevamente.") });
+    }
+  };
+
+  useEffect(() => {
+    if (!isDesktopRuntime() || isTemporaryTestMode || masterDataLoading || masterDataError || stockRecoveryAttempted.current) return;
+    stockRecoveryAttempted.current = true;
+    void recoverStockAdjustment();
+  }, [masterDataLoading, masterDataError, isTemporaryTestMode]);
 
   const onConfirmPurchase = async (purchase, total) => {
     if (isDesktopRuntime() && masterDataSource.purchases) {
@@ -2143,6 +2177,10 @@ export function App() {
       </aside>
 
       <section className={`workspace ${activeView !== "cashier" ? "products-workspace" : ""}`}>
+        {stockRecovery.blocked && !masterDataLoading && !masterDataError && <div className="stock-recovery" role={stockRecovery.error ? "alert" : "status"}>
+          <span>{stockRecovery.error || "Recuperando el ajuste de stock pendiente..."}</span>
+          {stockRecovery.error && <button type="button" disabled={stockRecovery.saving} onClick={recoverStockAdjustment}>Reintentar recuperación</button>}
+        </div>}
         {activeView === "products" ? (
           <ProductsView
             products={products}
@@ -2153,6 +2191,7 @@ export function App() {
             onAdjustment={onAdjustment}
             movements={movements}
             temporaryTestMode={isTemporaryTestMode}
+            stockRecoveryBlocked={stockRecovery.blocked}
           />
         ) : activeView === "purchases" ? (
           <PurchasesView

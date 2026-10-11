@@ -1101,6 +1101,8 @@ button.products-row:hover, button.products-row.selected { background: var(--gree
 }
 .movement-form button:disabled { opacity: .6; cursor: wait; }
 .movement-form [role="alert"] { grid-column: 1 / -1; margin: 0; color: var(--danger); font-size: 13px; }
+.stock-recovery { position: fixed; top: 16px; right: 20px; z-index: 50; max-width: min(560px, calc(100vw - 40px)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--surface, white); border: 1px solid var(--line); border-radius: 8px; color: var(--danger); }
+.stock-recovery button { padding: 6px 10px; cursor: pointer; }
 .movement-history { margin-top: 14px; display: grid; gap: 8px; }
 .movement-history > strong { font-size: 14px; }
 .movement-history > span { color: var(--muted); font-size: 12px; }

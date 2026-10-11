@@ -9,20 +9,22 @@ import { registerRepositoryIpcHandlers } from "../electron/ipcHandlers.mjs";
 import { inventorySeed } from "../src/data/inventorySeed.example.js";
 import { adjustmentTypes, createMovement, parseQuantityValue, roundStock } from "../src/data/inventoryStore.js";
 import { userFacingErrorMessage } from "../src/data/errorMessages.js";
+import { loadPendingStockAdjustment, savePendingStockAdjustment, clearPendingStockAdjustment, PENDING_STOCK_ADJUSTMENT_KEY } from "../src/data/pendingStockAdjustment.js";
 
 const source = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 
-function fixture(t, { temporary = false, type = "initial", transport, readStock } = {}) {
-  const db = new DatabaseSync(":memory:");
+function fixture(t, { temporary = false, type = "initial", transport, readStock, storage, database } = {}) {
+  const db = database ?? new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
-  runMigrations(db);
-  t.after(() => db.close());
+  if (!database) { runMigrations(db); t.after(() => db.close()); }
   const repositories = createRepositories(db);
-  const product = repositories.products.save({ ...inventorySeed[0], id: "test-ui-stock", stock: 10 });
+  const product = repositories.products.get("test-ui-stock") ?? repositories.products.save({ ...inventorySeed[0], id: "test-ui-stock", stock: 10 });
+  const local = storage ?? memoryStorage();
   const handlers = new Map();
   registerRepositoryIpcHandlers({ handle: (name, handler) => handlers.set(name, handler) }, db, { trustedSender: () => true });
   const calls = [];
   const reads = [], visibleStocks = [];
+  const effects = [];
   const invoke = (payload) => handlers.get("repositories:stock:registerAdjustment")({}, payload);
   let products = [product], movements = [], notice = "", error = "", saving = false, formOpen = true, ids = 0;
   const context = vm.createContext({
@@ -37,6 +39,13 @@ function fixture(t, { temporary = false, type = "initial", transport, readStock 
     } } } } },
     isDesktopRuntime: () => true, isTemporaryTestMode: temporary, temporaryTestMode: temporary,
     stockAdjustmentOperation: { current: null }, adjustmentSubmitting: { current: false },
+    stockRecovery: { blocked: false, saving: false, error: "" }, stockRecoveryAttempted: { current: false },
+    stockRecoveryBlocked: false,
+    masterDataLoading: false, masterDataError: "", useEffect: (effect) => effects.push(effect),
+    loadPendingStockAdjustment: () => loadPendingStockAdjustment(local),
+    savePendingStockAdjustment: (payload) => savePendingStockAdjustment(structuredClone(payload), local),
+    clearPendingStockAdjustment: () => clearPendingStockAdjustment(local),
+    setStockRecovery: (value) => { context.stockRecovery = value; },
     selectedProduct: product, owners: ["TEST-OWNER"],
     adjust: { type, qty: "2", reason: "Prueba sintética", owner: "TEST-OWNER" },
     crypto: { randomUUID: () => `TEST-UI-OPERATION-${++ids}` },
@@ -53,12 +62,161 @@ function fixture(t, { temporary = false, type = "initial", transport, readStock 
   vm.runInContext(
     source.slice(source.indexOf("  const onAdjustment ="), source.indexOf("  const onConfirmPurchase =")) +
     source.slice(source.indexOf("  const submitAdjustment ="), source.indexOf("  if (!selectedProduct) return null;")) +
-    "\nthis.submit = submitAdjustment;", context,
+    "\nthis.submit = submitAdjustment; this.recover = recoverStockAdjustment;", context,
   );
-  return { db, repositories, calls, reads, visibleStocks, invoke, context, submit: () => context.submit({ preventDefault() {} }),
+  return { db, repositories, calls, reads, visibleStocks, invoke, context, storage: local,
+    recover: () => context.recover(), submit: () => context.submit({ preventDefault() {} }),
+    startup: async () => { effects.forEach((effect) => effect()); await new Promise((resolve) => setImmediate(resolve)); },
     state: () => ({ stock: products[0].stock, movements, notice, error, saving, formOpen }),
   };
 }
+
+function memoryStorage() {
+  const data = new Map();
+  return { getItem: (key) => data.get(key) ?? null, setItem: (key, value) => data.set(key, value), removeItem: (key) => data.delete(key) };
+}
+
+const savedAdjustment = { id: "TEST-RESTART-A", productId: "test-ui-stock", quantity: 2, type: "correction_in", reason: "Prueba de reinicio", ownerName: "TEST-OWNER" };
+
+test("renderer restart after SQLite commit and lost response recovers same id with later stock 15", async (t) => {
+  const first = fixture(t, { transport: (payload, invoke) => {
+    assert.deepEqual(loadPendingStockAdjustment(first.storage).payload, payload);
+    invoke(payload);
+    // Simulate closing the renderer: no response or reconciliation reaches it.
+    return new Promise(() => {});
+  } });
+  void first.submit();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(first.repositories.products.get("test-ui-stock").stock, 12);
+  assert.equal(first.state().stock, 10);
+  const saved = loadPendingStockAdjustment(first.storage).payload;
+  assert.equal(first.invoke({ ...saved, id: "TEST-LATER-B", quantity: 3 }).ok, true);
+  assert.equal(first.repositories.products.get("test-ui-stock").stock, 15);
+  const restarted = fixture(t, { database: first.db, storage: first.storage });
+  restarted.context.stockRecovery.blocked = true;
+  restarted.context.setMovements(() => restarted.repositories.stockMovements.list());
+  await restarted.startup();
+  await restarted.startup(); // StrictMode/effect replay must not send another request.
+  assert.deepEqual(restarted.calls, [saved]);
+  assert.equal(restarted.state().stock, 15);
+  assert.deepEqual(restarted.visibleStocks, [15]);
+  assert.equal(restarted.repositories.products.get("test-ui-stock").stock, 15);
+  assert.equal(restarted.repositories.stockMovements.list().length, 2);
+  assert.equal(restarted.state().movements.filter((movement) => movement.id === saved.id).length, 1);
+  assert.equal(restarted.state().notice, "Ajuste pendiente recuperado");
+  assert.equal(restarted.context.stockRecovery.blocked, false);
+  assert.equal(loadPendingStockAdjustment(restarted.storage).payload, null);
+});
+
+test("restart between durable save and IPC sends the exact saved payload once", async (t) => {
+  const storage = memoryStorage();
+  savePendingStockAdjustment(savedAdjustment, storage);
+  const restarted = fixture(t, { storage });
+  assert.equal(restarted.repositories.stockMovements.list().length, 0);
+  await restarted.recover();
+  assert.deepEqual(restarted.calls, [savedAdjustment]);
+  assert.equal(restarted.state().stock, 12);
+  assert.equal(restarted.repositories.stockMovements.list().length, 1);
+  assert.equal(restarted.storage.getItem(PENDING_STOCK_ADJUSTMENT_KEY), null);
+});
+
+test("recovery blocks new adjustments and repeated recovery while its response is pending", async (t) => {
+  const storage = memoryStorage();
+  savePendingStockAdjustment(savedAdjustment, storage);
+  let release;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const f = fixture(t, { storage, transport: async (payload, invoke) => { await gate; return invoke(payload); } });
+  const pending = f.recover();
+  await f.submit();
+  await f.recover();
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.context.stockRecovery.blocked, true);
+  assert.equal(f.context.stockRecovery.saving, true);
+  assert.equal(f.state().stock, 10);
+  release();
+  await pending;
+  assert.equal(f.state().stock, 12);
+  assert.equal(f.context.stockRecovery.blocked, false);
+});
+
+test("transient recovery errors retain durable payload and stock until retry reconciles", async (t) => {
+  for (const phase of ["write", "read"]) {
+    const storage = memoryStorage();
+    savePendingStockAdjustment(savedAdjustment, storage);
+    let fail = true;
+    const f = fixture(t, { storage,
+      transport: (payload, invoke) => phase === "write" && fail ? { ok: false, code: "INTERNAL_ERROR" } : invoke(payload),
+      readStock: (_id, get) => { if (phase === "read" && fail) throw new Error("SQLITE /private/secret"); return get(); },
+    });
+    await f.recover();
+    assert.equal(f.state().stock, 10);
+    assert.equal(f.state().movements.length, 0);
+    assert.equal(f.state().notice, "");
+    assert.equal(f.context.stockRecovery.blocked, true);
+    assert.equal(f.context.stockRecovery.saving, false);
+    assert.doesNotMatch(f.context.stockRecovery.error, /SQLITE|private|secret/);
+    assert.deepEqual(loadPendingStockAdjustment(storage).payload, savedAdjustment);
+    fail = false;
+    await f.recover();
+    assert.deepEqual(f.calls, [savedAdjustment, savedAdjustment]);
+    assert.equal(f.state().stock, 12);
+    assert.equal(f.state().movements.length, 1);
+    assert.equal(f.repositories.stockMovements.list().length, 1);
+    assert.equal(f.state().notice, "Ajuste pendiente recuperado");
+    assert.equal(loadPendingStockAdjustment(storage).payload, null);
+  }
+});
+
+test("invalid or corrupt pending drafts are discarded without IPC or unrelated storage changes", async (t) => {
+  const drafts = ["{broken", "null", "[]", JSON.stringify({ version: 2, payload: savedAdjustment }),
+    ...[{}, { id: " " }, { productId: "" }, { quantity: 0 }, { quantity: -2 }, { quantity: "2" },
+      { quantity: 0.0001 }, { quantity: Number.MAX_SAFE_INTEGER }, { type: "" }, { reason: " " },
+      { ownerName: null }, { sql: "SELECT" }].map((patch) => JSON.stringify({ version: 1, payload: Object.keys(patch).length ? { ...savedAdjustment, ...patch } : {} }))];
+  for (const raw of drafts) {
+    const storage = memoryStorage();
+    storage.setItem("other-draft", "keep");
+    storage.setItem(PENDING_STOCK_ADJUSTMENT_KEY, raw);
+    const f = fixture(t, { storage });
+    await f.recover();
+    assert.equal(f.calls.length, 0);
+    assert.equal(f.reads.length, 0);
+    assert.equal(f.repositories.stockMovements.list().length, 0);
+    assert.equal(f.state().stock, 10);
+    assert.match(f.state().notice, /datos inválidos.*descartado/);
+    assert.equal(f.context.stockRecovery.blocked, false);
+    assert.equal(storage.getItem(PENDING_STOCK_ADJUSTMENT_KEY), null);
+    assert.equal(storage.getItem("other-draft"), "keep");
+  }
+});
+
+test("storage failure prevents IPC and retry keeps the original operation id", async (t) => {
+  const storage = memoryStorage();
+  const set = storage.setItem;
+  let fail = true;
+  storage.setItem = (...args) => { if (fail) throw new Error("QuotaExceededError"); return set(...args); };
+  const f = fixture(t, { storage });
+  await f.submit();
+  const id = f.context.stockAdjustmentOperation.current.id;
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.state().stock, 10);
+  assert.match(f.state().error, /No se envió el ajuste/);
+  fail = false;
+  await f.submit();
+  assert.equal(f.calls[0].id, id);
+  assert.equal(f.state().stock, 12);
+});
+
+test("temporary mode never accesses pending storage or recovers/sends an adjustment", async (t) => {
+  const forbidden = () => { throw new Error("Temporary mode accessed pending storage"); };
+  const f = fixture(t, { temporary: true, storage: { getItem: forbidden, setItem: forbidden, removeItem: forbidden } });
+  await f.recover();
+  await f.startup();
+  await f.submit();
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.reads.length, 0);
+  assert.equal(f.state().stock, 12);
+  assert.equal(f.repositories.stockMovements.list().length, 0);
+});
 
 test("normal adjustment updates visible state and closes only after SQLite confirmation", async (t) => {
   let release;
@@ -92,7 +250,7 @@ test("double submit while pending invokes IPC once and creates one movement", as
   await f.submit();
   assert.equal(f.calls.length, 1);
   assert.equal(f.state().saving, true);
-  assert.match(source, /<button type="submit" disabled=\{adjustmentSaving\}>/);
+  assert.match(source, /<button type="submit" disabled=\{adjustmentSaving \|\| stockRecoveryBlocked\}>/);
   release();
   await pending;
   assert.equal(f.repositories.stockMovements.list().length, 1);
