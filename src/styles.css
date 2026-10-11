@@ -1074,11 +1074,13 @@ button.products-row:hover, button.products-row.selected { background: var(--gree
   padding-top: 14px;
   border-top: 1px solid var(--line);
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 9px;
 }
 .movement-form strong { grid-column: 1 / -1; }
 .movement-form select, .movement-form input {
+  min-width: 0;
+  width: 100%;
   height: 38px;
   border: 1px solid #ced6d1;
   border-radius: 7px;
@@ -1097,6 +1099,8 @@ button.products-row:hover, button.products-row.selected { background: var(--gree
   font-weight: 700;
   cursor: pointer;
 }
+.movement-form button:disabled { opacity: .6; cursor: wait; }
+.movement-form [role="alert"] { grid-column: 1 / -1; margin: 0; color: var(--danger); font-size: 13px; }
 .movement-history { margin-top: 14px; display: grid; gap: 8px; }
 .movement-history > strong { font-size: 14px; }
 .movement-history > span { color: var(--muted); font-size: 12px; }

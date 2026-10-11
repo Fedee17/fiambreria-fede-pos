@@ -34,6 +34,15 @@ contextBridge.exposeInMainWorld("desktopAPI", {
     getStatus: () => safeInvoke("database:getStatus"),
   },
   repositories: {
+    stock: {
+      registerAdjustment: async (payload) => {
+        try {
+          return await ipcRenderer.invoke("repositories:stock:registerAdjustment", payload);
+        } catch {
+          return { ok: false, code: "INTERNAL_ERROR", error: "No pudimos confirmar el ajuste. Conservá su identificador para volver a intentarlo." };
+        }
+      },
+    },
     products: {
       list: (query) => safeInvoke("repositories:products:list", query),
       count: () => safeInvoke("repositories:products:count"),

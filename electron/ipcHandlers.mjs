@@ -2,6 +2,7 @@ import fs from "node:fs";
 import { createRepositories } from "./database/repositories/index.mjs";
 import { createServices } from "./services/index.mjs";
 import { assertExternalEffectAllowed } from "./testing/temporaryMode.mjs";
+import { quantityToMilli } from "./database/valueConverters.mjs";
 
 function assertNoExtraArgs(args) {
   if (args.length > 0) throw new Error("Unexpected IPC arguments.");
@@ -24,7 +25,26 @@ function requireId(value) {
   return value.trim();
 }
 
-export function registerRepositoryIpcHandlers(ipcMain, database) {
+function validateStockAdjustment(payload) {
+  if (!payload || typeof payload !== "object" || Array.isArray(payload) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(payload))) throw new Error("Invalid adjustment.");
+  const fields = new Set(["id", "productId", "quantity", "reason", "ownerName", "type"]);
+  if (Reflect.ownKeys(payload).some((key) => !fields.has(key))) throw new Error("Unexpected adjustment fields.");
+  const text = (key, max, required = true) => {
+    const value = payload[key];
+    if (value === undefined && !required) return undefined;
+    if (typeof value !== "string" || !value.trim() || value.length > max) throw new Error("Invalid adjustment text.");
+    return value.trim();
+  };
+  if (typeof payload.quantity !== "number" || !Number.isFinite(payload.quantity) ||
+      payload.quantity <= 0 || quantityToMilli(payload.quantity) <= 0) throw new Error("Invalid adjustment quantity.");
+  return {
+    id: text("id", 100), productId: text("productId", 100), quantity: payload.quantity,
+    reason: text("reason", 500), ownerName: text("ownerName", 100, false), type: text("type", 100, false),
+  };
+}
+
+export function registerRepositoryIpcHandlers(ipcMain, database, { trustedSender = () => false } = {}) {
   const getDatabase = typeof database === "function" ? database : () => database;
   const context = () => {
     const db = getDatabase();
@@ -35,6 +55,25 @@ export function registerRepositoryIpcHandlers(ipcMain, database) {
     });
     return { repositories, services };
   };
+
+  ipcMain.handle("repositories:stock:registerAdjustment", (event, ...args) => {
+    const rejected = () => ({ ok: false, code: "VALIDATION_ERROR", error: "No pudimos registrar el ajuste. Revisá el producto, la cantidad y el motivo." });
+    let payload;
+    try {
+      if (!trustedSender(event) || args.length !== 1) return rejected();
+      payload = validateStockAdjustment(args[0]);
+    } catch {
+      return rejected();
+    }
+    try {
+      const { services } = context();
+      return { ok: true, value: services.stock.registerAdjustment(payload) };
+    } catch (error) {
+      if (error?.code === "PRODUCT_NOT_FOUND") return { ok: false, code: "PRODUCT_NOT_FOUND", error: "El producto ya no está disponible. Volvé a seleccionarlo." };
+      if (error?.code === "VALIDATION_ERROR") return { ok: false, code: "VALIDATION_ERROR", error: "Este identificador ya se usó para otro movimiento. Revisá el ajuste original." };
+      return { ok: false, code: "INTERNAL_ERROR", error: "No pudimos guardar el ajuste. El stock no se modificó. Intentá nuevamente." };
+    }
+  });
 
   ipcMain.handle("repositories:products:list", (_event, query, ...extra) => {
     assertNoExtraArgs(extra);

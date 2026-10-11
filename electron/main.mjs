@@ -56,7 +56,10 @@ function registerIpcHandlers() {
   registerRepositoryIpcHandlers.supportMode = supportMode;
   registerRepositoryIpcHandlers.temporaryTestMode = temporaryTestMode;
   registerRepositoryIpcHandlers.dialog = dialog;
-  registerRepositoryIpcHandlers(ipcMain, getDatabase);
+  registerRepositoryIpcHandlers(ipcMain, getDatabase, {
+    trustedSender: (event) => Boolean(mainWindow && event.sender === mainWindow.webContents &&
+      event.senderFrame === mainWindow.webContents.mainFrame),
+  });
   const fiscal = createFiscalCheckoutService(getDatabase(), { temporaryTestMode });
   registerFiscalIpc(ipcMain, fiscal, (event) =>
     Boolean(mainWindow && event.sender === mainWindow.webContents &&

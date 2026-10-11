@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import vm from "node:vm";
+import { isDesktopRuntime } from "../src/data/masterDataSource.js";
 import { exampleProductCount, inventorySeed } from "../src/data/inventorySeed.example.js";
 import {
   calculateWeightedAverage,
@@ -40,6 +42,84 @@ import {
 } from "../src/data/saleFinalization.js";
 
 const cents = (value) => moneyToCents(value);
+
+async function loadCashierState({ desktop = true, temporary = false } = {}) {
+  const source = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const context = vm.createContext({
+    exampleInventorySeed: inventorySeed,
+    window: desktop ? { desktopAPI: { repositories: { products: {} } } } : {},
+    temporary,
+    setSearch() {},
+    setPendingProduct() {},
+    setNotice() {},
+  });
+  const blankSale = source.slice(source.indexOf("function createBlankSale("), source.indexOf("function productDetail("));
+  const total = source.slice(source.indexOf("const saleTotal ="), source.indexOf("const saleNumber ="));
+  const updateItems = source.slice(source.indexOf("  const updateItems ="), source.indexOf("  const selectOwner ="));
+  const addProduct = source.slice(source.indexOf("  const productToItem ="), source.indexOf("  const chooseProduct ="));
+  // Run the actual initializer and add-product handlers without loading JSX or Electron userData.
+  vm.runInContext(`
+    const isDesktopRuntime = ${isDesktopRuntime.toString()};
+    ${source.slice(source.indexOf("const owners ="), source.indexOf("const money ="))}
+    ${blankSale}
+    ${total}
+    let sales = createInitialSales(temporary);
+    const activeSaleId = createInitialActiveSaleId(temporary);
+    const setSales = (updater) => { sales = updater(sales); };
+    ${updateItems}
+    ${addProduct}
+    this.cashier = {
+      sales: () => sales,
+      activeSale: () => sales.find((sale) => sale.id === activeSaleId),
+      subtotal: () => saleTotal(sales.find((sale) => sale.id === activeSaleId)),
+      addProduct: addProductToSale,
+    };
+  `, context);
+  assert.match(source, /useState\(\(\) => createInitialSales\(isTemporaryTestMode\)\)/);
+  assert.match(source, /useState\(\(\) => createInitialActiveSaleId\(isTemporaryTestMode\)\)/);
+  assert.match(source, /Total de la venta<\/span><strong>\{money\.format\(subtotal\)\}/);
+  return context.cashier;
+}
+
+test("normal Electron starts with one empty selected ticket and zero quantity, subtotal and total", async () => {
+  const cashier = await loadCashierState();
+  assert.equal(cashier.sales().length, 1);
+  assert.equal(cashier.activeSale().id, 1);
+  assert.equal(cashier.activeSale().items.length, 0);
+  assert.equal(cashier.activeSale().items.reduce((sum, item) => sum + item.qty, 0), 0);
+  assert.equal(cashier.subtotal(), 0);
+  assert.equal(cents(cashier.subtotal()), 0);
+  assert.equal(cashier.sales().flatMap((sale) => sale.items).length, 0);
+});
+
+test("temporary Electron keeps its empty initial ticket and browser demo keeps its six example sales", async () => {
+  const temporary = await loadCashierState({ temporary: true });
+  assert.equal(temporary.sales().length, 1);
+  assert.equal(temporary.activeSale().id, 1);
+  assert.equal(temporary.activeSale().items.length, 0);
+  const demo = await loadCashierState({ desktop: false });
+  assert.equal(demo.sales().length, 6);
+  assert.equal(demo.activeSale().id, 2);
+  assert.equal(demo.activeSale().items.length, 3);
+  assert.ok(demo.sales().every((sale) => sale.items.every((item) => item.code.startsWith("TEST-"))));
+});
+
+test("empty normal ticket accepts catalog products, merges units and leaves catalog and stock untouched", async () => {
+  const cashier = await loadCashierState();
+  const product = { ...inventorySeed[0], id: "test-added-product", internalCode: "TEST-ADDED-001", salePrice: 125.50, stock: 10 };
+  const before = structuredClone(product);
+  cashier.addProduct(product, 1, product.salePrice);
+  assert.equal(cashier.activeSale().items.length, 1);
+  assert.equal(cashier.activeSale().items[0].productId, product.id);
+  assert.equal(cashier.activeSale().items[0].qty, 1);
+  assert.equal(cents(cashier.subtotal()), 12550);
+  cashier.addProduct(product, 1, product.salePrice);
+  assert.equal(cashier.activeSale().items.length, 1);
+  assert.equal(cashier.activeSale().items[0].qty, 2);
+  assert.equal(cents(cashier.subtotal()), 25100);
+  assert.deepEqual(product, before);
+  assert.equal((await loadCashierState()).activeSale().items.length, 0);
+});
 
 test("uses only the three synthetic public inventory fixtures", () => {
   assert.equal(exampleProductCount, 3);
