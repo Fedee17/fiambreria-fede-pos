@@ -13,7 +13,7 @@ const MESSAGE = "Operación bloqueada en Perfil de prueba aislado.";
 
 export function resolveIsolatedMode({ argv = process.argv, env = process.env, isPackaged = false } = {}) {
   const flag = argv.includes("--isolated-test-profile");
-  const requested = flag || env[ISOLATED_ENV] === "1" || Boolean(env[ISOLATED_PATH_ENV]);
+  const requested = flag || argv.includes("--drop-adjustment-response") || env[ISOLATED_ENV] === "1" || Boolean(env[ISOLATED_PATH_ENV]);
   if (!requested) return false;
   if (isPackaged) throw new Error("El perfil aislado no está permitido en una aplicación empaquetada.");
   if (!flag || env[ISOLATED_ENV] !== "1") throw new Error("El perfil aislado requiere comando y entorno explícitos.");
@@ -78,10 +78,24 @@ export function applyIsolatedProfile(app, { projectRoot, env = process.env, temp
 }
 
 // Only external/importing effects are replaced; repositories and their IPC stay normal.
-export function isolatedIpcMain(ipcMain) {
+export function isolatedIpcMain(ipcMain, { dropAdjustmentResponse = false } = {}) {
+  let responseDropped = false;
   const blocked = new Set(["fiscal:authorize", "fiscal:recover", "fiscal:print", "system:exportCustomerDiagnostics", "migration:importMasterData", "backups:restore"]);
   return {
     handle(channel, handler) {
+      if (dropAdjustmentResponse && channel === "repositories:stock:registerAdjustment") {
+        ipcMain.handle(channel, async (...args) => {
+          const result = await handler(...args);
+          // The normal handler returns ok only after the service transaction commits.
+          // Invalid requests and service failures must not consume the one-shot fault.
+          if (result?.ok === true && !responseDropped) {
+            responseDropped = true;
+            return { ok: false, code: "INTERNAL_ERROR", error: "No pudimos confirmar el ajuste. Reintentá con los mismos datos." };
+          }
+          return result;
+        });
+        return;
+      }
       ipcMain.handle(channel, blocked.has(channel) ? () => {
         if (channel.startsWith("fiscal:")) return { ok: false, error: MESSAGE };
         throw new Error(MESSAGE);

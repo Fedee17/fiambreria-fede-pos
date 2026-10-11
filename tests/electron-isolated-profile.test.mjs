@@ -35,6 +35,61 @@ test("isolated activation is explicit, cannot mix with temporal mode, and is for
     { argv, env: { ...env, POS_FIAMBRERIA_TEMP_MODE: "1" } }]) assert.throws(() => resolveIsolatedMode(request));
 });
 
+test("response loss requires the validated isolated startup and cannot activate normally, temporarily or packaged", (t) => {
+  const flag = "--drop-adjustment-response";
+  for (const request of [
+    { argv: [flag], env: {} },
+    { argv: [flag], env: { [ISOLATED_ENV]: "1" } },
+    { argv: [flag, "--temporary-test-mode"], env: { POS_FIAMBRERIA_TEMP_MODE: "1" } },
+    { argv: [flag, "--isolated-test-profile"], env: { [ISOLATED_ENV]: "1" }, isPackaged: true },
+  ]) assert.throws(() => resolveIsolatedMode(request));
+  assert.equal(resolveIsolatedMode({ argv: [flag, "--isolated-test-profile"], env: { [ISOLATED_ENV]: "1" } }), true);
+  const f = fixture(t);
+  assert.throws(() => applyIsolatedProfile(f.app(), { projectRoot: f.projectRoot, tempRoot: f.root,
+    env: { [ISOLATED_PATH_ENV]: path.resolve(f.root, "..", `${ISOLATED_PREFIX}unsafe`) } }));
+  assert.equal(fs.existsSync(f.profilePath), false);
+  assert.equal(fs.existsSync(f.normal), false);
+  const main = fs.readFileSync("electron/main.mjs", "utf8");
+  assert.ok(main.indexOf("applyIsolatedProfile(app") < main.indexOf("isolatedIpcMain(ipcMain, { dropAdjustmentResponse })"));
+  const scripts = JSON.parse(fs.readFileSync("package.json", "utf8")).scripts;
+  assert.equal(scripts["electron:preview:isolated:drop-adjustment-response"], `${scripts["electron:preview:isolated"]} ${flag}`);
+  assert.doesNotMatch(scripts["electron:preview:isolated"], /--drop-adjustment-response/);
+});
+
+test("one response is lost only after SQLite commit; invalid requests do not consume it and normal reopen replays once", async (t) => {
+  const f = fixture(t);
+  const paths = prepareIsolatedProfile(f.options);
+  let db = initializeDatabase({ userDataPath: paths.userDataPath });
+  seedTemporaryTestData(db);
+  const handlers = new Map();
+  const ipc = { handle: (channel, handler) => handlers.set(channel, handler) };
+  registerRepositoryIpcHandlers.userDataPath = paths.userDataPath;
+  t.after(() => { registerRepositoryIpcHandlers.userDataPath = undefined; });
+  registerRepositoryIpcHandlers(isolatedIpcMain(ipc, { dropAdjustmentResponse: true }), db, { trustedSender: () => true });
+  const invoke = (payload) => handlers.get("repositories:stock:registerAdjustment")({}, payload);
+  const payload = { id: "TEST-DROPPED-A", productId: "test-product-unit", quantity: 2, type: "correction_in", reason: "Prueba aislada", ownerName: "TEST-OWNER" };
+  assert.equal((await invoke({ ...payload, quantity: 0 })).code, "VALIDATION_ERROR");
+  assert.equal((await invoke({ ...payload, productId: "TEST-missing" })).code, "PRODUCT_NOT_FOUND");
+  assert.equal(createRepositories(db).stockMovements.list().length, 0);
+  const result = await invoke(payload);
+  assert.deepEqual(result, { ok: false, code: "INTERNAL_ERROR", error: "No pudimos confirmar el ajuste. Reintentá con los mismos datos." });
+  assert.doesNotMatch(JSON.stringify(result), /SQL|sqlite|stack|\/|\\/i);
+  assert.equal(db.isTransaction, false);
+  assert.equal(createRepositories(db).products.get(payload.productId).stock, 12);
+  assert.equal(createRepositories(db).stockMovements.list().length, 1);
+  assert.equal((await invoke(payload)).ok, true); // Same execution loses exactly one success.
+  assert.equal((await invoke({ ...payload, id: "TEST-AFTER-DROP", quantity: 3 })).ok, true);
+  closeDatabase();
+  assert.deepEqual(prepareIsolatedProfile(f.options), paths);
+  db = initializeDatabase({ userDataPath: paths.userDataPath });
+  registerRepositoryIpcHandlers(isolatedIpcMain(ipc), db, { trustedSender: () => true });
+  assert.equal((await invoke(payload)).ok, true);
+  const repositories = createRepositories(db);
+  assert.equal(repositories.products.get(payload.productId).stock, 15);
+  assert.equal(repositories.stockMovements.list().filter((m) => m.id === payload.id).length, 1);
+  assert.equal(repositories.stockMovements.list().length, 2);
+});
+
 test("profile and SQLite are exclusive, reusable and chosen before opening the database", (t) => {
   const f = fixture(t);
   const first = f.app();
@@ -177,7 +232,8 @@ test("preload exposes only a boolean profile signal and startup keeps the normal
   });
   assert.equal(api.runtime.isIsolatedTestProfile, true);
   assert.equal(api.runtime.isTemporaryTestMode, false);
-  assert.deepEqual(Object.keys(api.runtime).sort(), ["isIsolatedTestProfile", "isTemporaryTestMode", "supportMode"]);
+  assert.equal(api.runtime.dropsAdjustmentResponse, false);
+  assert.deepEqual(Object.keys(api.runtime).sort(), ["dropsAdjustmentResponse", "isIsolatedTestProfile", "isTemporaryTestMode", "supportMode"]);
   assert.doesNotMatch(fs.readFileSync("electron/preload.cjs", "utf8"), /userDataPath|databasePath/);
   const main = fs.readFileSync("electron/main.mjs", "utf8");
   assert.ok(main.indexOf("applyIsolatedProfile(app") < main.indexOf("initializeDatabase({"));

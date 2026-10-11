@@ -95,5 +95,6 @@ contextBridge.exposeInMainWorld("desktopAPI", {
     supportMode: ipcRenderer.sendSync("runtime:getSupportMode"),
     isTemporaryTestMode: ipcRenderer.sendSync("runtime:getTemporaryTestMode"),
     isIsolatedTestProfile: ipcRenderer.sendSync("runtime:getIsolatedTestProfile"),
+    dropsAdjustmentResponse: ipcRenderer.sendSync("runtime:getDropAdjustmentResponse"),
   },
 });

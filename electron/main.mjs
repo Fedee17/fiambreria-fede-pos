@@ -13,6 +13,7 @@ const projectRoot = path.resolve(__dirname, "..");
 let mainWindow = null;
 const { supportMode, temporaryTestMode } = resolveRuntimeMode();
 const isolatedTestProfile = resolveIsolatedMode({ isPackaged: app.isPackaged });
+const dropAdjustmentResponse = process.argv.includes("--drop-adjustment-response");
 let temporaryPaths = null;
 let temporaryCleanupDone = false;
 
@@ -55,7 +56,10 @@ function registerIpcHandlers() {
   ipcMain.on("runtime:getIsolatedTestProfile", (event) => {
     event.returnValue = isolatedTestProfile;
   });
-  const repositoryIpc = isolatedTestProfile ? isolatedIpcMain(ipcMain) : ipcMain;
+  ipcMain.on("runtime:getDropAdjustmentResponse", (event) => {
+    event.returnValue = dropAdjustmentResponse;
+  });
+  const repositoryIpc = isolatedTestProfile ? isolatedIpcMain(ipcMain, { dropAdjustmentResponse }) : ipcMain;
   ipcMain.handle("database:getStatus", (_event, ...args) => {
     if (args.length > 0) {
       throw new Error("Invalid database status request.");

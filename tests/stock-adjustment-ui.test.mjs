@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import { runMigrations } from "../electron/database/migrations.mjs";
 import { createRepositories } from "../electron/database/repositories/index.mjs";
 import { registerRepositoryIpcHandlers } from "../electron/ipcHandlers.mjs";
+import { isolatedIpcMain } from "../electron/testing/isolatedProfile.mjs";
 import { inventorySeed } from "../src/data/inventorySeed.example.js";
 import { adjustmentTypes, createMovement, parseQuantityValue, roundStock } from "../src/data/inventoryStore.js";
 import { userFacingErrorMessage } from "../src/data/errorMessages.js";
@@ -13,7 +14,7 @@ import { loadPendingStockAdjustment, savePendingStockAdjustment, clearPendingSto
 
 const source = fs.readFileSync(new URL("../src/App.jsx", import.meta.url), "utf8");
 
-function fixture(t, { temporary = false, type = "initial", transport, readStock, storage, database } = {}) {
+function fixture(t, { temporary = false, type = "initial", transport, readStock, storage, database, dropAdjustmentResponse = false } = {}) {
   const db = database ?? new DatabaseSync(":memory:");
   db.exec("PRAGMA foreign_keys=ON");
   if (!database) { runMigrations(db); t.after(() => db.close()); }
@@ -21,7 +22,8 @@ function fixture(t, { temporary = false, type = "initial", transport, readStock,
   const product = repositories.products.get("test-ui-stock") ?? repositories.products.save({ ...inventorySeed[0], id: "test-ui-stock", stock: 10 });
   const local = storage ?? memoryStorage();
   const handlers = new Map();
-  registerRepositoryIpcHandlers({ handle: (name, handler) => handlers.set(name, handler) }, db, { trustedSender: () => true });
+  const ipc = { handle: (name, handler) => handlers.set(name, handler) };
+  registerRepositoryIpcHandlers(dropAdjustmentResponse ? isolatedIpcMain(ipc, { dropAdjustmentResponse }) : ipc, db, { trustedSender: () => true });
   const calls = [];
   const reads = [], visibleStocks = [];
   const effects = [];
@@ -77,6 +79,30 @@ function memoryStorage() {
 }
 
 const savedAdjustment = { id: "TEST-RESTART-A", productId: "test-ui-stock", quantity: 2, type: "correction_in", reason: "Prueba de reinicio", ownerName: "TEST-OWNER" };
+
+test("isolated one-shot loss preserves the renderer pending adjustment until normal restart reconciles the same id", async (t) => {
+  const first = fixture(t, { dropAdjustmentResponse: true });
+  await first.submit();
+  assert.equal(first.repositories.products.get("test-ui-stock").stock, 12);
+  assert.equal(first.repositories.stockMovements.list().length, 1);
+  assert.equal(first.state().stock, 10);
+  assert.equal(first.state().movements.length, 0);
+  assert.equal(first.state().notice, "");
+  assert.equal(first.state().formOpen, true);
+  assert.match(first.state().error, /confirmar el ajuste/);
+  assert.doesNotMatch(first.state().error, /SQL|sqlite|stack|\/|\\/i);
+  const pending = loadPendingStockAdjustment(first.storage).payload;
+  assert.deepEqual(pending, first.calls[0]);
+  const restarted = fixture(t, { database: first.db, storage: first.storage });
+  restarted.context.setMovements(() => restarted.repositories.stockMovements.list());
+  await restarted.startup();
+  assert.deepEqual(restarted.calls, [pending]);
+  assert.equal(restarted.state().stock, 12);
+  assert.equal(restarted.state().movements.filter((m) => m.id === pending.id).length, 1);
+  assert.equal(restarted.repositories.stockMovements.list().length, 1);
+  assert.equal(restarted.state().notice, "Ajuste pendiente recuperado");
+  assert.equal(loadPendingStockAdjustment(first.storage).payload, null);
+});
 
 test("renderer restart after SQLite commit and lost response recovers same id with later stock 15", async (t) => {
   const first = fixture(t, { transport: (payload, invoke) => {
