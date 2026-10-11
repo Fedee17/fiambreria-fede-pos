@@ -61,6 +61,22 @@ button:focus-visible, input:focus-visible { outline: 3px solid #9bd3ad; outline-
   background: var(--canvas);
 }
 
+.isolated-profile-shell {
+  grid-template-rows: 32px minmax(0, 1fr);
+}
+
+.isolated-mode-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff3cd;
+  color: #6b4e00;
+  border-bottom: 1px solid #d6a900;
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .temporary-mode-banner {
   position: fixed;
   top: 10px;

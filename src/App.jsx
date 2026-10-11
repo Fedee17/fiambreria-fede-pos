@@ -2164,8 +2164,9 @@ export function App() {
   if (!activeSale) return null;
 
   return (
-    <main className="app-shell">
+    <main className={`app-shell${window.desktopAPI?.runtime?.isIsolatedTestProfile === true ? " isolated-profile-shell" : ""}`}>
       {isTemporaryTestMode && <div className="temporary-mode-banner" role="status">MODO DE PRUEBA — BASE TEMPORAL</div>}
+      {window.desktopAPI?.runtime?.isIsolatedTestProfile === true && <div className="isolated-mode-banner" role="status">Perfil de prueba aislado — SQLite persistente · efectos externos bloqueados</div>}
       <aside className="sidebar" aria-label="Navegación principal">
         <div className="brand-mark"><CashRegister size={30} weight="fill" /><span>Caja</span></div>
         <NavItem icon={CashRegister} label="Caja" active={activeView === "cashier"} onClick={() => setActiveView("cashier")} />
