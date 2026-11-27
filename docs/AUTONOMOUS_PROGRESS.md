@@ -2,7 +2,17 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 16 — Anuncios accesibles de resultados (2026-10-09).
+Checkpoint 17 — Confirmación atómica de Caja web de prueba en Supabase (2026-11-27).
+
+- La migración versiona productos, venta, líneas, pagos y movimientos con importes en centavos y cantidades en milésimos.
+- Supabase Auth identifica al operador y una lista de personal autorizada por administración controla el acceso. RLS limita el catálogo a códigos `TEST-*`; las escrituras de Caja pasan exclusivamente por la RPC.
+- El servidor recalcula precio, subtotal, descuento, recargo y vuelto. Bloquea productos en un orden estable, exige confirmar la existencia vista si el stock no alcanza y permite quedar en negativo después de la advertencia, como el escritorio. Los productos sin control de stock no generan movimientos.
+- Un mismo operador y solicitud conservan un único recibo. Reutilizar una solicitud con otros datos se rechaza. La venta, los pagos y el stock se confirman o revierten juntos.
+- La web de referencia redirige `/caja` a inicio de sesión. Las pantallas y flujos operativos quedaron sin relevar. Se usaron las reglas verificadas de `src/data/paymentLogic.js`, `src/App.jsx` y `electron/services/saleService.mjs`.
+- El proyecto Supabase remoto del POS tenía el esquema público vacío al comenzar. La migración se verificó en un Supabase local aislado.
+- PR borrador: <https://github.com/Fedee17/fiambreria-fede-pos/pull/1>.
+
+### Checkpoint 16 — Anuncios accesibles de resultados (2026-10-09)
 
 - Las confirmaciones de compra y los resultados de copias de seguridad se anuncian como estados.
 - Las notificaciones transitorias usan una región viva sin perder su semántica de botón descartable.
@@ -13,6 +23,10 @@ Checkpoint 16 — Anuncios accesibles de resultados (2026-10-09).
 
 ## Pruebas ejecutadas
 
+- Checkpoint 17: `npm test` (103 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
+- El test Postgres embebido verifica siete casos de paridad con JavaScript, permisos, reintentos, stock negativo autorizado, cambio de precio y rollback después de actualizar stock. Dos sesiones en Postgres 17.6 confirmaron el mismo ticket mientras una esperaba el bloqueo, devolvieron el mismo recibo y dejaron una sola venta, pago y movimiento.
+- Supabase CLI confirmó la migración local. Los asesores no señalaron advertencias ni errores. Las tablas privadas con RLS carecen deliberadamente de políticas para mantener bloqueado el acceso directo.
+- En Windows las pruebas SQLite usaron un directorio temporal corto para evitar el límite de longitud de ruta.
 - Línea base previa: `npm test` (83 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` (correcto).
 - Checkpoint 1: `node --test tests/sqlite-commerce.test.mjs tests/fiscal-checkout.test.mjs` (24 aprobadas) y verificación publicable completa (83 + 1 + 4 pruebas; build correcto).
 - Checkpoint 2 focalizado: `node --test tests/sqlite-commerce.test.mjs tests/master-data-sqlite.test.mjs tests/fiscal-checkout.test.mjs` (39 aprobadas).
@@ -49,14 +63,15 @@ Checkpoint 16 — Anuncios accesibles de resultados (2026-10-09).
 
 ## Próximo trabajo
 
-- Revisar límites y mensajes de identificadores técnicos sin imponer reglas operativas nuevas.
-- Revisar etiquetas accesibles de controles compactos e iconográficos sin modificar la presentación visual.
+- Conectar la interfaz web de Caja a Supabase Auth y a la RPC de prueba. Verificar en el navegador búsqueda, ticket, unidad/peso, pago, advertencias y recuperación de reintentos.
+- Continuar con Productos, Proveedores, Compras, costos, precios y stock en checkpoints independientes.
 
 ## Bloqueos
 
 - La validación interactiva con `electron:preview:temp` está bloqueada por la configuración SUID de `chrome-sandbox` del host. Las pruebas SQLite/Electron automatizadas siguen disponibles.
+- La referencia web requiere una sesión válida. La comparación funcional depende de ese acceso.
 
 ## Decisiones que requieren intervención humana
 
-- Ninguna para este checkpoint.
-- Siguen fuera de alcance las decisiones fiscales, contables, de hardware, impresión y credenciales reales.
+- Habilitar ventas reales en la web requiere definir la integración con el flujo fiscal autorizado del POS. Este checkpoint habilita únicamente ventas de prueba con productos `TEST-*`.
+- Siguen pendientes las decisiones fiscales, contables, de hardware, impresión y credenciales reales.

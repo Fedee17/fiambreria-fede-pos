@@ -1,0 +1,148 @@
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
+
+const migrations = new URL("../supabase/migrations/", import.meta.url);
+const clerk = "00000000-0000-4000-8000-000000000001";
+const stranger = "00000000-0000-4000-8000-000000000002";
+const unit = "00000000-0000-4000-8000-000000000011";
+const weight = "00000000-0000-4000-8000-000000000012";
+const item = (product_id, quantity_milli, price_cents, stock_ack_milli) =>
+  ({ product_id, quantity_milli, price_cents, stock_ack_milli });
+const order = [item(unit, 1000, 4000005), item(weight, 500, 19)];
+
+async function openDatabase(t) {
+  const db = await PGlite.create();
+  t.after(() => db.close());
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create schema auth;
+    create table auth.users (id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    insert into auth.users values ('${clerk}'), ('${stranger}');
+  `);
+  for (const filename of (await readdir(migrations)).filter((name) => name.endsWith(".sql")).sort()) {
+    await db.exec(await readFile(new URL(filename, migrations), "utf8"));
+  }
+  await db.exec(`
+    insert into pos_private.staff values ('${clerk}');
+    insert into public.pos_products (id, code, name, unit_type, price_cents, stock_milli) values
+      ('${unit}', 'TEST-UNIT', 'TEST-Queso por unidad', 'unit', 4000005, 1000),
+      ('${weight}', 'TEST-KG', 'TEST-Fiambre por peso', 'kg', 19, null),
+      (gen_random_uuid(), 'EXCLUDED', 'Sintético excluido de Caja de prueba', 'kg', 19, null);
+  `);
+  return db;
+}
+
+async function asUser(db, user, fn, role = "authenticated") {
+  return db.transaction(async (tx) => {
+    await tx.exec(`set local role ${role}`);
+    await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [user]);
+    return fn(tx);
+  });
+}
+
+async function checkout(tx, id, items = order, subtotal = 4000015, first = "cash",
+  second = null, firstBase = null, cash = null) {
+  const result = await tx.query(
+    "select public.pos_checkout_test_sale($1, $2, $3, $4, $5, $6, $7) as receipt",
+    [id, JSON.stringify(items), subtotal, first, second, firstBase, cash],
+  );
+  return result.rows[0].receipt;
+}
+
+async function counts(db) {
+  const { rows } = await db.query(`
+    select (select count(*)::int from pos_private.sales) as sales,
+           (select count(*)::int from pos_private.sale_items) as items,
+           (select count(*)::int from pos_private.sale_payments) as payments,
+           (select count(*)::int from pos_private.stock_movements) as movements,
+           (select stock_milli::int from public.pos_products where id = $1) as stock
+  `, [unit]);
+  return rows[0];
+}
+
+test("Caja de prueba exige pertenencia y concede solo lectura del catálogo autorizado", async (t) => {
+  const db = await openDatabase(t);
+  const requestId = crypto.randomUUID();
+  await assert.rejects(asUser(db, "", (tx) => checkout(tx, requestId), "anon"), { code: "42501" });
+  await assert.rejects(asUser(db, stranger, (tx) => checkout(tx, requestId)), { code: "42501" });
+  const read = (tx) => tx.query("select code from public.pos_products order by code");
+  assert.deepEqual((await asUser(db, stranger, read)).rows, []);
+  assert.deepEqual((await asUser(db, clerk, read)).rows.map(({ code }) => code), ["TEST-KG", "TEST-UNIT"]);
+  await assert.rejects(asUser(db, clerk, (tx) => tx.exec(
+    "update public.pos_products set price_cents = 1",
+  )), { code: "42501" });
+  await assert.rejects(asUser(db, clerk, (tx) => tx.query("select id from pos_private.sales")), { code: "42501" });
+});
+
+test("Postgres coincide con paymentLogic en descuentos, recargos y pagos combinados", async (t) => {
+  const db = await openDatabase(t);
+  const cases = [
+    [3999999, "cash"], [4000000, "cash"], [4000005, "transfer"],
+    [10005, "credit"], [4000015, "cash", "credit", 4000005],
+    [4000000, "cash", "transfer", 1999995], [4000010, "debit", "cash", 11],
+  ];
+  for (const [subtotalCents, firstMethod, secondMethod, firstAmountCents] of cases) {
+    const plan = secondMethod
+      ? buildCombinedPaymentPlan({ subtotalCents, firstMethod, secondMethod, firstAmountCents })
+      : buildSinglePaymentPlan({ subtotalCents, method: firstMethod });
+    const { rows } = await db.query(`
+      select method, base_cents::int, adjustment_cents::int
+      from pos_private.payment_plan($1, $2, $3, $4) order by method
+    `, [subtotalCents, firstMethod, secondMethod ?? null, firstAmountCents ?? null]);
+    assert.deepEqual(rows, plan.payments.map((p) => ({
+      method: p.method, base_cents: p.baseAmountCents, adjustment_cents: p.adjustmentCents,
+    })).sort((a, b) => a.method.localeCompare(b.method)));
+  }
+});
+
+test("el mismo ticket confirmado dos veces y reintentado conserva una sola venta", async (t) => {
+  const db = await openDatabase(t);
+  const id = crypto.randomUUID();
+  const confirm = () => asUser(db, clerk, (tx) => checkout(tx, id, order, 4000015, "cash", null, null, 3650000));
+  const [first, second] = await Promise.all([confirm(), confirm()]);
+  assert.deepEqual(second, first);
+  assert.deepEqual(await confirm(), first);
+  assert.deepEqual(first, { id: first.id, total_cents: 3600013, change_cents: 49987 });
+  await assert.rejects(asUser(db, clerk, (tx) => checkout(tx, id)), { code: "23505" });
+  assert.deepEqual(await counts(db), { sales: 1, items: 2, payments: 1, movements: 1, stock: 0 });
+});
+
+test("stock insuficiente exige la existencia vista y el combinado no registra vuelto", async (t) => {
+  const db = await openDatabase(t);
+  const id = crypto.randomUUID();
+  const buy = (items, cash = null) => asUser(db, clerk, (tx) =>
+    checkout(tx, id, items, 8000010, "cash", "credit", 4000005, cash));
+  await assert.rejects(buy([item(unit, 2000, 4000005)]), { code: "P1002" });
+  await assert.rejects(buy([item(unit, 2000, 4000004, 1000)]), { code: "P1001" });
+  await assert.rejects(buy([item(unit, 2000, 4000005, 1000)], 500), { code: "22023" });
+  const confirmed = await buy([item(unit, 2000, 4000005, 1000)]);
+  assert.equal(confirmed.total_cents, 8000010);
+  assert.equal(confirmed.change_cents, null);
+  await assert.rejects(asUser(db, clerk, (tx) => checkout(
+    tx, crypto.randomUUID(), [item(unit, 2000, 4000005, 1000)], 8000010,
+  )), { code: "P1002" });
+  assert.deepEqual(await counts(db), { sales: 1, items: 1, payments: 2, movements: 1, stock: -1000 });
+});
+
+test("un fallo después de actualizar stock revierte todos los registros y habilita el reintento", async (t) => {
+  const db = await openDatabase(t);
+  const id = crypto.randomUUID();
+  const confirm = () => asUser(db, clerk, (tx) => checkout(tx, id));
+  await db.exec(`
+    create function pos_private.fail_test_movement() returns trigger language plpgsql as
+      $$ begin raise exception 'TEST-ROLLBACK'; end; $$;
+    create trigger test_failure after insert on pos_private.stock_movements
+      for each row execute function pos_private.fail_test_movement();
+  `);
+  await assert.rejects(confirm(), /TEST-ROLLBACK/);
+  assert.deepEqual(await counts(db), { sales: 0, items: 0, payments: 0, movements: 0, stock: 1000 });
+  await db.exec("drop trigger test_failure on pos_private.stock_movements");
+  await confirm();
+  assert.deepEqual(await counts(db), { sales: 1, items: 2, payments: 1, movements: 1, stock: 0 });
+});
