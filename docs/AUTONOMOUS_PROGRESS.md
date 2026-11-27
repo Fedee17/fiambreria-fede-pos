@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 18 — Caja web de prueba conectada a Supabase (2026-11-27).
+Checkpoint 19 — Productos y Proveedores de prueba (2026-11-27).
+
+- La gestión tiene permiso explícito. Incorpora búsqueda, alta, edición y cambio de estado de productos y proveedores con validación de unicidad y detección de edición desactualizada.
+- Se preserva el stock persistido en la edición y se exige saldo cero para desactivar su control. El precio calculado usa el último costo disponible y el margen sobre costo. La base conserva monto, margen y costo como enteros escalados.
+- La versión web exige precio manual o derivado y admite unidad y peso. La venta de artículos genéricos de importe variable y la eliminación física de proveedores quedan pendientes. Los proveedores de prueba se pueden desactivar.
+
+### Checkpoint 18 — Caja web de prueba conectada a Supabase (2026-11-27)
 
 - La entrada `/caja/` incorpora inicio de sesión, búsqueda por nombre/código/barras, venta por unidad o peso, pago simple y combinado y confirmación de stock insuficiente. El cálculo previo reutiliza `src/data/paymentLogic.js`; el servidor conserva la autoridad sobre el cobro.
 - El vuelto se solicita y muestra únicamente en efectivo simple. Cuando la confirmación es incierta, la pestaña conserva la solicitud y permite reintentar tras una recarga. La pérdida del almacenamiento de la pestaña elimina la recuperación local.
@@ -29,6 +35,8 @@ Checkpoint 18 — Caja web de prueba conectada a Supabase (2026-11-27).
 
 ## Pruebas ejecutadas
 
+- Checkpoint 19: `npm test` (108 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
+- Supabase local aplicó la migración sin advertencias de los asesores. El navegador verificó creación y edición de proveedor, costo y ganancia de un producto calculado a $ 475,00, disponibilidad inmediata en Caja y rechazo al desactivar el control de un producto con existencia. Revisión visual a 1366×768 y 390 px.
 - Checkpoint 18: `npm test` (106 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
 - Revisión local de Caja en navegador con Supabase Auth y productos `TEST-*`: venta simple unidad/peso de $ 6.701,00 con vuelto de $ 299,00 incluso con doble clic. Pago combinado de $ 5.230,55 con recargo y stock negativo confirmado. Recarga y reintento tras una demora del servidor con una sola venta registrada y ningún movimiento para un producto sin control de stock.
 - Revisión visual a 1366×768 y 390 px. Se comprobó ausencia de desborde horizontal a 1093, 911 y 320 px, incluidos anchos equivalentes a zoom 125 % y 150 %. Electron inició en Windows con su base temporal y mostró Caja y el catálogo SQLite.
@@ -72,7 +80,7 @@ Checkpoint 18 — Caja web de prueba conectada a Supabase (2026-11-27).
 
 ## Próximo trabajo
 
-- Continuar con Productos y Proveedores, luego Compras, costos, precios y stock.
+- Continuar con Compras, costos, precios y stock, incluido historial y ajustes manuales.
 
 ## Bloqueos
 

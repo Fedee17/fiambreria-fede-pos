@@ -7,6 +7,7 @@ import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/pa
 const migrations = new URL("../supabase/migrations/", import.meta.url);
 const clerk = "00000000-0000-4000-8000-000000000001";
 const stranger = "00000000-0000-4000-8000-000000000002";
+const manager = "00000000-0000-4000-8000-000000000003";
 const unit = "00000000-0000-4000-8000-000000000011";
 const weight = "00000000-0000-4000-8000-000000000012";
 const item = (product_id, quantity_milli, price_cents, stock_ack_milli) =>
@@ -23,13 +24,13 @@ async function openDatabase(t) {
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable as
       $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-    insert into auth.users values ('${clerk}'), ('${stranger}');
+    insert into auth.users values ('${clerk}'), ('${stranger}'), ('${manager}');
   `);
   for (const filename of (await readdir(migrations)).filter((name) => name.endsWith(".sql")).sort()) {
     await db.exec(await readFile(new URL(filename, migrations), "utf8"));
   }
   await db.exec(`
-    insert into pos_private.staff values ('${clerk}');
+    insert into pos_private.staff (user_id, can_manage) values ('${clerk}', false), ('${manager}', true);
     insert into public.pos_products (id, code, name, unit_type, price_cents, stock_milli) values
       ('${unit}', 'TEST-UNIT', 'TEST-Queso por unidad', 'unit', 4000005, 1000),
       ('${weight}', 'TEST-KG', 'TEST-Fiambre por peso', 'kg', 19, null),
@@ -145,4 +146,49 @@ test("un fallo después de actualizar stock revierte todos los registros y habil
   await db.exec("drop trigger test_failure on pos_private.stock_movements");
   await confirm();
   assert.deepEqual(await counts(db), { sales: 1, items: 2, payments: 1, movements: 1, stock: 0 });
+});
+
+const productForm = {
+  code: "TEST-UNIT", name: "TEST-Queso editado", unit_type: "unit", price_cents: 4000005,
+  controls_stock: true, active: true,
+};
+
+async function saveRecord(tx, entity, id, revision, form) {
+  const { rows } = await tx.query(`select public.pos_save_test_${entity}($1, $2, $3) as record`,
+    [id, revision, JSON.stringify(form)]);
+  return rows[0].record;
+}
+
+test("gestión de catálogo exige permiso y la edición conserva el stock de Caja", async (t) => {
+  const db = await openDatabase(t);
+  const update = (form, revision = 0) => asUser(db, manager, (tx) => saveRecord(tx, "product", unit, revision, form));
+  await assert.rejects(asUser(db, clerk, (tx) => tx.query("select public.pos_test_catalog()")), { code: "42501" });
+  await assert.rejects(asUser(db, clerk, (tx) => saveRecord(tx, "product", unit, 0, productForm)), { code: "42501" });
+  await assert.rejects(update({ ...productForm, controls_stock: false }), { code: "P1004" });
+  await asUser(db, clerk, (tx) => checkout(tx, crypto.randomUUID()));
+  const saved = await update({ ...productForm, stock_milli: 123000, average_cost_micros: 380000000, gain_basis_points: 2500 });
+  assert.equal(saved.stock_milli, 0);
+  assert.equal(saved.price_cents, 47500);
+  assert.equal(saved.last_purchase_cost_micros, 380000000);
+  await assert.rejects(update(productForm), { code: "P1003" });
+  const again = await update({ ...productForm, controls_stock: false, active: false, average_cost_micros: 900000000, gain_basis_points: 1500 }, 1);
+  assert.equal(again.stock_milli, null);
+  assert.equal(again.price_cents, 43700);
+  const { rows } = await asUser(db, clerk, (tx) => tx.query("select code from public.pos_products"));
+  assert.deepEqual(rows.map(({ code }) => code), ["TEST-KG"]);
+});
+
+test("proveedores de prueba guardan campos opcionales, detectan CUIT duplicado y pueden desactivarse", async (t) => {
+  const db = await openDatabase(t);
+  const id = crypto.randomUUID();
+  const form = { name: "TEST-Proveedor", legal_name: "TEST-Sociedad", cuit: "20-11111111-2", email: "ventas@example.test", active: true };
+  const save = (target, revision, fields) => asUser(db, manager, (tx) => saveRecord(tx, "supplier", target, revision, fields));
+  await assert.rejects(save(id, null, { ...form, name: "Sin prefijo" }), { code: "22023" });
+  assert.equal((await save(id, null, form)).cuit, "20111111112");
+  await assert.rejects(save(crypto.randomUUID(), null, form), { code: "23505" });
+  assert.equal((await save(id, 0, { ...form, active: false })).active, false);
+  const { rows } = await asUser(db, manager, (tx) => tx.query("select public.pos_test_catalog() as catalog"));
+  assert.equal(rows[0].catalog.suppliers[0].legal_name, "TEST-Sociedad");
+  assert.equal(rows[0].catalog.suppliers[0].active, false);
+  assert.equal(rows[0].catalog.products.length, 2);
 });

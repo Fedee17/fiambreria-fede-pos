@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Cashier } from "./Cashier.jsx";
+import { Management } from "./Management.jsx";
 
 function SignIn({ client }) {
   const [busy, setBusy] = useState(false);
@@ -36,6 +37,37 @@ function SignIn({ client }) {
   );
 }
 
+const views = [["cashier", "Caja"], ["products", "Productos"], ["suppliers", "Proveedores"]];
+
+function PointOfSale({ client, userId }) {
+  const [view, setView] = useState("cashier");
+  const [canManage, setCanManage] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    void (async () => {
+      try {
+        const { data } = await client.rpc("pos_can_manage").abortSignal(controller.signal);
+        if (!controller.signal.aborted) setCanManage(data === true);
+      } catch {
+        if (!controller.signal.aborted) setCanManage(false);
+      }
+    })();
+    return () => controller.abort();
+  }, [client]);
+
+  return (
+    <>
+      {canManage && <nav className="web-nav" aria-label="Operaciones">
+        {views.map(([id, label]) => <button key={id} type="button"
+          aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>{label}</button>)}
+      </nav>}
+      <div hidden={view !== "cashier"}><Cashier client={client} userId={userId} visible={view === "cashier"} /></div>
+      {canManage && views.slice(1).map(([id]) => <Management key={id} client={client} entity={id} visible={view === id} />)}
+    </>
+  );
+}
+
 export function WebApp({ client }) {
   const [session, setSession] = useState(undefined);
 
@@ -56,7 +88,7 @@ export function WebApp({ client }) {
       <main className="web-main">
         {!client ? <p className="web-card" role="status">Configurá la conexión de Supabase para abrir Caja.</p>
           : session === undefined ? <p role="status">Comprobando sesión…</p>
-          : session ? <Cashier key={session.user.id} client={client} userId={session.user.id} />
+          : session ? <PointOfSale key={session.user.id} client={client} userId={session.user.id} />
           : <SignIn client={client} />}
       </main>
     </>

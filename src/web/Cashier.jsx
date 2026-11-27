@@ -52,7 +52,7 @@ function StockWarning({ shortages, acknowledged, setAcknowledged }) {
   );
 }
 
-export function Cashier({ client, userId }) {
+export function Cashier({ client, userId, visible }) {
   const [catalog, setCatalog] = useState({ products: [], loading: true, error: "" });
   const [rows, setRows] = useState([]);
   const [payment, setPayment] = useState(defaultPayment);
@@ -80,9 +80,10 @@ export function Cashier({ client, userId }) {
   }, [client]);
 
   useEffect(() => {
+    if (!visible) return;
     void refresh();
     return () => catalogRequest.current?.abort();
-  }, [refresh]);
+  }, [refresh, visible]);
 
   const checkout = useCheckout(client, userId, (result) => {
     setReceipt(result);

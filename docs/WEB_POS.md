@@ -19,4 +19,10 @@ La entrada web está en `/caja/`. El inicio de sesión usa Supabase Auth y el ac
 
 Las confirmaciones inciertas se conservan en el almacenamiento de la pestaña y sobreviven a una recarga. El reintento usa el mismo identificador. Cerrando la pestaña o eliminando su almacenamiento se pierde la recuperación local del intento.
 
+## Productos y Proveedores
+
+Una cuenta sintética de gestión se da de alta con `can_manage = true` en `pos_private.staff`. Este permiso habilita el catálogo con costos y el mantenimiento de productos y proveedores de prueba. Una cuenta de Caja conserva acceso al catálogo activo para vender.
+
+Para productos se puede ingresar el precio de venta o calcularlo con costo y ganancia. Si hay último costo registrado, ese valor es la base. Cambiar la ficha conserva el stock actual. Para dejar de controlarlo, primero debe estar en cero. En proveedores, el nombre comercial empieza con `TEST-`, el CUIT de prueba permitido es opcional y el correo, si se indica, termina en `.test`.
+
 La venta de Caja web queda registrada como operación de prueba. La facturación fiscal, la impresión y la activación comercial requieren una integración autorizada.

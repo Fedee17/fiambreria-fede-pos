@@ -5,7 +5,7 @@ import {
 
 const currency = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" });
 const number = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 3 });
-const normalize = (text) => text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
+export const normalizeSearch = (text) => String(text ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 
 export const formatMoney = (cents) => currency.formatToParts(Math.trunc(cents / 100))
   .map((part) => part.type === "fraction" ? String(Math.abs(cents % 100)).padStart(2, "0") : part.value).join("");
@@ -13,16 +13,16 @@ export const formatQuantity = (milli) => number.format(milli / 1000);
 export const defaultPayment = { first: "cash", second: "transfer", combined: false, firstAmount: "", cashReceived: "" };
 
 export function matchProducts(products, query) {
-  const term = normalize(query);
+  const term = normalizeSearch(query);
   if (!term) return products;
   return products.filter((product) => [product.name, product.code, product.barcode]
-    .some((value) => value && normalize(value).includes(term)));
+    .some((value) => value && normalizeSearch(value).includes(term)));
 }
 
 export function scanProduct(matches, query) {
   if (!query.trim()) return null;
   return matches.find((product) => [product.code, product.barcode]
-    .some((value) => value && normalize(value) === normalize(query))) ?? (matches.length === 1 ? matches[0] : null);
+    .some((value) => value && normalizeSearch(value) === normalizeSearch(query))) ?? (matches.length === 1 ? matches[0] : null);
 }
 
 export function ticketItem(product, quantity) {

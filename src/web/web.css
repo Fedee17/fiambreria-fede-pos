@@ -87,8 +87,23 @@ input[aria-invalid="true"] { border-color: var(--red); }
 .web-charge strong { display: block; font-size: 1.5rem; letter-spacing: -.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .web-charge button { flex: 1 1 12rem; }
 
+.web-nav { display: flex; flex-wrap: wrap; gap: .375rem; margin-bottom: 1rem; border-bottom: 1px solid var(--line); padding-bottom: .375rem; }
+.web-nav button { background: transparent; border: 0; border-radius: .375rem; padding: .5rem .875rem; font-size: .875rem; font-weight: 700; }
+.web-nav button[aria-current="page"], .web-nav button:hover { color: var(--green-strong); background: var(--green-light); }
+.web-manage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.web-manage .web-card-heading { align-items: end; }
+.web-manage .web-card-heading label { flex: 1; }
+.web-manage-form { display: grid; gap: 1rem; margin-top: 1rem; }
+.web-manage-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+.web-manage-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
+
 @media (min-width: 55rem) {
   .web-cashier { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+  .web-manage:has(.web-manage-form) { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
+}
+
+@media (max-width: 36rem) {
+  .web-manage-fields { grid-template-columns: 1fr; }
 }
 
 @media (max-width: 24rem) {

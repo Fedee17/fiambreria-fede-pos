@@ -1,0 +1,81 @@
+import {
+  costToMicros, gainPercentToBasisPoints, moneyToCents, quantityToMilli, salePriceCentsFromCostAndGain,
+} from "../../electron/database/valueConverters.mjs";
+
+export const productFields = [
+  ["name", "Nombre", { required: true, maxLength: 150 }],
+  ["code", "Código interno", { required: true, maxLength: 80 }],
+  ["barcode", "Código de barras", { maxLength: 80 }],
+  ["category", "Rubro", { maxLength: 100 }],
+  ["price_cents", "Precio de venta", { inputMode: "decimal" }],
+  ["average_cost_micros", "Costo promedio", { inputMode: "decimal" }],
+  ["gain_basis_points", "Ganancia sobre costo (%)", { inputMode: "decimal" }],
+  ["stock_min_milli", "Stock mínimo", { inputMode: "decimal" }],
+];
+
+export const supplierFields = [
+  ["name", "Nombre comercial", { required: true, maxLength: 150 }],
+  ["legal_name", "Razón social", { maxLength: 150 }],
+  ["cuit", "CUIT", { inputMode: "numeric", maxLength: 15 }],
+  ["phone", "Teléfono", { type: "tel", maxLength: 80 }],
+  ["email", "Correo electrónico", { type: "email", maxLength: 150 }],
+  ["contact_name", "Contacto", { maxLength: 150 }],
+  ["address", "Dirección", { maxLength: 250 }],
+  ["notes", "Observaciones", { maxLength: 500 }],
+];
+
+const productScales = { price_cents: 100, average_cost_micros: 1000000, gain_basis_points: 100, stock_min_milli: 1000 };
+const scaledConverters = {
+  price_cents: moneyToCents,
+  average_cost_micros: costToMicros,
+  gain_basis_points: gainPercentToBasisPoints,
+  stock_min_milli: quantityToMilli,
+};
+
+export function scaledText(value, scale) {
+  if (value == null) return "";
+  const units = BigInt(value);
+  const divisor = BigInt(scale);
+  const fraction = String(units % divisor).padStart(String(scale).length - 1, "0").replace(/0+$/, "");
+  return fraction ? `${units / divisor},${fraction}` : String(units / divisor);
+}
+
+export function catalogDraft(entity, record = {}) {
+  const fields = entity === "products" ? productFields : supplierFields;
+  const values = Object.fromEntries(fields.map(([key]) => [key,
+    entity === "products" && productScales[key] ? scaledText(record[key], productScales[key]) : record[key] ?? "",
+  ]));
+  return entity === "products"
+    ? { ...values, unit_type: record.unit_type ?? "unit", controls_stock: record.id == null || record.stock_milli != null, active: record.active ?? true }
+    : { ...values, active: record.active ?? true };
+}
+
+export function catalogPayload(entity, draft) {
+  if (entity === "suppliers") {
+    if (!/^TEST-.+/.test(draft.name.trim())) throw new Error("El nombre comercial debe empezar con TEST-.");
+    if (draft.cuit.trim() && draft.cuit.replace(/\D/g, "") !== "20111111112") throw new Error("Usá el CUIT sintético de prueba.");
+    if (draft.email.trim() && !/\.test$/i.test(draft.email.trim())) throw new Error("Usá un correo sintético que termine en .test.");
+    return draft;
+  }
+  if (!/^TEST-.+/.test(draft.code.trim())) throw new Error("El código interno debe empezar con TEST-.");
+  const values = { ...draft };
+  for (const [key, label] of productFields) {
+    const convert = scaledConverters[key];
+    if (!convert) continue;
+    try {
+      values[key] = convert(draft[key], label);
+    } catch {
+      throw new Error(`Ingresá un valor válido para ${label.toLowerCase()}.`);
+    }
+  }
+  return values;
+}
+
+export function productPriceFromDraft(draft, original) {
+  try {
+    const cost = original?.last_purchase_cost_micros ?? costToMicros(draft.average_cost_micros);
+    return salePriceCentsFromCostAndGain(cost, gainPercentToBasisPoints(draft.gain_basis_points));
+  } catch {
+    return null;
+  }
+}
