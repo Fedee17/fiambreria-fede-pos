@@ -1,0 +1,68 @@
+import { useRef, useState } from "react";
+
+function loadPending(key) {
+  try {
+    const stored = sessionStorage.getItem(key);
+    if (stored === null) return { request: null, storageError: false };
+    const request = JSON.parse(stored);
+    if (typeof request?.p_request_id !== "string") throw new Error();
+    return { request, storageError: false };
+  } catch {
+    return { request: null, storageError: true };
+  }
+}
+
+export function usePendingOperation({
+  key, send, messages, uncertainMessage, onSuccess, onRejected,
+}) {
+  const [pending, setPending] = useState(() => loadPending(key));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const inFlight = useRef(false);
+
+  function clearPending() {
+    sessionStorage.removeItem(key);
+    setPending({ request: null, storageError: false });
+  }
+
+  async function submit(request) {
+    if (inFlight.current || pending.storageError) return;
+    try {
+      sessionStorage.setItem(key, JSON.stringify(request));
+    } catch {
+      setPending({ ...pending, storageError: true });
+      return;
+    }
+    inFlight.current = true;
+    setBusy(true);
+    setError("");
+    try {
+      setPending({ request, storageError: false });
+      const { data, error: failure } = await send(request);
+      if (failure) {
+        if (Object.hasOwn(messages, failure.code)) {
+          clearPending();
+          setError(messages[failure.code]);
+          onRejected?.(failure.code);
+          return;
+        }
+        throw failure;
+      }
+      if (!data?.id) throw new Error();
+      clearPending();
+      onSuccess(data);
+    } catch {
+      setError(uncertainMessage);
+    } finally {
+      inFlight.current = false;
+      setBusy(false);
+    }
+  }
+
+  return {
+    submit, busy, error,
+    pending: pending.request,
+    storageError: pending.storageError,
+    clearError: () => setError(""),
+  };
+}

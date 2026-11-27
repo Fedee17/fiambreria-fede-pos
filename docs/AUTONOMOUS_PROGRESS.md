@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 19 — Productos y Proveedores de prueba (2026-11-27).
+Checkpoint 20 — Compras, costos, precios y entradas de stock (2026-11-27).
+
+- La compra valida proveedor y productos activos, documento normalizado, cantidades, descuentos, total calculado y total declarado opcional.
+- Un mismo proveedor y comprobante se registran una sola vez. El reintento con la misma solicitud recupera la compra original. Un fallo revierte comprobante, líneas, costo, precio y stock.
+- El precio se calcula sobre el último costo efectivo de factura con descuento. El costo ponderado se reserva para valuación. Los productos sin control de stock actualizan costo de última compra y precio sin movimiento.
+- La vista de Compras muestra el nuevo precio antes de confirmar y conserva el precio anterior/posterior en el historial.
+
+### Checkpoint 19 — Productos y Proveedores de prueba (2026-11-27)
 
 - La gestión tiene permiso explícito. Incorpora búsqueda, alta, edición y cambio de estado de productos y proveedores con validación de unicidad y detección de edición desactualizada.
 - Se preserva el stock persistido en la edición y se exige saldo cero para desactivar su control. El precio calculado usa el último costo disponible y el margen sobre costo. La base conserva monto, margen y costo como enteros escalados.
@@ -35,6 +42,8 @@ Checkpoint 19 — Productos y Proveedores de prueba (2026-11-27).
 
 ## Pruebas ejecutadas
 
+- Checkpoint 20: `npm test` (111 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
+- Supabase local aplicó la migración sin advertencias de los asesores. La compra sintética se verificó en navegador a 1366×768 y 390 px. Doble clic y segundo intento con la misma referencia dejaron un único remito por $ 1.300,00. El costo efectivo quedó en $ 650,00, el precio pasó a $ 812,50 y Caja mostró la entrada de dos unidades.
 - Checkpoint 19: `npm test` (108 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
 - Supabase local aplicó la migración sin advertencias de los asesores. El navegador verificó creación y edición de proveedor, costo y ganancia de un producto calculado a $ 475,00, disponibilidad inmediata en Caja y rechazo al desactivar el control de un producto con existencia. Revisión visual a 1366×768 y 390 px.
 - Checkpoint 18: `npm test` (106 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
@@ -80,7 +89,7 @@ Checkpoint 19 — Productos y Proveedores de prueba (2026-11-27).
 
 ## Próximo trabajo
 
-- Continuar con Compras, costos, precios y stock, incluido historial y ajustes manuales.
+- Completar Stock con historial de ventas, compras y ajustes y con el ajuste manual auditado.
 
 ## Bloqueos
 

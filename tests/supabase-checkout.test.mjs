@@ -192,3 +192,77 @@ test("proveedores de prueba guardan campos opcionales, detectan CUIT duplicado y
   assert.equal(rows[0].catalog.suppliers[0].active, false);
   assert.equal(rows[0].catalog.products.length, 2);
 });
+
+const purchaseDocument = { type: "delivery_note", reference: "TEST-Compra   modelo", date: "2026-11-27" };
+const purchaseItems = [
+  { product_id: unit, quantity_milli: 2000, invoice_cost_micros: 9005000, discount_cents: 201, gain_basis_points: 2500 },
+  { product_id: weight, quantity_milli: 500, invoice_cost_micros: 12010000, discount_cents: 0, gain_basis_points: 1000 },
+];
+
+async function confirmPurchase(tx, requestId, supplier, document = purchaseDocument, items = purchaseItems, total = 2201, declared = null) {
+  const { rows } = await tx.query("select public.pos_confirm_test_purchase($1, $2, $3, $4, $5, $6) as purchase",
+    [requestId, supplier, JSON.stringify(document), JSON.stringify(items), total, declared]);
+  return rows[0].purchase;
+}
+
+async function testSupplier(db) {
+  const id = crypto.randomUUID();
+  await asUser(db, manager, (tx) => saveRecord(tx, "supplier", id, null, { name: "TEST-Proveedor compras", active: true }));
+  return id;
+}
+
+test("compra atómica verifica comprobante, idempotencia y precio desde el último costo efectivo", async (t) => {
+  const db = await openDatabase(t);
+  const supplier = await testSupplier(db);
+  await db.query("update public.pos_products set average_cost_micros = 3000000 where id = $1", [unit]);
+  const id = crypto.randomUUID();
+  const submit = (request, document = purchaseDocument) => asUser(db, manager, (tx) =>
+    confirmPurchase(tx, request, supplier, document, purchaseItems, 2201, 2201));
+  await assert.rejects(asUser(db, clerk, (tx) => confirmPurchase(tx, id, supplier)), { code: "42501" });
+  const first = await submit(id);
+  assert.deepEqual(await submit(id), first);
+  await assert.rejects(submit(id, { ...purchaseDocument, reference: "TEST-Otro" }), { code: "23505" });
+  await assert.rejects(submit(crypto.randomUUID(), { ...purchaseDocument, reference: " test-compra modelo " }), { code: "P1101" });
+  const { rows } = await db.query(`
+    select code, stock_milli::int, average_cost_micros::int, last_purchase_cost_micros::int, price_cents::int
+    from public.pos_products where id in ($1, $2) order by id
+  `, [unit, weight]);
+  assert.deepEqual(rows, [
+    { code: "TEST-UNIT", stock_milli: 3000, average_cost_micros: 6333333, last_purchase_cost_micros: 8000000, price_cents: 1000 },
+    { code: "TEST-KG", stock_milli: null, average_cost_micros: 0, last_purchase_cost_micros: 12020000, price_cents: 1322 },
+  ]);
+  const history = await asUser(db, manager, (tx) => tx.query("select public.pos_test_purchases() as history"));
+  assert.equal(history.rows[0].history.length, 1);
+  assert.equal(history.rows[0].history[0].items.length, 2);
+  assert.equal((await db.query("select count(*)::int as count from pos_private.purchase_stock_movements")).rows[0].count, 1);
+});
+
+test("una compra inválida o un fallo al escribir el movimiento restaura costo, precio y stock", async (t) => {
+  const db = await openDatabase(t);
+  const supplier = await testSupplier(db);
+  const id = crypto.randomUUID();
+  const submit = (items = purchaseItems, total = 2201, declared = null, document = purchaseDocument) =>
+    asUser(db, manager, (tx) => confirmPurchase(tx, id, supplier, document, items, total, declared));
+  await assert.rejects(submit([purchaseItems[0], purchaseItems[0]], 3200), { code: "22023" });
+  await assert.rejects(submit(purchaseItems, 2202), { code: "22023" });
+  await assert.rejects(submit(purchaseItems, 2201, 2202), { code: "22023" });
+  await assert.rejects(submit(purchaseItems, 2201, null, { ...purchaseDocument, date: "2026-02-30" }), { code: "22008" });
+  await db.exec(`
+    create function pos_private.fail_purchase_movement() returns trigger language plpgsql as
+      $$ begin raise exception 'TEST-PURCHASE-ROLLBACK'; end; $$;
+    create trigger test_purchase_failure after insert on pos_private.purchase_stock_movements
+      for each row execute function pos_private.fail_purchase_movement();
+  `);
+  await assert.rejects(submit(), /TEST-PURCHASE-ROLLBACK/);
+  const { rows } = await db.query(`
+    select (select count(*)::int from pos_private.purchases) as purchases,
+           (select count(*)::int from pos_private.purchase_items) as items,
+           (select count(*)::int from pos_private.purchase_stock_movements) as movements,
+           stock_milli::int, price_cents::int, last_purchase_cost_micros from public.pos_products where id = $1
+  `, [unit]);
+  assert.deepEqual(rows[0], {
+    purchases: 0, items: 0, movements: 0, stock_milli: 1000, price_cents: 4000005, last_purchase_cost_micros: null,
+  });
+  await db.exec("drop trigger test_purchase_failure on pos_private.purchase_stock_movements");
+  assert.equal((await submit()).total_cents, 2201);
+});

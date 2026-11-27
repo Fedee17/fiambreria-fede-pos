@@ -3,6 +3,7 @@ import test from "node:test";
 import {
   checkoutRequest, defaultPayment, matchProducts, paymentPlan, scanProduct, ticketItem, ticketSubtotal,
 } from "../src/web/checkoutModel.js";
+import { calculatePurchaseLine, purchaseRequest } from "../src/web/purchaseModel.js";
 
 const unit = { id: "TEST-UNIT", code: "TEST-UNIT", barcode: "TEST-BAR-01", name: "TEST-Jamón", unit_type: "unit", price_cents: 4000005, stock_milli: 1000 };
 const weight = { id: "TEST-KG", code: "TEST-KG", barcode: null, name: "TEST-Salame", unit_type: "kg", price_cents: 19, stock_milli: null };
@@ -41,4 +42,24 @@ test("el payload combinado lleva partes base y stock confirmado, con vuelto solo
   const simple = paymentPlan(4000015, cash);
   assert.equal(simple.payments[0].changeCents, 1399987);
   assert.equal(checkoutRequest("TEST-REQUEST", lines, cash, simple, false).p_cash_received_cents, 5000000);
+});
+
+test("Compras calcula precio desde el último costo efectivo y valida el total declarado", () => {
+  const line = calculatePurchaseLine(
+    { productId: unit.id, quantity: "2", cost: "700", discount: "100", gain: "25" }, { ...unit, active: true },
+  );
+  assert.equal(line.subtotal, 130000);
+  assert.equal(line.lastCost, 650000000);
+  assert.equal(line.price, 81250);
+  const draft = {
+    supplierId: "TEST-SUPPLIER", documentTypeCode: "delivery_note", externalReference: " test-remito ",
+    date: "2026-11-27", note: "", declaredTotal: "1300",
+  };
+  const request = purchaseRequest("TEST-REQUEST", draft, [{ calculated: line }]);
+  assert.equal(request.p_document.reference, "TEST-REMITO");
+  assert.equal(request.p_declared_cents, 130000);
+  assert.deepEqual(request.p_items[0], {
+    product_id: unit.id, quantity_milli: 2000, invoice_cost_micros: 700000000, discount_cents: 10000, gain_basis_points: 2500,
+  });
+  assert.throws(() => purchaseRequest("TEST-REQUEST", { ...draft, declaredTotal: "1301" }, [{ calculated: line }]), /no coincide/);
 });

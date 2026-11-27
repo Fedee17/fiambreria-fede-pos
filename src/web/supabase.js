@@ -34,3 +34,13 @@ const saveRpcs = { products: "pos_save_test_product", suppliers: "pos_save_test_
 export function saveTestRecord(client, entity, id, revision, form) {
   return client.rpc(saveRpcs[entity], { p_id: id, p_revision: revision, p_form: form });
 }
+
+export function confirmTestPurchase(client, request) {
+  return client.rpc("pos_confirm_test_purchase", request);
+}
+
+export async function getTestPurchases(client, signal) {
+  const { data, error } = await client.rpc("pos_test_purchases").abortSignal(signal);
+  if (error) throw error;
+  return data;
+}

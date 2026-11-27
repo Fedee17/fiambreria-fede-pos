@@ -1,0 +1,133 @@
+import { useState } from "react";
+import { PURCHASE_DOCUMENT_TYPES, getPurchaseDocumentType } from "../data/purchaseDocuments.js";
+import { formatMoney } from "./checkoutModel.js";
+import { describePurchaseLines, purchaseLineDraft, purchaseRequest, purchaseSubtotal } from "./purchaseModel.js";
+import { scaledText } from "./catalogModel.js";
+
+const initialDocument = {
+  supplierId: "", documentTypeCode: "delivery_note", date: "", pointOfSale: "",
+  documentNumber: "", externalReference: "", otherDescription: "", declaredTotal: "", note: "",
+};
+
+function DocumentFields({ draft, update, suppliers }) {
+  const type = getPurchaseDocumentType(draft.documentTypeCode);
+  return (
+    <fieldset className="web-manage-fields">
+      <legend>Comprobante</legend>
+      <label>Proveedor
+        <select required value={draft.supplierId} onChange={(event) => update("supplierId", event.target.value)}>
+          <option value="">Elegí un proveedor</option>
+          {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
+        </select>
+      </label>
+      <label>Tipo de comprobante
+        <select value={type.code} onChange={(event) => update("documentTypeCode", event.target.value)}>
+          {PURCHASE_DOCUMENT_TYPES.map((option) => <option key={option.code} value={option.code}>{option.label}</option>)}
+        </select>
+      </label>
+      <label>Fecha del comprobante<input required type="date" value={draft.date}
+        onChange={(event) => update("date", event.target.value)} /></label>
+      {type.fiscal ? <>
+        <label>Punto de venta<input required inputMode="numeric" maxLength={5} value={draft.pointOfSale}
+          onChange={(event) => update("pointOfSale", event.target.value)} /></label>
+        <label>Número<input required inputMode="numeric" maxLength={8} value={draft.documentNumber}
+          onChange={(event) => update("documentNumber", event.target.value)} /></label>
+      </> : <label>{type.code === "other" ? "Descripción" : "Referencia externa"}
+        <input required maxLength={80} value={type.code === "other" ? draft.otherDescription : draft.externalReference}
+          onChange={(event) => update(type.code === "other" ? "otherDescription" : "externalReference", event.target.value)} />
+      </label>}
+      <label>Total declarado (opcional)<input inputMode="decimal" value={draft.declaredTotal}
+        onChange={(event) => update("declaredTotal", event.target.value)} /></label>
+      <label>Nota (opcional)<input maxLength={500} value={draft.note} onChange={(event) => update("note", event.target.value)} /></label>
+    </fieldset>
+  );
+}
+
+const lineInputs = [
+  ["quantity", "Cantidad"], ["cost", "Costo de factura por unidad"],
+  ["discount", "Descuento del ítem"], ["gain", "Ganancia sobre costo (%)"],
+];
+
+function PurchaseLine({ line, products, selectedIds, update, remove }) {
+  const selected = products.get(line.productId);
+  return (
+    <fieldset className="web-manage-fields web-purchase-line">
+      <legend>Producto {line.number}</legend>
+      <label>Producto
+        <select required value={line.productId} onChange={(event) => update(purchaseLineDraft(products.get(event.target.value)))}>
+          <option value="">Elegí un producto</option>
+          {Array.from(products.values(), (product) => (
+            <option key={product.id} value={product.id} disabled={selectedIds.has(product.id) && product.id !== line.productId}>
+              {product.name} · {product.code}
+            </option>
+          ))}
+        </select>
+      </label>
+      {lineInputs.map(([key, label]) => (
+        <label key={key}>{key === "quantity" && selected?.unit_type === "kg" ? "Peso (kg)" : label}
+          <input inputMode="decimal" value={line[key]} disabled={!selected}
+            onChange={(event) => update({ [key]: event.target.value })} />
+        </label>
+      ))}
+      <aside className="web-amount-preview">
+        <span>Subtotal · Nuevo precio</span>
+        <output>{line.calculated ? `${formatMoney(line.calculated.subtotal)} · ${formatMoney(line.calculated.price)}` : "—"}</output>
+        {line.calculated && <small>Último costo efectivo $ {scaledText(line.calculated.lastCost, 1000000, 2)}</small>}
+      </aside>
+      {line.productId && line.error && <small className="web-error">{line.error}</small>}
+      <button type="button" className="web-quiet" onClick={remove}>Quitar producto {line.number}</button>
+    </fieldset>
+  );
+}
+
+function newLine() {
+  return { ...purchaseLineDraft(), id: crypto.randomUUID() };
+}
+
+export function PurchaseForm({ products, suppliers, onSubmit }) {
+  const [draft, setDraft] = useState(initialDocument);
+  const [lines, setLines] = useState(() => [newLine()]);
+  const [error, setError] = useState("");
+  const described = describePurchaseLines(lines, products).map((line, index) => ({ ...line, number: index + 1 }));
+  let total;
+  if (described.length && described.every((line) => line.calculated)) {
+    try {
+      total = purchaseSubtotal(described);
+    } catch {
+      total = undefined;
+    }
+  }
+
+  function submit(event) {
+    event.preventDefault();
+    if (total == null) return;
+    try {
+      const request = purchaseRequest(crypto.randomUUID(), draft, described);
+      setError("");
+      onSubmit(request);
+    } catch (failure) {
+      setError(failure.message);
+    }
+  }
+
+  return (
+    <form className="web-manage-form" onSubmit={submit}>
+      <DocumentFields draft={draft} suppliers={suppliers} update={(field, value) => {
+        setError("");
+        setDraft({ ...draft, [field]: value });
+      }} />
+      {described.map((line) => (
+        <PurchaseLine key={line.id} line={line} products={products} selectedIds={new Set(lines.map(({ productId }) => productId))}
+          update={(change) => { setError(""); setLines(lines.map((entry) => entry.id === line.id ? { ...entry, ...change } : entry)); }}
+          remove={() => { setError(""); setLines(lines.filter(({ id }) => id !== line.id)); }} />
+      ))}
+      <button type="button" className="web-quiet" disabled={lines.length >= Math.min(products.size, 500)}
+        onClick={() => setLines([...lines, newLine()])}>Agregar producto</button>
+      {error && <p className="web-error" role="alert">{error}</p>}
+      <div className="web-charge">
+        <div><span>Total de la compra</span><strong>{total == null ? "—" : formatMoney(total)}</strong></div>
+        <button className="web-primary" disabled={total == null}>Confirmar compra de prueba</button>
+      </div>
+    </form>
+  );
+}

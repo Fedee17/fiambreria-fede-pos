@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Cashier } from "./Cashier.jsx";
 import { Management } from "./Management.jsx";
+import { Purchases } from "./Purchases.jsx";
 
 function SignIn({ client }) {
   const [busy, setBusy] = useState(false);
@@ -37,7 +38,8 @@ function SignIn({ client }) {
   );
 }
 
-const views = [["cashier", "Caja"], ["products", "Productos"], ["suppliers", "Proveedores"]];
+const catalogViews = [["products", "Productos"], ["suppliers", "Proveedores"]];
+const views = [["cashier", "Caja"], ...catalogViews, ["purchases", "Compras"]];
 
 function PointOfSale({ client, userId }) {
   const [view, setView] = useState("cashier");
@@ -63,7 +65,8 @@ function PointOfSale({ client, userId }) {
           aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>{label}</button>)}
       </nav>}
       <div hidden={view !== "cashier"}><Cashier client={client} userId={userId} visible={view === "cashier"} /></div>
-      {canManage && views.slice(1).map(([id]) => <Management key={id} client={client} entity={id} visible={view === id} />)}
+      {canManage && catalogViews.map(([id]) => <Management key={id} client={client} entity={id} visible={view === id} />)}
+      {canManage && <Purchases client={client} userId={userId} visible={view === "purchases"} />}
     </>
   );
 }

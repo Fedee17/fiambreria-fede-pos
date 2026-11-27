@@ -32,11 +32,11 @@ const scaledConverters = {
   stock_min_milli: quantityToMilli,
 };
 
-export function scaledText(value, scale) {
+export function scaledText(value, scale, minimumDecimals = 0) {
   if (value == null) return "";
   const units = BigInt(value);
   const divisor = BigInt(scale);
-  const fraction = String(units % divisor).padStart(String(scale).length - 1, "0").replace(/0+$/, "");
+  const fraction = String(units % divisor).padStart(String(scale).length - 1, "0").replace(/0+$/, "").padEnd(minimumDecimals, "0");
   return fraction ? `${units / divisor},${fraction}` : String(units / divisor);
 }
 
