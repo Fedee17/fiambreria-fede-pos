@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 17 — Confirmación atómica de Caja web de prueba en Supabase (2026-11-27).
+Checkpoint 18 — Caja web de prueba conectada a Supabase (2026-11-27).
+
+- La entrada `/caja/` incorpora inicio de sesión, búsqueda por nombre/código/barras, venta por unidad o peso, pago simple y combinado y confirmación de stock insuficiente. El cálculo previo reutiliza `src/data/paymentLogic.js`; el servidor conserva la autoridad sobre el cobro.
+- El vuelto se solicita y muestra únicamente en efectivo simple. Cuando la confirmación es incierta, la pestaña conserva la solicitud y permite reintentar tras una recarga. La pérdida del almacenamiento de la pestaña elimina la recuperación local.
+- El build conserva la entrada Electron/Sites y agrega la entrada web. La guía de uso local está en `docs/WEB_POS.md`.
+
+### Checkpoint 17 — Confirmación atómica de Caja web de prueba en Supabase (2026-11-27)
 
 - La migración versiona productos, venta, líneas, pagos y movimientos con importes en centavos y cantidades en milésimos.
 - Supabase Auth identifica al operador y una lista de personal autorizada por administración controla el acceso. RLS limita el catálogo a códigos `TEST-*`; las escrituras de Caja pasan exclusivamente por la RPC.
@@ -23,6 +29,9 @@ Checkpoint 17 — Confirmación atómica de Caja web de prueba en Supabase (2026
 
 ## Pruebas ejecutadas
 
+- Checkpoint 18: `npm test` (106 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
+- Revisión local de Caja en navegador con Supabase Auth y productos `TEST-*`: venta simple unidad/peso de $ 6.701,00 con vuelto de $ 299,00 incluso con doble clic. Pago combinado de $ 5.230,55 con recargo y stock negativo confirmado. Recarga y reintento tras una demora del servidor con una sola venta registrada y ningún movimiento para un producto sin control de stock.
+- Revisión visual a 1366×768 y 390 px. Se comprobó ausencia de desborde horizontal a 1093, 911 y 320 px, incluidos anchos equivalentes a zoom 125 % y 150 %. Electron inició en Windows con su base temporal y mostró Caja y el catálogo SQLite.
 - Checkpoint 17: `npm test` (103 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
 - El test Postgres embebido verifica siete casos de paridad con JavaScript, permisos, reintentos, stock negativo autorizado, cambio de precio y rollback después de actualizar stock. Dos sesiones en Postgres 17.6 confirmaron el mismo ticket mientras una esperaba el bloqueo, devolvieron el mismo recibo y dejaron una sola venta, pago y movimiento.
 - Supabase CLI confirmó la migración local. Los asesores no señalaron advertencias ni errores. Las tablas privadas con RLS carecen deliberadamente de políticas para mantener bloqueado el acceso directo.
@@ -63,12 +72,10 @@ Checkpoint 17 — Confirmación atómica de Caja web de prueba en Supabase (2026
 
 ## Próximo trabajo
 
-- Conectar la interfaz web de Caja a Supabase Auth y a la RPC de prueba. Verificar en el navegador búsqueda, ticket, unidad/peso, pago, advertencias y recuperación de reintentos.
-- Continuar con Productos, Proveedores, Compras, costos, precios y stock en checkpoints independientes.
+- Continuar con Productos y Proveedores, luego Compras, costos, precios y stock.
 
 ## Bloqueos
 
-- La validación interactiva con `electron:preview:temp` está bloqueada por la configuración SUID de `chrome-sandbox` del host. Las pruebas SQLite/Electron automatizadas siguen disponibles.
 - La referencia web requiere una sesión válida. La comparación funcional depende de ese acceso.
 
 ## Decisiones que requieren intervención humana

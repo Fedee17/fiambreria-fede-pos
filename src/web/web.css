@@ -1,0 +1,97 @@
+:root {
+  font-family: Inter, system-ui, sans-serif;
+  color: #17241c;
+  background: #f4f7f4;
+  color-scheme: light;
+  font-synthesis: none;
+  --ink: #17241c;
+  --muted: #536359;
+  --line: #dce5df;
+  --paper: #fff;
+  --green: #185a3b;
+  --green-strong: #10422b;
+  --green-light: #e7f3e9;
+  --red: #9c2828;
+  --radius: .625rem;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+button, input, select { font: inherit; color: inherit; }
+button, input:not([type="checkbox"]), select { min-height: 2.75rem; }
+button { cursor: pointer; }
+:disabled { cursor: default; opacity: .64; }
+:focus-visible { outline: 3px solid #398b5d; outline-offset: 3px; }
+h1, h2, p, dl, dd { margin: 0; }
+h1 { font-size: clamp(1.625rem, 3.5vw, 2rem); letter-spacing: -.035em; }
+h2, legend { font-size: 1.0625rem; font-weight: 700; }
+small { font-size: .8125rem; }
+[role="alert"] { overflow-wrap: anywhere; }
+
+.web-header { background: var(--paper); border-bottom: 1px solid var(--line); }
+.web-header-inner, .web-main { width: min(100% - 2rem, 74rem); margin-inline: auto; }
+.web-header-inner { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.75rem; }
+.web-brand { font-size: 1rem; font-weight: 700; letter-spacing: -.02em; }
+.web-mode { color: var(--green-strong); background: var(--green-light); border-radius: .375rem; padding: .375rem .625rem; font-size: .8125rem; font-weight: 600; }
+.web-main { padding-block: 1.5rem 2rem; }
+.web-page-heading, .web-card-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
+.web-cashier { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1rem; }
+.web-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(.875rem, 2.2vw, 1.5rem); min-width: 0; }
+.web-signin { max-width: 24rem; margin: 2rem auto; }
+.web-signin form, .web-checkout { display: grid; gap: 1rem; margin-top: 1rem; }
+
+label { display: grid; gap: .375rem; font-size: .875rem; font-weight: 600; min-width: 0; }
+input:not([type="checkbox"]), select { width: 100%; min-width: 0; border: 1px solid #b9c9bf; border-radius: .375rem; background: var(--paper); padding: .5rem .625rem; font-size: .9375rem; }
+input[aria-invalid="true"] { border-color: var(--red); }
+.web-check { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
+.web-check input { width: 1.125rem; height: 1.125rem; margin: 0; flex: none; accent-color: var(--green); }
+.web-primary, .web-quiet, .web-remove { border-radius: .375rem; padding: .5rem .875rem; font-weight: 700; }
+.web-primary { background: var(--green); color: white; border: 1px solid var(--green); }
+.web-primary:hover:not(:disabled) { background: var(--green-strong); }
+.web-quiet { background: var(--paper); border: 1px solid var(--line); font-size: .875rem; }
+.web-quiet:hover:not(:disabled), .web-remove:hover:not(:disabled) { background: var(--green-light); }
+.web-remove { border: 0; background: transparent; color: var(--green-strong); font-size: .8125rem; padding-inline: .375rem; }
+
+.web-muted, .web-empty, .web-error { margin-block: .75rem; font-size: .875rem; line-height: 1.5; }
+.web-muted, .web-empty { color: var(--muted); }
+.web-error { color: var(--red); }
+.web-products, .web-ticket { list-style: none; padding: 0; margin: .75rem 0 0; }
+.web-products li + li, .web-ticket li + li { border-top: 1px solid var(--line); }
+.web-products button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: .75rem; background: var(--paper); border: 0; padding: .625rem .25rem; min-height: 3.5rem; text-align: left; overflow-wrap: anywhere; }
+.web-products button:hover:not(:disabled) { background: var(--green-light); }
+.web-products small, .web-amount-preview span, .web-charge span { display: block; color: var(--muted); margin-top: .125rem; font-size: .8125rem; }
+.web-product-price, .web-line-total { text-align: right; font-variant-numeric: tabular-nums; }
+.web-product-price { flex: none; }
+.web-ticket { margin: 0; }
+.web-ticket li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: .375rem .75rem; padding-block: .5rem; }
+.web-ticket li > strong { grid-column: 1 / -1; font-size: .875rem; overflow-wrap: anywhere; }
+.web-ticket li > label { width: min(100%, 8rem); }
+.web-line-total { font-weight: 600; align-self: center; overflow-wrap: anywhere; }
+.web-ticket small { grid-column: 1 / -1; margin: 0; }
+
+.web-warning, .web-success { padding: .75rem; border: 1px solid; border-radius: .375rem; font-size: .875rem; }
+.web-warning { border-color: #e3c984; background: #fff8e6; color: #574014; }
+.web-warning ul { margin: .375rem 0; padding-left: 1.125rem; }
+.web-success { display: grid; gap: .25rem; margin-top: .75rem; color: var(--green-strong); background: var(--green-light); border-color: #a8c8b1; overflow-wrap: anywhere; }
+.web-pending { display: grid; gap: .75rem; margin-top: 1rem; }
+.web-payment { min-width: 0; padding: .5rem 0 0; margin: 0; border: 0; border-top: 1px solid var(--line); }
+.web-payment legend { padding: 0 .5rem 0 0; }
+.web-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem .75rem; }
+.web-amount-preview { display: grid; align-content: space-between; font-size: .875rem; }
+.web-amount-preview output { padding-block: .625rem; }
+.web-summary { display: grid; gap: .375rem; font-size: .875rem; }
+.web-payment .web-summary { margin-top: .75rem; }
+.web-summary > div, .web-charge { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.web-summary dd { font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.web-charge { padding-top: .75rem; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.web-charge strong { display: block; font-size: 1.5rem; letter-spacing: -.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.web-charge button { flex: 1 1 12rem; }
+
+@media (min-width: 55rem) {
+  .web-cashier { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+}
+
+@media (max-width: 24rem) {
+  .web-header-inner, .web-main { width: calc(100% - 1.25rem); }
+  .web-fields { grid-template-columns: 1fr; }
+}
