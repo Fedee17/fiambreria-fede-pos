@@ -2,7 +2,12 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 21 — Stock y ajustes manuales (2026-12-01).
+Checkpoint 22 — Historial de compras por proveedor (2026-12-01).
+
+- Compras filtra por proveedor desde Supabase antes de tomar los 30 comprobantes más recientes. El historial conserva nombre, líneas y precios de la operación original incluso si se renombra o inactiva al proveedor.
+- Los proveedores inactivos se pueden consultar en el historial y quedan fuera de la selección de una compra nueva. El acceso sigue limitado a cuentas de gestión.
+
+### Checkpoint 21 — Stock y ajustes manuales (2026-12-01)
 
 - Stock reúne los 50 movimientos más recientes de Caja, Compras y ajustes. Permite filtrar por producto y ver existencia, mínimo, origen y saldo anterior/posterior.
 - Los ajustes de prueba conservan los tipos de escritorio y requieren tipo, cantidad y motivo. El operador se toma de Supabase Auth. El permiso de gestión habilita el historial y los ajustes, y el servidor registra el cambio y su movimiento en una sola transacción.
@@ -48,6 +53,8 @@ Checkpoint 21 — Stock y ajustes manuales (2026-12-01).
 
 ## Pruebas ejecutadas
 
+- Checkpoint 22: `npm test` (114 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos. La prueba de integración conserva una compra que quedó fuera de las 30 globales tras inactivar al proveedor. Supabase local aplicó la migración y los asesores no señalaron advertencias ni errores.
+- En navegador a 1366×768 y 390 px se inactivó un proveedor sintético y se consultó su remito por $ 1.300,00 con las dos unidades y el precio anterior/posterior. Se reactivó la ficha al terminar.
 - Checkpoint 21: `npm test` (113 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
 - Supabase local aplicó la migración y los asesores no señalaron advertencias ni errores. Las pruebas cubren permisos, tipos y cantidades, reintentos y rollback al fallar la escritura del movimiento. Se verificó la interfaz a 1366×768 y 390 px. En navegador, el doble clic produjo un único ajuste de −1 unidad, el historial mostró el remito y la corrección, y Caja reflejó una unidad restante.
 - Checkpoint 20: `npm test` (111 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
@@ -97,7 +104,7 @@ Checkpoint 21 — Stock y ajustes manuales (2026-12-01).
 
 ## Próximo trabajo
 
-- Continuar con la consulta de compras por proveedor, incluida la conservación del historial de proveedores inactivos.
+- Continuar con borradores de compras de prueba y revisar las diferencias pendientes de Caja y Proveedores.
 
 ## Bloqueos
 

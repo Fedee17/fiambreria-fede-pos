@@ -13,11 +13,20 @@ const rejectionMessages = {
   "22023": "Revisá el comprobante, las líneas y el total de la compra.",
 };
 
-function PurchaseHistory({ history }) {
+function PurchaseHistory({ history, suppliers, supplierId, onSelect, disabled, loading, error }) {
   return (
     <section className="web-card" aria-labelledby="purchase-history-title">
       <h2 id="purchase-history-title">Compras recientes</h2>
-      {!history.length ? <p className="web-muted">Todavía no hay compras de prueba.</p> : (
+      <label className="web-history-filter">Filtrar por proveedor
+        <select value={supplierId} onChange={(event) => onSelect(event.target.value)} disabled={disabled}>
+          <option value="">Todos los proveedores</option>
+          {suppliers.map(({ id, name, active }) =>
+            <option key={id} value={id}>{name}{active ? "" : " (inactivo)"}</option>)}
+        </select>
+      </label>
+      {loading ? <p className="web-muted" role="status">Cargando historial…</p>
+        : error ? <p className="web-muted">Volvé a actualizar para consultar el historial.</p>
+        : !history.length ? <p className="web-muted">{supplierId ? "Este proveedor no tiene compras de prueba." : "Todavía no hay compras de prueba."}</p> : (
         <ul className="web-history">
           {history.map((purchase) => (
             <li key={purchase.id}>
@@ -43,6 +52,7 @@ function PurchaseHistory({ history }) {
 
 export function Purchases({ client, userId, visible }) {
   const [state, setState] = useState({ products: [], suppliers: [], history: [], loading: true, error: "" });
+  const [supplierId, setSupplierId] = useState("");
   const [notice, setNotice] = useState("");
   const [formVersion, setFormVersion] = useState(0);
   const inFlight = useRef(null);
@@ -54,7 +64,7 @@ export function Purchases({ client, userId, visible }) {
     setState((previous) => ({ ...previous, loading: true, error: "" }));
     try {
       const [catalog, history] = await Promise.all([
-        getTestCatalog(client, controller.signal), getTestPurchases(client, controller.signal),
+        getTestCatalog(client, controller.signal), getTestPurchases(client, supplierId, controller.signal),
       ]);
       if (!controller.signal.aborted) setState({ ...catalog, history, loading: false, error: "" });
     } catch {
@@ -62,7 +72,7 @@ export function Purchases({ client, userId, visible }) {
         ...previous, loading: false, error: "No se pudieron cargar compras y catálogo.",
       }));
     }
-  }, [client]);
+  }, [client, supplierId]);
 
   useEffect(() => {
     if (!visible) return;
@@ -113,7 +123,13 @@ export function Purchases({ client, userId, visible }) {
             }} />
           </div>
         </section>
-        <PurchaseHistory history={state.history} />
+        <PurchaseHistory history={state.history} suppliers={state.suppliers} supplierId={supplierId}
+          loading={state.loading} error={state.error} disabled={!state.suppliers.length || purchase.busy}
+          onSelect={(id) => {
+            if (id === supplierId) return;
+            setState((previous) => ({ ...previous, loading: true }));
+            setSupplierId(id);
+          }} />
       </div>
     </div>
   );

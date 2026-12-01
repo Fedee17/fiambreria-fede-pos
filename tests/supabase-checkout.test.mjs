@@ -267,6 +267,35 @@ test("una compra inválida o un fallo al escribir el movimiento restaura costo, 
   assert.equal((await submit()).total_cents, 2201);
 });
 
+test("el historial filtra por proveedor antes del límite y conserva las compras tras inactivarlo", async (t) => {
+  const db = await openDatabase(t);
+  const supplier = await testSupplier(db);
+  const otherSupplier = await testSupplier(db);
+  await asUser(db, manager, (tx) => confirmPurchase(tx, crypto.randomUUID(), supplier));
+  await db.query(`
+    insert into pos_private.purchases
+      (operator_id, request_id, request_body, supplier_id, supplier_name, document_type,
+       document_identity, document_date, total_cents, created_at)
+    select $1, gen_random_uuid(), '{}', $2, 'TEST-Otro proveedor', 'delivery_note',
+      'TEST-REM-' || n, current_date, 0, now() + make_interval(secs => n)
+    from generate_series(1, 31) n
+  `, [manager, otherSupplier]);
+  await asUser(db, manager, (tx) => saveRecord(tx, "supplier", supplier, 0, { name: "TEST-Proveedor inactivo", active: false }));
+
+  const history = (actor, id) => asUser(db, actor, async (tx) =>
+    (await tx.query("select public.pos_test_purchases($1) as history", [id])).rows[0].history);
+  await assert.rejects(history(clerk, supplier), { code: "42501" });
+  const filtered = await history(manager, supplier);
+  assert.equal(filtered.length, 1);
+  assert.equal(filtered[0].supplier_name, "TEST-Proveedor compras");
+  assert.equal(filtered[0].items.length, 2);
+  const general = await history(manager, null);
+  assert.equal(general.length, 30);
+  assert.equal(general[0].document_identity, "TEST-REM-31");
+  assert.deepEqual(general, await history(manager, otherSupplier));
+  assert.deepEqual(await history(manager, crypto.randomUUID()), []);
+});
+
 async function adjustStock(tx, requestId, product = unit, quantity = -1000, reason = "TEST-Recuento", type = "correction_out") {
   const { rows } = await tx.query("select public.pos_adjust_test_stock($1, $2, $3, $4, $5) as adjustment",
     [requestId, product, quantity, reason, type]);

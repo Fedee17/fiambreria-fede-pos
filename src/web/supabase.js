@@ -39,8 +39,8 @@ export function confirmTestPurchase(client, request) {
   return client.rpc("pos_confirm_test_purchase", request);
 }
 
-export async function getTestPurchases(client, signal) {
-  const { data, error } = await client.rpc("pos_test_purchases").abortSignal(signal);
+export async function getTestPurchases(client, supplierId, signal) {
+  const { data, error } = await client.rpc("pos_test_purchases", { p_supplier_id: supplierId || null }).abortSignal(signal);
   if (error) throw error;
   return data;
 }

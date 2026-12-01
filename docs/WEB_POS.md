@@ -27,7 +27,7 @@ Para productos se puede ingresar el precio de venta o calcularlo con costo y gan
 
 ## Compras
 
-Creá un proveedor activo y elegí un producto activo. Para un remito de prueba usá una referencia `TEST-*`. Si indicás el total declarado debe coincidir al centavo. El historial muestra las 30 compras más recientes con las líneas y el precio anterior/posterior.
+Creá un proveedor activo y elegí un producto activo. Para un remito de prueba usá una referencia `TEST-*`. Si indicás el total declarado debe coincidir al centavo. El historial muestra las 30 compras más recientes con las líneas y el precio anterior/posterior. Podés filtrar por proveedor, incluidos los inactivos.
 
 Al confirmar, el servidor descuenta el importe de cada línea antes de calcular el costo unitario efectivo. Actualiza el costo promedio solo para valuación con control de stock. El precio de salida usa el costo efectivo del comprobante y la ganancia sobre costo. Recepción, costos, precios y movimientos se registran en la misma transacción.
 
