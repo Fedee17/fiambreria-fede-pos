@@ -266,3 +266,61 @@ test("una compra inválida o un fallo al escribir el movimiento restaura costo, 
   await db.exec("drop trigger test_purchase_failure on pos_private.purchase_stock_movements");
   assert.equal((await submit()).total_cents, 2201);
 });
+
+async function adjustStock(tx, requestId, product = unit, quantity = -1000, reason = "TEST-Recuento", type = "correction_out") {
+  const { rows } = await tx.query("select public.pos_adjust_test_stock($1, $2, $3, $4, $5) as adjustment",
+    [requestId, product, quantity, reason, type]);
+  return rows[0].adjustment;
+}
+
+test("Stock combina movimientos de Caja, Compras y ajustes con permisos de gestión", async (t) => {
+  const db = await openDatabase(t);
+  const supplier = await testSupplier(db);
+  const id = crypto.randomUUID();
+  const submit = (...args) => asUser(db, manager, (tx) => adjustStock(tx, id, ...args));
+  const history = (actor, product) => asUser(db, actor, async (tx) =>
+    (await tx.query("select public.pos_test_stock_history($1) as history", [product])).rows[0].history);
+  await assert.rejects(asUser(db, clerk, (tx) => adjustStock(tx, id)), { code: "42501" });
+  await assert.rejects(history(clerk, null), { code: "42501" });
+  await assert.rejects(submit(unit, 0), { code: "22023" });
+  await assert.rejects(submit(unit, -1000, " "), { code: "22023" });
+  await assert.rejects(submit(unit, -500), { code: "22023" });
+  await assert.rejects(submit(unit, 1000), { code: "22023" });
+  await assert.rejects(submit(weight, -500), { code: "P1201" });
+  await asUser(db, clerk, (tx) => checkout(tx, crypto.randomUUID()));
+  await asUser(db, manager, (tx) => confirmPurchase(tx, crypto.randomUUID(), supplier));
+  const first = await submit();
+  assert.equal(first.stock_milli, 1000);
+  assert.deepEqual(await submit(unit, -1000, " TEST-Recuento "), first);
+  await assert.rejects(submit(unit, -2000), { code: "23505" });
+  const all = await history(manager, null);
+  assert.equal(all.length, 3);
+  const bySource = Object.fromEntries(all.map((row) => [row.source, [row.quantity_milli, row.before_milli, row.after_milli]]));
+  assert.deepEqual(bySource, { sale: [-1000, 1000, 0], purchase: [2000, 0, 2000], adjustment: [-1000, 2000, 1000] });
+  assert.equal(all.find((row) => row.source === "adjustment").reason, "TEST-Recuento");
+  assert.equal(all.find((row) => row.source === "adjustment").adjustment_type, "correction_out");
+  assert.deepEqual(await history(manager, unit), all);
+  assert.deepEqual(await history(manager, weight), []);
+  await assert.rejects(asUser(db, manager, (tx) => tx.query("select * from pos_private.stock_adjustments")), { code: "42501" });
+});
+
+test("un fallo en el historial de ajuste revierte la existencia y permite repetir la misma solicitud", async (t) => {
+  const db = await openDatabase(t);
+  const id = crypto.randomUUID();
+  const submit = () => asUser(db, manager, (tx) => adjustStock(tx, id));
+  await db.exec(`
+    create function pos_private.fail_stock_adjustment() returns trigger language plpgsql as
+      $$ begin raise exception 'TEST-STOCK-ROLLBACK'; end; $$;
+    create trigger test_adjustment_failure after insert on pos_private.stock_adjustments
+      for each row execute function pos_private.fail_stock_adjustment();
+  `);
+  await assert.rejects(submit(), /TEST-STOCK-ROLLBACK/);
+  const state = async () => (await db.query(`
+    select stock_milli::int, (select count(*)::int from pos_private.stock_adjustments) as movements
+    from public.pos_products where id = $1
+  `, [unit])).rows[0];
+  assert.deepEqual(await state(), { stock_milli: 1000, movements: 0 });
+  await db.exec("drop trigger test_adjustment_failure on pos_private.stock_adjustments");
+  assert.equal((await submit()).stock_milli, 0);
+  assert.deepEqual(await state(), { stock_milli: 0, movements: 1 });
+});

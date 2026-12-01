@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 20 — Compras, costos, precios y entradas de stock (2026-11-27).
+Checkpoint 21 — Stock y ajustes manuales (2026-12-01).
+
+- Stock reúne los 50 movimientos más recientes de Caja, Compras y ajustes. Permite filtrar por producto y ver existencia, mínimo, origen y saldo anterior/posterior.
+- Los ajustes de prueba conservan los tipos de escritorio y requieren tipo, cantidad y motivo. El operador se toma de Supabase Auth. El permiso de gestión habilita el historial y los ajustes, y el servidor registra el cambio y su movimiento en una sola transacción.
+- El escritorio permite elegir un dueño en el formulario. En esta versión web de prueba se audita la cuenta autenticada. El motivo y el tipo quedan en el historial.
+
+### Checkpoint 20 — Compras, costos, precios y entradas de stock (2026-11-27)
 
 - La compra valida proveedor y productos activos, documento normalizado, cantidades, descuentos, total calculado y total declarado opcional.
 - Un mismo proveedor y comprobante se registran una sola vez. El reintento con la misma solicitud recupera la compra original. Un fallo revierte comprobante, líneas, costo, precio y stock.
@@ -42,6 +48,8 @@ Checkpoint 20 — Compras, costos, precios y entradas de stock (2026-11-27).
 
 ## Pruebas ejecutadas
 
+- Checkpoint 21: `npm test` (113 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
+- Supabase local aplicó la migración y los asesores no señalaron advertencias ni errores. Las pruebas cubren permisos, tipos y cantidades, reintentos y rollback al fallar la escritura del movimiento. Se verificó la interfaz a 1366×768 y 390 px. En navegador, el doble clic produjo un único ajuste de −1 unidad, el historial mostró el remito y la corrección, y Caja reflejó una unidad restante.
 - Checkpoint 20: `npm test` (111 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
 - Supabase local aplicó la migración sin advertencias de los asesores. La compra sintética se verificó en navegador a 1366×768 y 390 px. Doble clic y segundo intento con la misma referencia dejaron un único remito por $ 1.300,00. El costo efectivo quedó en $ 650,00, el precio pasó a $ 812,50 y Caja mostró la entrada de dos unidades.
 - Checkpoint 19: `npm test` (108 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
@@ -89,7 +97,7 @@ Checkpoint 20 — Compras, costos, precios y entradas de stock (2026-11-27).
 
 ## Próximo trabajo
 
-- Completar Stock con historial de ventas, compras y ajustes y con el ajuste manual auditado.
+- Continuar con la consulta de compras por proveedor, incluida la conservación del historial de proveedores inactivos.
 
 ## Bloqueos
 

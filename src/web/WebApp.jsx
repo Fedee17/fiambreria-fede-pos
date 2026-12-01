@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Cashier } from "./Cashier.jsx";
 import { Management } from "./Management.jsx";
 import { Purchases } from "./Purchases.jsx";
+import { Stock } from "./Stock.jsx";
 
 function SignIn({ client }) {
   const [busy, setBusy] = useState(false);
@@ -39,7 +40,7 @@ function SignIn({ client }) {
 }
 
 const catalogViews = [["products", "Productos"], ["suppliers", "Proveedores"]];
-const views = [["cashier", "Caja"], ...catalogViews, ["purchases", "Compras"]];
+const views = [["cashier", "Caja"], ...catalogViews, ["purchases", "Compras"], ["stock", "Stock"]];
 
 function PointOfSale({ client, userId }) {
   const [view, setView] = useState("cashier");
@@ -67,6 +68,7 @@ function PointOfSale({ client, userId }) {
       <div hidden={view !== "cashier"}><Cashier client={client} userId={userId} visible={view === "cashier"} /></div>
       {canManage && catalogViews.map(([id]) => <Management key={id} client={client} entity={id} visible={view === id} />)}
       {canManage && <Purchases client={client} userId={userId} visible={view === "purchases"} />}
+      {canManage && <Stock client={client} userId={userId} visible={view === "stock"} />}
     </>
   );
 }

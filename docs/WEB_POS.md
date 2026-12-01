@@ -31,4 +31,8 @@ Creá un proveedor activo y elegí un producto activo. Para un remito de prueba 
 
 Al confirmar, el servidor descuenta el importe de cada línea antes de calcular el costo unitario efectivo. Actualiza el costo promedio solo para valuación con control de stock. El precio de salida usa el costo efectivo del comprobante y la ganancia sobre costo. Recepción, costos, precios y movimientos se registran en la misma transacción.
 
+## Stock
+
+Con permiso de gestión podés consultar los 50 movimientos más recientes y filtrar por producto. Para ajustar un producto con control de stock, elegí el tipo, ingresá una cantidad positiva y un motivo. El tipo determina si el stock sube o baja. La corrección guarda la cuenta autenticada y las existencias anterior y posterior en la misma transacción.
+
 La venta de Caja web queda registrada como operación de prueba. La facturación fiscal, la impresión y la activación comercial requieren una integración autorizada.

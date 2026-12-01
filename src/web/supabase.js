@@ -44,3 +44,13 @@ export async function getTestPurchases(client, signal) {
   if (error) throw error;
   return data;
 }
+
+export function adjustTestStock(client, request) {
+  return client.rpc("pos_adjust_test_stock", request);
+}
+
+export async function getTestStockHistory(client, productId, signal) {
+  const { data, error } = await client.rpc("pos_test_stock_history", { p_product_id: productId }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
