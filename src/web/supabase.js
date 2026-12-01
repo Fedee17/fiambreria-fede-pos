@@ -36,7 +36,17 @@ export function saveTestRecord(client, entity, id, revision, form) {
 }
 
 export function confirmTestPurchase(client, request) {
-  return client.rpc("pos_confirm_test_purchase", request);
+  return client.rpc(request.p_draft_id ? "pos_confirm_test_purchase_draft" : "pos_confirm_test_purchase", request);
+}
+
+export async function getTestPurchaseDrafts(client, signal) {
+  const { data, error } = await client.rpc("pos_test_purchase_drafts").abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export function saveTestPurchaseDraft(client, editor, form) {
+  return client.rpc("pos_save_test_purchase_draft", { p_id: editor.id, p_revision: editor.revision, p_form: form });
 }
 
 export async function getTestPurchases(client, supplierId, signal) {

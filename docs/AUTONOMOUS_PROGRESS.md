@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 22 — Historial de compras por proveedor (2026-12-01).
+Checkpoint 23 — Borradores de compras de prueba (2026-12-01).
+
+- Compras permite guardar un formulario incompleto y retomarlo tras recargar. El historial de borradores se limita a la cuenta de gestión autenticada. El formulario advierte antes de reemplazar cambios sin guardar.
+- Cada guardado conserva una revisión para detectar ediciones concurrentes. Confirmar vincula la compra al borrador y lo cierra en la misma transacción que actualiza costos, precios y stock. El reintento recupera el recibo original.
+- El escritorio muestra los borradores de su instalación. La versión web los mantiene privados por cuenta y permite reabrirlos desde otra sesión de esa cuenta.
+
+### Checkpoint 22 — Historial de compras por proveedor (2026-12-01)
 
 - Compras filtra por proveedor desde Supabase antes de tomar los 30 comprobantes más recientes. El historial conserva nombre, líneas y precios de la operación original incluso si se renombra o inactiva al proveedor.
 - Los proveedores inactivos se pueden consultar en el historial y quedan fuera de la selección de una compra nueva. El acceso sigue limitado a cuentas de gestión.
@@ -53,6 +59,8 @@ Checkpoint 22 — Historial de compras por proveedor (2026-12-01).
 
 ## Pruebas ejecutadas
 
+- Checkpoint 23: `npm test` (115 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos. Supabase local aplicó la migración y los asesores no señalaron advertencias ni errores.
+- La prueba de integración verifica aislamiento entre cuentas de gestión, rechazo de revisiones obsoletas, rollback al cerrar el borrador y reintento con el mismo recibo. En navegador a 1366×768 y 390 px se guardó una compra incompleta, se recuperó tras recargar y se confirmó con doble clic. Quedó un remito por $ 650,00 y una única entrada de stock. También se comprobó el aviso de cambios sin guardar.
 - Checkpoint 22: `npm test` (114 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos. La prueba de integración conserva una compra que quedó fuera de las 30 globales tras inactivar al proveedor. Supabase local aplicó la migración y los asesores no señalaron advertencias ni errores.
 - En navegador a 1366×768 y 390 px se inactivó un proveedor sintético y se consultó su remito por $ 1.300,00 con las dos unidades y el precio anterior/posterior. Se reactivó la ficha al terminar.
 - Checkpoint 21: `npm test` (113 aprobadas), `npm run test:electron-sqlite` (1 aprobada), `npm run test:sites` (4 aprobadas), `npm run build` y `git diff --check` correctos.
@@ -104,7 +112,7 @@ Checkpoint 22 — Historial de compras por proveedor (2026-12-01).
 
 ## Próximo trabajo
 
-- Continuar con borradores de compras de prueba y revisar las diferencias pendientes de Caja y Proveedores.
+- Priorizar las diferencias de Caja y Proveedores una vez validado el alcance del piloto. La Caja web ofrece artículos por unidad y peso. Los artículos genéricos de importe variable, los indicadores acumulados por proveedor y el respaldo/restauración operativa quedan fuera del piloto entregado.
 
 ## Bloqueos
 
@@ -113,4 +121,6 @@ Checkpoint 22 — Historial de compras por proveedor (2026-12-01).
 ## Decisiones que requieren intervención humana
 
 - Habilitar ventas reales en la web requiere definir la integración con el flujo fiscal autorizado del POS. Este checkpoint habilita únicamente ventas de prueba con productos `TEST-*`.
+- Definir los permisos para ingresar importes variables y los responsables que deben ver borradores ajenos si se requiere compartirlos.
+- Definir la política de respaldo, retención y restauración de Supabase del POS antes de incorporar datos operativos.
 - Siguen pendientes las decisiones fiscales, contables, de hardware, impresión y credenciales reales.

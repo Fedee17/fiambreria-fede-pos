@@ -31,6 +31,8 @@ Creá un proveedor activo y elegí un producto activo. Para un remito de prueba 
 
 Al confirmar, el servidor descuenta el importe de cada línea antes de calcular el costo unitario efectivo. Actualiza el costo promedio solo para valuación con control de stock. El precio de salida usa el costo efectivo del comprobante y la ganancia sobre costo. Recepción, costos, precios y movimientos se registran en la misma transacción.
 
+Usá **Guardar borrador** para retomar una compra incompleta desde la misma cuenta de gestión. Guardar solo conserva el formulario. Al confirmar se registra la compra y se cierra el borrador en una sola transacción. Si el borrador cambió en otra sesión, volvé a abrirlo para recuperar la última revisión.
+
 ## Stock
 
 Con permiso de gestión podés consultar los 50 movimientos más recientes y filtrar por producto. Para ajustar un producto con control de stock, elegí el tipo, ingresá una cantidad positiva y un motivo. El tipo determina si el stock sube o baja. La corrección guarda la cuenta autenticada y las existencias anterior y posterior en la misma transacción.

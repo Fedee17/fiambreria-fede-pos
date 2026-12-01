@@ -1,13 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { PURCHASE_DOCUMENT_TYPES, getPurchaseDocumentType } from "../data/purchaseDocuments.js";
 import { formatMoney } from "./checkoutModel.js";
-import { describePurchaseLines, purchaseLineDraft, purchaseRequest, purchaseSubtotal } from "./purchaseModel.js";
+import { describePurchaseLines, purchaseDraftFields, purchaseLineDraft, purchaseRequest, purchaseSubtotal } from "./purchaseModel.js";
 import { scaledText } from "./catalogModel.js";
-
-const initialDocument = {
-  supplierId: "", documentTypeCode: "delivery_note", date: "", pointOfSale: "",
-  documentNumber: "", externalReference: "", otherDescription: "", declaredTotal: "", note: "",
-};
 
 function DocumentFields({ draft, update, suppliers }) {
   const type = getPurchaseDocumentType(draft.documentTypeCode);
@@ -17,6 +12,8 @@ function DocumentFields({ draft, update, suppliers }) {
       <label>Proveedor
         <select required value={draft.supplierId} onChange={(event) => update("supplierId", event.target.value)}>
           <option value="">Elegí un proveedor</option>
+          {draft.supplierId && !suppliers.some(({ id }) => id === draft.supplierId) &&
+            <option value={draft.supplierId} disabled>Proveedor inactivo o no disponible</option>}
           {suppliers.map((supplier) => <option key={supplier.id} value={supplier.id}>{supplier.name}</option>)}
         </select>
       </label>
@@ -56,6 +53,7 @@ function PurchaseLine({ line, products, selectedIds, update, remove }) {
       <label>Producto
         <select required value={line.productId} onChange={(event) => update(purchaseLineDraft(products.get(event.target.value)))}>
           <option value="">Elegí un producto</option>
+          {line.productId && !selected && <option value={line.productId} disabled>Producto inactivo o no disponible</option>}
           {Array.from(products.values(), (product) => (
             <option key={product.id} value={product.id} disabled={selectedIds.has(product.id) && product.id !== line.productId}>
               {product.name} · {product.code}
@@ -84,12 +82,17 @@ function newLine() {
   return { ...purchaseLineDraft(), id: crypto.randomUUID() };
 }
 
-export function PurchaseForm({ products, suppliers, onSubmit }) {
-  const [draft, setDraft] = useState(initialDocument);
-  const [lines, setLines] = useState(() => [newLine()]);
+export function PurchaseForm({ products, suppliers, saved, saving, onDirty, onSave, onSubmit }) {
+  const [initial] = useState(() => purchaseDraftFields(saved));
+  const [draft, setDraft] = useState(initial.document);
+  const [lines, setLines] = useState(() => initial.lines.map((entry) => ({ ...entry, id: crypto.randomUUID() })));
   const [error, setError] = useState("");
+  const form = { document: draft, lines: lines.map(({ id, ...entry }) => entry) };
+  const dirty = JSON.stringify(form) !== JSON.stringify(purchaseDraftFields(saved));
+  useEffect(() => { onDirty(dirty); }, [dirty, onDirty]);
   const described = describePurchaseLines(lines, products).map((line, index) => ({ ...line, number: index + 1 }));
   let total;
+  const hasSupplier = suppliers.some(({ id }) => id === draft.supplierId);
   if (described.length && described.every((line) => line.calculated)) {
     try {
       total = purchaseSubtotal(described);
@@ -100,7 +103,7 @@ export function PurchaseForm({ products, suppliers, onSubmit }) {
 
   function submit(event) {
     event.preventDefault();
-    if (total == null) return;
+    if (saving || total == null || !hasSupplier) return;
     try {
       const request = purchaseRequest(crypto.randomUUID(), draft, described);
       setError("");
@@ -126,8 +129,11 @@ export function PurchaseForm({ products, suppliers, onSubmit }) {
       {error && <p className="web-error" role="alert">{error}</p>}
       <div className="web-charge">
         <div><span>Total de la compra</span><strong>{total == null ? "—" : formatMoney(total)}</strong></div>
-        <button className="web-primary" disabled={total == null}>Confirmar compra de prueba</button>
+        <button className="web-primary" disabled={saving || total == null || !hasSupplier}>Confirmar compra de prueba</button>
       </div>
+      <button type="button" className="web-quiet" disabled={saving || !dirty} onClick={() => onSave(form)}>
+        {saving ? "Guardando borrador…" : "Guardar borrador"}
+      </button>
     </form>
   );
 }

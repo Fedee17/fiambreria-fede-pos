@@ -296,6 +296,57 @@ test("el historial filtra por proveedor antes del límite y conserva las compras
   assert.deepEqual(await history(manager, crypto.randomUUID()), []);
 });
 
+test("un borrador de compra está aislado por cuenta y se consume en la misma transacción que el stock", async (t) => {
+  const db = await openDatabase(t);
+  const supplier = await testSupplier(db);
+  const id = crypto.randomUUID();
+  const request = crypto.randomUUID();
+  const form = { document: { supplierId: supplier }, lines: [{ productId: unit, quantity: "2" }] };
+  const save = (actor, draftId, revision, fields = form) => asUser(db, actor, async (tx) => (await tx.query(
+    "select public.pos_save_test_purchase_draft($1, $2, $3) as draft", [draftId, revision, JSON.stringify(fields)],
+  )).rows[0].draft);
+  const drafts = (actor) => asUser(db, actor, async (tx) =>
+    (await tx.query("select public.pos_test_purchase_drafts() as drafts")).rows[0].drafts);
+  const confirm = (draftId, revision, requestId = request) => asUser(db, manager, async (tx) => (await tx.query(
+    "select public.pos_confirm_test_purchase_draft($1, $2, $3, $4, $5, $6, 2201, null, null) as purchase",
+    [draftId, revision, requestId, supplier, JSON.stringify(purchaseDocument), JSON.stringify(purchaseItems)],
+  )).rows[0].purchase);
+  const inventory = () => counts(db).then(({ stock }) => stock);
+  await assert.rejects(save(clerk, id, null), { code: "42501" });
+  await db.query("update pos_private.staff set can_manage = true where user_id = $1", [clerk]);
+  await assert.rejects(save(manager, id, null, { ...form, lines: {} }), { code: "22023" });
+  const draft = await save(manager, id, null);
+  assert.deepEqual(await save(manager, id, null), draft);
+  assert.deepEqual(await drafts(manager), [draft]);
+  assert.deepEqual(await drafts(clerk), []);
+  assert.equal(await inventory(), 1000);
+  const edited = await save(manager, id, draft.revision, { ...form, document: { ...form.document, note: "TEST-Edición" } });
+  assert.notEqual(edited.revision, draft.revision);
+  await assert.rejects(save(manager, id, draft.revision), { code: "P1301" });
+  await assert.rejects(confirm(id, draft.revision), { code: "P1301" });
+  await db.exec(`
+    create function pos_private.fail_draft_finish() returns trigger language plpgsql as
+      $$ begin raise exception 'TEST-DRAFT-ROLLBACK'; end; $$;
+    create trigger test_draft_finish after delete on pos_private.purchase_drafts
+      for each row execute function pos_private.fail_draft_finish();
+  `);
+  await assert.rejects(confirm(id, edited.revision), /TEST-DRAFT-ROLLBACK/);
+  assert.equal(await inventory(), 1000);
+  assert.deepEqual(await drafts(manager), [edited]);
+  assert.equal((await db.query("select count(*)::int as count from pos_private.purchases")).rows[0].count, 0);
+
+  await db.exec("drop trigger test_draft_finish on pos_private.purchase_drafts");
+  const receipt = await confirm(id, edited.revision);
+  assert.equal(receipt.total_cents, 2201);
+  assert.deepEqual(await drafts(manager), []);
+  assert.deepEqual(await confirm(id, edited.revision), receipt);
+  assert.equal(await inventory(), 3000);
+  await assert.rejects(save(manager, id, null), { code: "P1301" });
+  const other = await save(manager, crypto.randomUUID(), null);
+  await assert.rejects(confirm(other.id, other.revision), { code: "P1301" });
+  assert.deepEqual(await drafts(manager), [other]);
+});
+
 async function adjustStock(tx, requestId, product = unit, quantity = -1000, reason = "TEST-Recuento", type = "correction_out") {
   const { rows } = await tx.query("select public.pos_adjust_test_stock($1, $2, $3, $4, $5) as adjustment",
     [requestId, product, quantity, reason, type]);

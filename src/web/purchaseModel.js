@@ -2,11 +2,24 @@ import {
   costToMicros, effectiveUnitCostMicros, gainPercentToBasisPoints, purchaseSubtotalCents,
   quantityToMilli, salePriceCentsFromCostAndGain, sumSafeIntegers,
 } from "../../electron/database/valueConverters.mjs";
-import { normalizePurchaseDocument } from "../data/purchaseDocuments.js";
+import { getPurchaseDocumentType, normalizePurchaseDocument } from "../data/purchaseDocuments.js";
 import { moneyToCents, optionalMoneyToCents } from "../data/paymentLogic.js";
 import { scaledText } from "./catalogModel.js";
 
 export const blankPurchaseLine = { productId: "", quantity: "", cost: "", discount: "", gain: "" };
+const blankPurchaseDocument = {
+  supplierId: "", documentTypeCode: "delivery_note", date: "", pointOfSale: "",
+  documentNumber: "", externalReference: "", otherDescription: "", declaredTotal: "", note: "",
+};
+
+export function purchaseDraftFields(saved) {
+  const strings = (defaults, fields) => Object.fromEntries(Object.entries(defaults).map(([key, fallback]) =>
+    [key, typeof fields?.[key] === "string" ? fields[key] : fallback]));
+  const document = strings(blankPurchaseDocument, saved?.document);
+  if (!getPurchaseDocumentType(document.documentTypeCode)) document.documentTypeCode = blankPurchaseDocument.documentTypeCode;
+  const lines = Array.isArray(saved?.lines) ? saved.lines.map((entry) => strings(blankPurchaseLine, entry)) : [];
+  return { document, lines: lines.length ? lines : [{ ...blankPurchaseLine }] };
+}
 
 export function purchaseLineDraft(product) {
   if (!product) return blankPurchaseLine;
