@@ -36,7 +36,7 @@ export function Catalog({ products, loading, error, disabled, onAdd, onRefresh, 
         : !matches.length ? <p className="web-muted" role="status">
           {query.trim() ? "Sin coincidencias. Probá con otro nombre o código." : "No hay productos de prueba disponibles para esta cuenta."}
         </p>
-        : <ul className="web-products" aria-label="Resultados de búsqueda">
+        : query.trim() && <ul className="web-products web-search-results" aria-label="Resultados de búsqueda">
           {matches.slice(0, resultLimit).map((product) => (
             <li key={product.id}>
               <button type="button" onClick={() => add(product)} disabled={disabled}>
@@ -52,7 +52,7 @@ export function Catalog({ products, loading, error, disabled, onAdd, onRefresh, 
             </li>
           ))}
         </ul>}
-      {!loading && !error && matches.length > resultLimit && <p className="web-muted" role="status">
+      {!loading && !error && query.trim() && matches.length > resultLimit && <p className="web-muted" role="status">
         Mostrando {resultLimit} de {matches.length}. Acotá la búsqueda para ver otros productos.
       </p>}
     </section>

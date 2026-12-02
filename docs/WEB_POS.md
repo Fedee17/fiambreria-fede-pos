@@ -54,9 +54,9 @@ Fede eligió la [web de referencia](https://fiambreria-fede-pos-0311.tusistema.a
 | Pantalla | Observado en la referencia | Aplicación al POS propio |
 | --- | --- | --- |
 | Inicio | Ventas abiertas, artículos a reponer, ventas recientes y accesos a módulos. | Incorporar una vista de Inicio con datos del POS. |
-| Caja y ventas | Catálogo y pedido activo en paralelo en escritorio; búsqueda, cobro, nombre opcional del pedido, opción de guardarlo abierto y sección de ventas del mostrador. | Mantener cobro y reglas vigentes. Priorizar pedidos abiertos e historial de ventas. |
+| Caja y ventas | Catálogo y pedido activo en paralelo en escritorio; búsqueda, cobro, nombre opcional del pedido, opción de guardarlo abierto y sección de ventas del mostrador. | La Caja de la app propia define el diseño y las funciones que se trasladan a la web. |
 | Productos y stock | Una sección agrupa catálogo, precio, saldo, estado, ajuste y movimientos recientes. | Acercar catálogo y movimientos en la navegación. Ambos flujos están disponibles por separado en el piloto. |
 | Compras y precios, Proveedores y Copias de seguridad | Pantallas informativas de funcionalidades futuras. | Mantener las operaciones verificadas de Compras y Proveedores. Definir respaldo y restauración antes de incorporar datos reales. |
 | Bots | Sección beta accesible; alcance operativo sin verificar. | Evaluar automatizaciones concretas según el tiempo que ahorren en el local. |
 
-La dirección aprobada para el próximo diseño combina menú lateral en pantallas amplias, navegación compacta en móvil y la paleta del logo. En Caja, la prioridad es ubicar el producto, ver el pedido y cobrar con pocos pasos. La revisión de la referencia confirmó controles y pantallas visibles. Los resultados de guardar, cobrar, ajustar y restaurar allí quedan sin verificar.
+La navegación general toma como guía el menú lateral en pantallas amplias y la navegación compacta en móvil. La Caja web sigue la estructura de la app propia, con búsqueda por nombre o código encima de la venta actual y un panel de cobro separado, usando la paleta del logo. Los resultados de guardar, cobrar, ajustar y restaurar en la referencia externa quedan sin verificar.

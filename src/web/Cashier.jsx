@@ -28,7 +28,10 @@ function TicketLines({ lines, update, remove, quantityFocus }) {
               aria-invalid={!!error} aria-describedby={error ? `error-${id}` : undefined}
               onChange={(event) => update(id, event.target.value)} />
           </label>
-          <span className="web-line-total">{item ? formatMoney(item.subtotal) : "—"}</span>
+          <span className="web-line-total">
+            {item && <span className="web-ticket-price">{formatMoney(item.product.price_cents)} {unitType === "kg" ? "/ kg" : "/ unidad"}</span>}
+            <strong>{item ? formatMoney(item.subtotal) : "—"}</strong>
+          </span>
           <button type="button" className="web-remove" aria-label={`Quitar ${name}`} onClick={() => remove(id)}>Quitar</button>
           {error && <small className="web-error" id={`error-${id}`}>{error}</small>}
         </li>
@@ -155,10 +158,23 @@ export function Cashier({ client, userId, visible }) {
       </div>
       {authError && <p className="web-error" role="alert">{authError}</p>}
       <div className="web-cashier">
-        <Catalog {...catalog} disabled={!!checkout.pending || checkout.busy}
-          onAdd={add} onRefresh={refresh} searchRef={searchRef} />
-        <section className="web-card" aria-labelledby="ticket-title">
-          <h2 id="ticket-title">Ticket actual</h2>
+        <div className="web-sale">
+          <Catalog {...catalog} disabled={!!checkout.pending || checkout.busy}
+            onAdd={add} onRefresh={refresh} searchRef={searchRef} />
+          <section className="web-card" aria-labelledby="ticket-title">
+            <div className="web-card-heading">
+              <h2 id="ticket-title">Venta actual</h2>
+              <small>{rows.length} {rows.length === 1 ? "ítem" : "ítems"}</small>
+            </div>
+            {rows.length ? <fieldset className="web-ticket-fields" disabled={!!checkout.pending || checkout.busy}>
+              <TicketLines lines={lines} quantityFocus={quantityFocus}
+                update={(id, quantity) => { setQuantityFocus(null); editTicket(rows.map((row) => row.id === id ? { ...row, quantity } : row)); }}
+                remove={(id) => { setQuantityFocus(null); editTicket(rows.filter((row) => row.id !== id)); }} />
+            </fieldset> : <p className="web-empty">Buscá un producto para empezar la venta.</p>}
+          </section>
+        </div>
+        <section className="web-card" aria-labelledby="checkout-title">
+          <h2 id="checkout-title">Cobro</h2>
           {checkout.storageError && <p className="web-error" role="alert">
             No se puede recuperar el estado de Caja en este navegador. Verificá la sesión antes de cobrar.
           </p>}
@@ -175,17 +191,17 @@ export function Cashier({ client, userId, visible }) {
               onClick={() => checkout.submit(checkout.pending)}>
               {checkout.busy ? "Confirmando…" : "Reintentar confirmación"}
             </button>
-          </div> : !rows.length ? <p className="web-empty">Buscá un producto para empezar el ticket.</p> : (
+          </div> : (
             <form onSubmit={submit} className="web-checkout">
-              <TicketLines lines={lines} quantityFocus={quantityFocus}
-                update={(id, quantity) => { setQuantityFocus(null); editTicket(rows.map((row) => row.id === id ? { ...row, quantity } : row)); }}
-                remove={(id) => { setQuantityFocus(null); editTicket(rows.filter((row) => row.id !== id)); }} />
+              <div className="web-sale-total">
+                <span>Total de la venta</span><strong>{rows.length && subtotal == null ? "—" : formatMoney(subtotal ?? 0)}</strong>
+              </div>
               {shortages.length > 0 && <StockWarning shortages={shortages} acknowledged={acknowledged} setAcknowledged={setAcknowledged} />}
-              <dl className="web-summary"><div><dt>Subtotal</dt><dd>{subtotal == null ? "—" : formatMoney(subtotal)}</dd></div></dl>
-              <Payment payment={payment} update={(key, value) => setPayment({ ...payment, [key]: value })}
-                plan={plan} error={paymentError} />
+              {rows.length > 0 && <Payment payment={payment} update={(key, value) => setPayment({ ...payment, [key]: value })}
+                plan={plan} error={paymentError} />}
               <div className="web-charge">
-                <div><span>Total a cobrar</span><strong>{plan ? formatMoney(plan.totalCents) : "—"}</strong></div>
+                {plan && plan.totalCents !== subtotal &&
+                  <div><span>Total a cobrar</span><strong>{formatMoney(plan.totalCents)}</strong></div>}
                 <button className="web-primary" disabled={!ready}>{checkout.busy ? "Confirmando…" : "Confirmar venta de prueba"}</button>
               </div>
             </form>

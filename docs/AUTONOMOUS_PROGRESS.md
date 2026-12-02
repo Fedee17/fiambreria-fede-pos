@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 27 — Relevamiento de la referencia habilitada (2026-12-02).
+Checkpoint 28 — Caja web basada en la app propia (2026-12-02).
+
+- La Caja de escritorio pasa a ser la referencia visual y funcional de Caja web. La referencia externa guía la navegación general y el resto de los módulos.
+- La venta actual queda debajo de la búsqueda y muestra precio por unidad o kilo e importe por línea. El panel de cobro se ve al costado en escritorio y debajo de la venta en celular.
+- En navegador local a 1366 y 390 px se verificó búsqueda por código con Enter y por nombre, venta de una unidad y 0,250 kg, cálculo de vuelto de $ 375,00 y un cobro combinado de prueba por $ 1.625,00.
+- Pasaron `npm test` (118), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+
+### Checkpoint 27 — Relevamiento de la referencia habilitada (2026-12-02).
 
 - Se revisó la [referencia funcional y de diseño](WEB_POS.md#referencia-funcional-y-de-diseño) en solo lectura, incluyendo Caja a 1366 y 390 px. La dirección web quedó registrada en `AGENTS.md`.
 - Pasaron `npm test` (118), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
@@ -138,7 +145,7 @@ Checkpoint 27 — Relevamiento de la referencia habilitada (2026-12-02).
 
 ## Próximo trabajo
 
-- Priorizar la navegación adaptable y la organización de Caja a partir de la referencia. Los siguientes flujos candidatos son los pedidos abiertos, el historial de ventas y el resumen de cobros por medio. Quedan por definir los artículos genéricos de importe variable y el respaldo y restauración operativos.
+- Continuar la adaptación de Caja desde la app propia. Quedan pendientes las ventas abiertas y su recuperación, las referencias de venta y los atajos de mostrador. También quedan por definir los artículos genéricos de importe variable, la visibilidad entre cuentas y el respaldo y restauración operativos.
 
 ## Bloqueos
 

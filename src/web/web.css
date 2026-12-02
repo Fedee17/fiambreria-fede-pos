@@ -46,6 +46,7 @@ small { font-size: .8125rem; }
 .web-main { padding-block: 1.5rem 2rem; }
 .web-page-heading, .web-card-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
 .web-cashier { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1rem; }
+.web-sale { display: grid; min-width: 0; gap: 1rem; }
 .web-card { background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(.875rem, 2.2vw, 1.5rem); min-width: 0; }
 .web-signin { max-width: 24rem; margin: 2rem auto; }
 .web-signin form, .web-checkout { display: grid; gap: 1rem; margin-top: 1rem; }
@@ -67,6 +68,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-error { color: var(--danger); }
 .web-products, .web-ticket { list-style: none; padding: 0; margin: .75rem 0 0; }
 .web-products li + li, .web-ticket li + li { border-top: 1px solid var(--line); }
+.web-search-results { max-height: 15rem; overflow: auto; padding-inline: .25rem; }
 .web-products button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: .75rem; background: var(--paper); border: 0; padding: .625rem .25rem; min-height: 3.5rem; text-align: left; overflow-wrap: anywhere; }
 .web-products button:hover:not(:disabled) { background: var(--accent-soft); }
 .web-products small, .web-amount-preview span, .web-charge span { display: block; color: var(--muted); margin-top: .125rem; font-size: .8125rem; }
@@ -74,10 +76,12 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-product-price { flex: none; }
 .web-supplier-total { flex: 0 1 auto; min-width: 0; max-width: 50%; text-align: right; font-variant-numeric: tabular-nums; }
 .web-ticket { margin: 0; }
+.web-ticket-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
 .web-ticket li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: .375rem .75rem; padding-block: .5rem; }
 .web-ticket li > strong { grid-column: 1 / -1; font-size: .875rem; overflow-wrap: anywhere; }
 .web-ticket li > label { width: min(100%, 8rem); }
 .web-line-total { font-weight: 600; align-self: center; overflow-wrap: anywhere; }
+.web-ticket-price { display: block; color: var(--muted); font-size: .8125rem; font-weight: 400; }
 .web-ticket small { grid-column: 1 / -1; margin: 0; }
 
 .web-warning, .web-success { padding: .75rem; border: 1px solid; border-radius: .375rem; font-size: .875rem; }
@@ -95,7 +99,9 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-summary > div, .web-charge { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
 .web-summary dd { font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .web-charge { padding-top: .75rem; border-top: 1px solid var(--line); flex-wrap: wrap; }
-.web-charge strong { display: block; font-size: 1.5rem; letter-spacing: -.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.web-sale-total { display: grid; gap: .25rem; }
+.web-sale-total span { color: var(--muted); font-size: .875rem; }
+.web-sale-total strong, .web-charge strong { display: block; font-size: 1.5rem; letter-spacing: -.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .web-charge button { flex: 1 1 12rem; }
 
 .web-nav { display: flex; flex-wrap: wrap; gap: .375rem; margin-bottom: 1rem; border-bottom: 1px solid var(--line); padding-bottom: .375rem; }
@@ -127,7 +133,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-movements li div:last-child { flex: 0 1 41%; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
 @media (min-width: 55rem) {
-  .web-cashier { grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); }
+  .web-cashier { grid-template-columns: minmax(0, 1.65fr) minmax(19rem, 1fr); }
   .web-manage:has(.web-manage-form) { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
   .web-purchases { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   .web-stock { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
