@@ -60,7 +60,7 @@ export function paymentPlan(subtotalCents, payment) {
     });
 }
 
-export function checkoutRequest(requestId, items, payment, plan, stockAcknowledged) {
+export function checkoutRequest(requestId, items, payment, plan, stockAcknowledged, reference = "") {
   return {
     p_request_id: requestId,
     p_items: items.map(({ product, milli, insufficient }) => ({
@@ -74,5 +74,6 @@ export function checkoutRequest(requestId, items, payment, plan, stockAcknowledg
     p_second_method: plan.payments[1]?.method ?? null,
     p_first_base_cents: payment.combined ? plan.payments[0].baseAmountCents : null,
     p_cash_received_cents: !payment.combined && payment.first === "cash" ? plan.payments[0].receivedAmountCents : null,
+    p_reference: reference.trim() || null,
   };
 }

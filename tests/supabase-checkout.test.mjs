@@ -67,6 +67,24 @@ async function counts(db) {
   return rows[0];
 }
 
+test("la referencia de venta se valida, se guarda con el cobro y se conserva en reintentos", async (t) => {
+  const db = await openDatabase(t);
+  const id = crypto.randomUUID();
+  const confirm = (actor, reference) => asUser(db, actor, async (tx) =>
+    (await tx.query("select public.pos_checkout_test_sale_with_reference($1, $2, 4000015, 'cash', null, null, null, $3) as receipt",
+      [id, JSON.stringify(order), reference])).rows[0].receipt);
+  await assert.rejects(confirm(stranger, "TEST-Pedido"), { code: "42501" });
+  await assert.rejects(confirm(clerk, "x".repeat(33)), { code: "22023" });
+  assert.equal((await counts(db)).sales, 0);
+  const receipt = await confirm(clerk, " TEST-Pedido 42 ");
+  assert.equal(receipt.reference, "TEST-Pedido 42");
+  assert.deepEqual(await confirm(clerk, "TEST-Pedido 42"), receipt);
+  await assert.rejects(confirm(clerk, "TEST-Otro pedido"), { code: "23505" });
+  await assert.rejects(asUser(db, clerk, (tx) => checkout(tx, id)), { code: "23505" });
+  assert.equal((await counts(db)).sales, 1);
+  assert.equal((await db.query("select reference from pos_private.sales where id = $1", [receipt.id])).rows[0].reference, receipt.reference);
+});
+
 test("Caja de prueba exige pertenencia y concede solo lectura del catálogo autorizado", async (t) => {
   const db = await openDatabase(t);
   const requestId = crypto.randomUUID();

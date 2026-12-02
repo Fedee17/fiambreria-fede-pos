@@ -4,6 +4,7 @@ import {
   checkoutRequest, defaultPayment, formatMoney, matchProducts, paymentPlan, scanProduct, ticketItem, ticketSubtotal,
 } from "../src/web/checkoutModel.js";
 import { calculatePurchaseLine, purchaseRequest } from "../src/web/purchaseModel.js";
+import { createDraft, finishSale, resumeSale, startNextSale } from "../src/web/openSales.js";
 
 const unit = { id: "TEST-UNIT", code: "TEST-UNIT", barcode: "TEST-BAR-01", name: "TEST-Jamón", unit_type: "unit", price_cents: 4000005, stock_milli: 1000 };
 const weight = { id: "TEST-KG", code: "TEST-KG", barcode: null, name: "TEST-Salame", unit_type: "kg", price_cents: 19, stock_milli: null };
@@ -37,7 +38,8 @@ test("el payload combinado lleva partes base y stock confirmado, con vuelto solo
   const subtotal = ticketSubtotal(lines);
   const combined = { ...defaultPayment, combined: true, second: "credit", firstAmount: "40000,05", cashReceived: "1" };
   const plan = paymentPlan(subtotal, combined);
-  const request = checkoutRequest("TEST-REQUEST", lines, combined, plan, true);
+  const request = checkoutRequest("TEST-REQUEST", lines, combined, plan, true, " TEST-Pedido 42 ");
+  assert.equal(request.p_reference, "TEST-Pedido 42");
   assert.equal(request.p_first_base_cents, 4000005);
   assert.equal(request.p_second_method, "credit");
   assert.equal(request.p_cash_received_cents, null);
@@ -47,6 +49,18 @@ test("el payload combinado lleva partes base y stock confirmado, con vuelto solo
   const simple = paymentPlan(4000015, cash);
   assert.equal(simple.payments[0].changeCents, 1399987);
   assert.equal(checkoutRequest("TEST-REQUEST", lines, cash, simple, false).p_cash_received_cents, 5000000);
+});
+
+test("ventas abiertas conservan referencia y productos al alternar y cierran solo el ticket cobrado", () => {
+  const first = { ...createDraft("TEST-1"), reference: "TEST-Pedido 1", rows: [unit] };
+  const second = { ...createDraft("TEST-2"), reference: "TEST-Pedido 2" };
+  const blank = createDraft("TEST-3");
+  const parked = startNextSale({ active: first, parked: [] }, second);
+  const resumed = resumeSale(parked, first.id);
+  assert.deepEqual(resumed, { active: first, parked: [second] });
+  assert.deepEqual(finishSale(resumed, first.id, blank), { active: blank, parked: [second] });
+  assert.deepEqual(finishSale(resumed, second.id, blank), { active: first, parked: [] });
+  assert.equal(startNextSale({ active: blank, parked: [] }, second).active, blank);
 });
 
 test("Compras calcula precio desde el último costo efectivo y valida el total declarado", () => {

@@ -77,6 +77,10 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-supplier-total { flex: 0 1 auto; min-width: 0; max-width: 50%; text-align: right; font-variant-numeric: tabular-nums; }
 .web-ticket { margin: 0; }
 .web-ticket-fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.web-sale-reference { margin-bottom: .75rem; }
+.web-open-sales, .web-park-sale { margin-top: 1rem; }
+.web-park-sale { width: 100%; }
+.web-cashier kbd, .web-open-sales kbd { color: var(--muted); font-size: .75rem; margin-inline-start: .25rem; }
 .web-ticket li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: .375rem .75rem; padding-block: .5rem; }
 .web-ticket li > strong { grid-column: 1 / -1; font-size: .875rem; overflow-wrap: anywhere; }
 .web-ticket li > label { width: min(100%, 8rem); }

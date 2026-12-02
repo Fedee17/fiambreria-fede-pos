@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Catalog } from "./Catalog.jsx";
+import { OpenSales } from "./OpenSales.jsx";
 import { Payment } from "./Payment.jsx";
 import {
   checkoutRequest, defaultPayment, formatMoney, formatQuantity, paymentPlan, ticketItem, ticketSubtotal,
 } from "./checkoutModel.js";
 import { getProducts } from "./supabase.js";
 import { useCheckout } from "./useCheckout.js";
+import { createDraft, finishSale, hasSaleContent, resumeSale, saleReferenceLimit, startNextSale } from "./openSales.js";
+import { useOpenSales } from "./useOpenSales.js";
 
 function describeItem(row, products) {
   try {
@@ -57,13 +60,16 @@ function StockWarning({ shortages, acknowledged, setAcknowledged }) {
 
 export function Cashier({ client, userId, visible }) {
   const [catalog, setCatalog] = useState({ products: [], loading: true, error: "" });
-  const [rows, setRows] = useState([]);
+  const sales = useOpenSales(`pos-test-open-sales:${client.supabaseUrl}:${userId}`);
+  const { rows, reference } = sales.active;
   const [payment, setPayment] = useState(defaultPayment);
   const [acknowledged, setAcknowledged] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [quantityFocus, setQuantityFocus] = useState(null);
   const [authError, setAuthError] = useState("");
   const searchRef = useRef(null);
+  const openSalesHeading = useRef(null);
+  const checkoutHeading = useRef(null);
   const catalogRequest = useRef(null);
 
   const refresh = useCallback(async () => {
@@ -88,13 +94,14 @@ export function Cashier({ client, userId, visible }) {
     return () => catalogRequest.current?.abort();
   }, [refresh, visible]);
 
-  const checkout = useCheckout(client, userId, (result) => {
+  const checkout = useCheckout(client, userId, (result, request) => {
     setReceipt(result);
-    setRows([]);
+    sales.change((state) => finishSale(state, request.p_request_id, createDraft()));
     setPayment(defaultPayment);
     setQuantityFocus(null);
     void refresh();
   }, refresh);
+  const locked = !!checkout.pending || checkout.busy;
 
   const products = new Map(catalog.products.map((product) => [product.id, product]));
   const lines = rows.map((row) => describeItem(row, products));
@@ -116,8 +123,45 @@ export function Cashier({ client, userId, visible }) {
     setAcknowledged(false);
     setReceipt(null);
     checkout.clearError();
-    setRows(nextRows);
+    sales.change((state) => ({
+      ...state, active: { ...state.active, rows: typeof nextRows === "function" ? nextRows(state.active.rows) : nextRows },
+    }));
   }
+
+  function switchSale(update) {
+    if (locked || sales.error || !sales.change(update)) return;
+    setPayment(defaultPayment);
+    setAcknowledged(false);
+    setReceipt(null);
+    setQuantityFocus(null);
+    checkout.clearError();
+    searchRef.current?.focus();
+  }
+
+  function saveAndStart() {
+    switchSale((state) => startNextSale(state, createDraft()));
+  }
+
+  useEffect(() => {
+    if (!visible) return;
+    function handleShortcut(event) {
+      if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key === "F2" && !locked && !sales.error && hasSaleContent(sales.active)) {
+        event.preventDefault();
+        saveAndStart();
+      }
+      if (event.key === "F3") {
+        event.preventDefault();
+        openSalesHeading.current?.focus();
+      }
+      if (event.key === "F4" && (rows.length || locked)) {
+        event.preventDefault();
+        checkoutHeading.current?.focus();
+      }
+    }
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  });
 
   function add(product) {
     const isWeight = product.unit_type === "kg";
@@ -143,38 +187,47 @@ export function Cashier({ client, userId, visible }) {
   }
 
   const ready = plan && (!shortages.length || acknowledged) && !catalog.loading
-    && !catalog.error && !checkout.storageError && !checkout.busy && !checkout.pending;
+    && !catalog.error && !checkout.storageError && !sales.error && !locked;
 
   function submit(event) {
     event.preventDefault();
-    if (ready) void checkout.submit(checkoutRequest(crypto.randomUUID(), items, payment, plan, acknowledged));
+    if (ready) void checkout.submit(checkoutRequest(sales.active.id, items, payment, plan, acknowledged, reference));
   }
 
   return (
     <>
       <div className="web-page-heading">
         <h1>Caja</h1>
-        <button className="web-quiet" onClick={signOut} disabled={!!checkout.pending || checkout.busy}>Cerrar sesión</button>
+        <button className="web-quiet" onClick={signOut} disabled={locked}>Cerrar sesión</button>
       </div>
       {authError && <p className="web-error" role="alert">{authError}</p>}
       <div className="web-cashier">
         <div className="web-sale">
-          <Catalog {...catalog} disabled={!!checkout.pending || checkout.busy}
+          <Catalog {...catalog} disabled={locked || sales.error}
             onAdd={add} onRefresh={refresh} searchRef={searchRef} />
           <section className="web-card" aria-labelledby="ticket-title">
             <div className="web-card-heading">
               <h2 id="ticket-title">Venta actual</h2>
               <small>{rows.length} {rows.length === 1 ? "ítem" : "ítems"}</small>
             </div>
-            {rows.length ? <fieldset className="web-ticket-fields" disabled={!!checkout.pending || checkout.busy}>
-              <TicketLines lines={lines} quantityFocus={quantityFocus}
+            {sales.error && <p className="web-error" role="alert">No se pueden guardar ventas abiertas en esta pestaña.</p>}
+            <fieldset className="web-ticket-fields" disabled={locked || sales.error}>
+              <label className="web-sale-reference">Referencia de la venta
+                <input value={reference} maxLength={saleReferenceLimit} placeholder="Cliente, pedido o seña"
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    sales.change((state) => ({ ...state, active: { ...state.active, reference: value } }));
+                  }} />
+              </label>
+              {rows.length ? <TicketLines lines={lines} quantityFocus={quantityFocus}
                 update={(id, quantity) => { setQuantityFocus(null); editTicket(rows.map((row) => row.id === id ? { ...row, quantity } : row)); }}
                 remove={(id) => { setQuantityFocus(null); editTicket(rows.filter((row) => row.id !== id)); }} />
-            </fieldset> : <p className="web-empty">Buscá un producto para empezar la venta.</p>}
+                : <p className="web-empty">Buscá un producto para empezar la venta.</p>}
+            </fieldset>
           </section>
         </div>
         <section className="web-card" aria-labelledby="checkout-title">
-          <h2 id="checkout-title">Cobro</h2>
+          <h2 id="checkout-title" ref={checkoutHeading} tabIndex={-1} aria-keyshortcuts="F4">Cobro <kbd>F4</kbd></h2>
           {checkout.storageError && <p className="web-error" role="alert">
             No se puede recuperar el estado de Caja en este navegador. Verificá la sesión antes de cobrar.
           </p>}
@@ -183,6 +236,7 @@ export function Cashier({ client, userId, visible }) {
             <strong>Venta de prueba registrada</strong>
             <span>Total {formatMoney(receipt.total_cents)}{receipt.change_cents != null
               ? ` · Vuelto ${formatMoney(receipt.change_cents)}` : ""}</span>
+            {receipt.reference && <small>Referencia {receipt.reference}</small>}
             <small>Operación {receipt.id}</small>
           </div>}
           {checkout.pending ? <div className="web-pending">
@@ -206,8 +260,14 @@ export function Cashier({ client, userId, visible }) {
               </div>
             </form>
           )}
+          <button className="web-quiet web-park-sale" type="button" onClick={saveAndStart} aria-keyshortcuts="F2"
+            disabled={locked || sales.error || !hasSaleContent(sales.active)}>
+            Guardar y abrir otra venta <kbd>F2</kbd>
+          </button>
         </section>
       </div>
+      <OpenSales parked={sales.parked} disabled={locked || sales.error} headingRef={openSalesHeading}
+        onResume={(id) => switchSale((state) => resumeSale(state, id))} />
     </>
   );
 }

@@ -20,7 +20,8 @@ export async function getProducts(client, signal) {
 }
 
 export function confirmTestSale(client, request) {
-  return client.rpc("pos_checkout_test_sale", request);
+  const rpc = Object.hasOwn(request, "p_reference") ? "pos_checkout_test_sale_with_reference" : "pos_checkout_test_sale";
+  return client.rpc(rpc, request);
 }
 
 export async function getTestCatalog(client, signal) {

@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 28 — Caja web basada en la app propia (2026-12-02).
+Checkpoint 29 — Referencias y atajos de Caja (2026-12-02).
+
+- Caja guarda la referencia opcional con la venta. F2 guarda y abre otra venta, F3 lleva a Ventas abiertas y F4 lleva a Cobro. Los borradores se conservan por cuenta en la misma pestaña, incluso al recargar.
+- En navegador a 1366 y 390 px se alternaron dos ventas, se retomó la primera tras recargar y se confirmó por doble clic. Quedó un solo recibo con la referencia esperada.
+- Se archivaron las seis ventas sintéticas anteriores y el cobro de verificación en Supabase local. Se repuso el stock de las siete, quedaron cero ventas y pagos activos y se conservaron los tres remitos.
+- Pasaron `npm test` (120), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`. Los asesores de Supabase local no detectaron hallazgos.
+
+### Checkpoint 28 — Caja web basada en la app propia (2026-12-02).
 
 - La Caja de escritorio pasa a ser la referencia visual y funcional de Caja web. La referencia externa guía la navegación general y el resto de los módulos.
 - La venta actual queda debajo de la búsqueda y muestra precio por unidad o kilo e importe por línea. El panel de cobro se ve al costado en escritorio y debajo de la venta en celular.
@@ -145,7 +152,7 @@ Checkpoint 28 — Caja web basada en la app propia (2026-12-02).
 
 ## Próximo trabajo
 
-- Continuar la adaptación de Caja desde la app propia. Quedan pendientes las ventas abiertas y su recuperación, las referencias de venta y los atajos de mostrador. También quedan por definir los artículos genéricos de importe variable, la visibilidad entre cuentas y el respaldo y restauración operativos.
+- Continuar con el historial de ventas y el resumen de cobros. La recuperación de ventas abiertas entre pestañas o cuentas, los artículos genéricos de importe variable y el respaldo y restauración operativos requieren definir alcance y permisos.
 
 ## Bloqueos
 

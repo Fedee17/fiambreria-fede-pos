@@ -50,7 +50,7 @@ export function usePendingOperation({
       }
       if (!data?.id) throw new Error();
       clearPending();
-      onSuccess(data);
+      onSuccess(data, request);
     } catch {
       setError(uncertainMessage);
     } finally {
