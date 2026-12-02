@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { Barcode } from "@phosphor-icons/react";
 import { formatMoney, formatQuantity, matchProducts, scanProduct } from "./checkoutModel.js";
 
 const resultLimit = 12;
@@ -33,22 +34,23 @@ export function Catalog({ products, loading, error, disabled, onAdd, onRefresh, 
   }
 
   return (
-    <section className="web-card" aria-labelledby="catalog-title">
-      <div className="web-card-heading">
-        <h2 id="catalog-title">Buscar productos</h2>
-        <button type="button" className="web-quiet" onClick={onRefresh} disabled={loading || disabled}>Actualizar</button>
-      </div>
-      <form onSubmit={submit}>
-        <label>Nombre, código o código de barras
+    <section className="cashier-search" aria-label="Buscar productos">
+      <form className="cashier-scan-form" onSubmit={submit}>
+        <Barcode size={34} aria-hidden="true" />
           <input ref={searchRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={!!activeResult}
+            aria-label="Nombre, código o código de barras" aria-describedby="cashier-scan-help"
             aria-controls={activeResult ? "cashier-search-results" : undefined}
             aria-activedescendant={activeResult ? `cashier-product-${activeResult.id}` : undefined}
             value={query} onKeyDown={moveSelection} onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
-            autoComplete="off" placeholder="Escribí o escaneá un código" disabled={loading || disabled || !!error} />
-        </label>
+            autoComplete="off" placeholder="Código, barras o nombre del producto" disabled={loading || disabled || !!error} />
+        <kbd>Enter</kbd>
       </form>
+      <p className="cashier-scan-help" id="cashier-scan-help">Escaneá, ingresá código interno o escribí parte del nombre.</p>
       {loading ? <p className="web-muted" role="status">Buscando productos…</p>
-        : error ? <p className="web-error" role="alert">{error}</p>
+        : error ? <div className="cashier-search-error">
+          <p className="web-error" role="alert">{error}</p>
+          <button type="button" className="web-quiet" onClick={onRefresh} disabled={disabled}>Actualizar</button>
+        </div>
         : !matches.length ? <p className="web-muted" role="status">
           {query.trim() ? "Sin coincidencias. Probá con otro nombre o código." : "No hay productos de prueba disponibles para esta cuenta."}
         </p>

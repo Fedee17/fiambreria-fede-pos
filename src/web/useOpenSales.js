@@ -1,15 +1,15 @@
 import { useRef, useState } from "react";
-import { createDraft } from "./openSales.js";
+import { createDraft, restoreSaleNumbers } from "./openSales.js";
 
 function loadSales(key) {
-  const empty = () => ({ active: createDraft(), parked: [] });
+  const empty = () => ({ active: createDraft(), parked: [], nextNumber: 2 });
   try {
     const saved = sessionStorage.getItem(key);
     if (!saved) return { state: empty(), error: false };
     const state = JSON.parse(saved);
     const validDraft = (draft) => typeof draft?.id === "string" && typeof draft.reference === "string" && Array.isArray(draft.rows);
     if (!validDraft(state.active) || !Array.isArray(state.parked) || !state.parked.every(validDraft)) throw new Error();
-    return { state, error: false };
+    return { state: restoreSaleNumbers(state), error: false };
   } catch {
     return { state: empty(), error: true };
   }

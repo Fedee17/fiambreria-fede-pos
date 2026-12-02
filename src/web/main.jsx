@@ -6,6 +6,7 @@ import "@fontsource/inter/700.css";
 import { WebApp } from "./WebApp.jsx";
 import { connectSupabase } from "./supabase.js";
 import "./web.css";
+import "./cashier.css";
 import "./payment.css";
 
 let client;

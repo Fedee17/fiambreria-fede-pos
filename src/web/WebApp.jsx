@@ -62,10 +62,12 @@ function PointOfSale({ client, userId }) {
   return (
     <>
       {canManage && <nav className="web-nav" aria-label="Operaciones">
+        {view === "cashier" && <span className="web-brand cashier-nav-brand">Fiambrería Fede</span>}
         {views.map(([id, label]) => <button key={id} type="button"
           aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>{label}</button>)}
+        {view === "cashier" && <span className="web-mode cashier-nav-mode">Modo de prueba</span>}
       </nav>}
-      <div hidden={view !== "cashier"}><Cashier client={client} userId={userId} visible={view === "cashier"} /></div>
+      <div className="web-cashier-view" hidden={view !== "cashier"}><Cashier client={client} userId={userId} visible={view === "cashier"} /></div>
       {canManage && catalogViews.map(([id]) => <Management key={id} client={client} entity={id} visible={view === id} />)}
       {canManage && <Purchases client={client} userId={userId} visible={view === "purchases"} />}
       {canManage && <Stock client={client} userId={userId} visible={view === "stock"} />}

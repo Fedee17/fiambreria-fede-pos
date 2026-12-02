@@ -5,7 +5,7 @@ import {
 } from "../src/web/checkoutModel.js";
 import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
 import { calculatePurchaseLine, purchaseRequest } from "../src/web/purchaseModel.js";
-import { createDraft, finishSale, resumeSale, startNextSale } from "../src/web/openSales.js";
+import { createDraft, finishSale, restoreSaleNumbers, resumeSale, saleNumber, startNextSale } from "../src/web/openSales.js";
 
 const unit = { id: "TEST-UNIT", code: "TEST-UNIT", barcode: "TEST-BAR-01", name: "TEST-Jamón", unit_type: "unit", price_cents: 4000005, stock_milli: 1000 };
 const weight = { id: "TEST-KG", code: "TEST-KG", barcode: null, name: "TEST-Salame", unit_type: "kg", price_cents: 19, stock_milli: null };
@@ -61,14 +61,24 @@ test("Caja ajusta cantidades de mostrador en una unidad o 50 gramos", () => {
 
 test("ventas abiertas conservan referencia y productos al alternar y cierran solo el ticket cobrado", () => {
   const first = { ...createDraft("TEST-1"), reference: "TEST-Pedido 1", rows: [unit] };
-  const second = { ...createDraft("TEST-2"), reference: "TEST-Pedido 2" };
-  const blank = createDraft("TEST-3");
-  const parked = startNextSale({ active: first, parked: [] }, second);
+  const second = { ...createDraft("TEST-2", 2), reference: "TEST-Pedido 2" };
+  const blank = createDraft("TEST-3", 3);
+  const parked = startNextSale({ active: first, parked: [], nextNumber: 2 }, second);
   const resumed = resumeSale(parked, first.id);
-  assert.deepEqual(resumed, { active: first, parked: [second] });
-  assert.deepEqual(finishSale(resumed, first.id, blank), { active: blank, parked: [second] });
-  assert.deepEqual(finishSale(resumed, second.id, blank), { active: first, parked: [] });
-  assert.equal(startNextSale({ active: blank, parked: [] }, second).active, blank);
+  assert.deepEqual(resumed, { active: first, parked: [second], nextNumber: 3 });
+  assert.deepEqual(finishSale(resumed, first.id, blank), { active: blank, parked: [second], nextNumber: 4 });
+  assert.deepEqual(finishSale(resumed, second.id, blank), { active: first, parked: [], nextNumber: 3 });
+  assert.equal(startNextSale({ active: blank, parked: [], nextNumber: 4 }, second).active, blank);
+});
+
+test("Caja recupera borradores anteriores y conserva sus números al volver a abrir la pestaña", () => {
+  const old = { id: "TEST-OLD", rows: [unit], reference: "TEST-Pedido" };
+  const recent = { id: "TEST-ACTIVE", rows: [], reference: "" };
+  const restored = restoreSaleNumbers({ active: recent, parked: [old] });
+  assert.equal(saleNumber(restored.parked[0]), "#0001");
+  assert.equal(saleNumber(restored.active), "#0002");
+  assert.equal(restored.nextNumber, 3);
+  assert.deepEqual(restoreSaleNumbers(restored), restored);
 });
 
 test("Compras calcula precio desde el último costo efectivo y valida el total declarado", () => {

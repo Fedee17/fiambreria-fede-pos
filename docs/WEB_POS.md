@@ -49,6 +49,8 @@ La referencia de la venta es opcional, admite hasta 32 caracteres y se guarda co
 
 Usá **↑**, **↓** y **Enter** para recorrer y agregar sugerencias. Si ingresás un código exacto, Enter agrega ese producto directamente. Los controles **+** y **−** cambian el ticket en una unidad o 50 g por pulsación.
 
+La vista sigue la captura de Caja de escritorio aprobada para la web. El escáner y el ticket tabular quedan a la izquierda del total en pantallas amplias, con las ventas abiertas debajo. Cada borrador tiene un número visual de la pestaña. La cabecera muestra la sesión de prueba activa. El selector entre dueños y los comprobantes fiscales quedan pendientes en la web.
+
 La venta de Caja web queda registrada como operación de prueba. La facturación fiscal, la impresión y la activación comercial requieren una integración autorizada.
 
 ## Referencia funcional y de diseño

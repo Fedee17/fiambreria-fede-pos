@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 30 — Selector de cobro compartido con la app (2026-12-02).
+Checkpoint 31 — Interfaz de Caja según la captura aprobada (2026-12-02).
+
+- La Caja web reproduce la distribución de la app propia con la paleta del logo. Incluye escáner ancho, ticket tabular con referencia y guardado, panel de total, tarjetas de ventas abiertas y pie de estado.
+- Los borradores conservan un número visible desde la misma pestaña. Las tarjetas permiten retomar, y descartar requiere confirmación. La cabecera representa la sesión de prueba activa.
+- Se verificaron el estado vacío en escritorio, el ticket con productos por unidad y peso en móvil, F2, F3, F4 y el importe restante en un pago combinado. La prueba visual se detuvo antes de confirmar un cobro.
+- Pasaron `npm test` (122), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+
+### Checkpoint 30 — Selector de cobro compartido con la app (2026-12-02).
 
 - La app y la web usan el mismo componente de cobro. Cobrar y F4 abren la elección de medio, efectivo calcula vuelto y el combinado calcula el importe restante. La confirmación web sigue conectada al cobro de prueba en Supabase.
 - La búsqueda acepta flechas y Enter como la app y prioriza el código exacto. Los controles de cantidad cambian una unidad o 50 g por pulsación.
