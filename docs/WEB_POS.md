@@ -45,7 +45,9 @@ Al recibir mercadería, ingresá una vez el comprobante, las cantidades y los co
 
 En efectivo simple, el POS calcula el vuelto a partir del dinero recibido. En un pago combinado, calcula el importe base restante a partir del primer importe ingresado y aplica a cada parte las reglas de su medio de pago.
 
-La referencia de la venta es opcional, admite hasta 32 caracteres y se guarda con el cobro confirmado. En Caja, **F2** guarda la venta y abre otra, **F3** lleva a Ventas abiertas y **F4** lleva al panel de cobro para revisar y confirmar. Usá **Retomar** para volver a una venta. Los borradores conservan referencia y productos al recargar la misma pestaña con la misma cuenta. Al cerrar la pestaña se pierde ese guardado.
+La referencia de la venta es opcional, admite hasta 32 caracteres y se guarda con el cobro confirmado. En Caja, **F2** guarda la venta y abre otra, **F3** lleva a Ventas abiertas y **F4** abre el selector de cobro de la app. Usá **Retomar** para volver a una venta. Los borradores conservan referencia y productos al recargar la misma pestaña con la misma cuenta. Al cerrar la pestaña se pierde ese guardado.
+
+Usá **↑**, **↓** y **Enter** para recorrer y agregar sugerencias. Si ingresás un código exacto, Enter agrega ese producto directamente. Los controles **+** y **−** cambian el ticket en una unidad o 50 g por pulsación.
 
 La venta de Caja web queda registrada como operación de prueba. La facturación fiscal, la impresión y la activación comercial requieren una integración autorizada.
 

@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 29 — Referencias y atajos de Caja (2026-12-02).
+Checkpoint 30 — Selector de cobro compartido con la app (2026-12-02).
+
+- La app y la web usan el mismo componente de cobro. Cobrar y F4 abren la elección de medio, efectivo calcula vuelto y el combinado calcula el importe restante. La confirmación web sigue conectada al cobro de prueba en Supabase.
+- La búsqueda acepta flechas y Enter como la app y prioriza el código exacto. Los controles de cantidad cambian una unidad o 50 g por pulsación.
+- Se comprobó el selector en el renderer de la app con sus fixtures, y en Caja web a 1366 y 390 px. Se verificaron efectivo, combinado, foco de retorno por Escape y los controles de búsqueda y cantidad. Las pruebas visuales llegaron hasta la revisión del pago.
+- Pasaron `npm test` (121), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`. La prueba protegida del botón 2 confirmó identidad byte a byte y la base local conservó cero ventas y pagos activos.
+
+### Checkpoint 29 — Referencias y atajos de Caja (2026-12-02).
 
 - Caja guarda la referencia opcional con la venta. F2 guarda y abre otra venta, F3 lleva a Ventas abiertas y F4 lleva a Cobro. Los borradores se conservan por cuenta en la misma pestaña, incluso al recargar.
 - En navegador a 1366 y 390 px se alternaron dos ventas, se retomó la primera tras recargar y se confirmó por doble clic. Quedó un solo recibo con la referencia esperada.
@@ -152,7 +159,7 @@ Checkpoint 29 — Referencias y atajos de Caja (2026-12-02).
 
 ## Próximo trabajo
 
-- Continuar con el historial de ventas y el resumen de cobros. La recuperación de ventas abiertas entre pestañas o cuentas, los artículos genéricos de importe variable y el respaldo y restauración operativos requieren definir alcance y permisos.
+- Continuar el cotejo con Caja de escritorio. Quedan el cambio de dueño, la recuperación entre pestañas o cuentas, la lectura de etiquetas de balanza, los artículos de importe variable, el flujo fiscal y el historial de ventas.
 
 ## Bloqueos
 

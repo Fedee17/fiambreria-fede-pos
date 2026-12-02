@@ -187,7 +187,7 @@ test("confirmed combined payment rule does not require cash received or change",
 });
 
 test("payment modal source hides cash received and change from combined payments", async () => {
-  const source = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
+  const source = await readFile(new URL("../src/PaymentModal.jsx", import.meta.url), "utf8");
   const combinedBlock = source.slice(source.indexOf('{mode === "combined"'), source.indexOf("function PaymentSummary"));
   assert.match(source, /const includesCash = mode === "single" && selectedMethod === "cash"/);
   assert.doesNotMatch(combinedBlock, /Dinero recibido/);
@@ -236,8 +236,10 @@ test("purchases source separates success, detail, new draft and list actions", a
 
 test("payment plan source preserves draft on fiscal back and prevents duplicate finalization", async () => {
   const source = await readFile(new URL("../src/App.jsx", import.meta.url), "utf8");
-  assert.match(source, /buildCombinedPaymentPlan/);
-  assert.match(source, /onComplete\(\{ \.\.\.plan, draftState:/);
+  const payment = await readFile(new URL("../src/PaymentModal.jsx", import.meta.url), "utf8");
+  assert.match(payment, /buildCombinedPaymentPlan/);
+  assert.match(payment, /onComplete\(\{ \.\.\.plan, draftState:/);
+  assert.match(source, /import \{ defaultPaymentDraft, PaymentModal \} from "\.\/PaymentModal\.jsx";/);
   assert.match(source, /setPendingPayment\(\{ \.\.\.paymentResult, transactionBaseId:/);
   assert.match(source, /if \(!activeSale \|\| !pendingPayment \|\| fiscalProcessing\) return;/);
 });

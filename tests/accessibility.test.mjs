@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const componentFiles = ["App.jsx", "FiscalInvoiceModal.jsx", "FiscalHistoryModal.jsx"];
+const componentFiles = ["App.jsx", "PaymentModal.jsx", "FiscalInvoiceModal.jsx", "FiscalHistoryModal.jsx"];
 
 test("every modal dialog has a visible accessible name", async () => {
   for (const file of componentFiles) {

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Catalog } from "./Catalog.jsx";
 import { OpenSales } from "./OpenSales.jsx";
-import { Payment } from "./Payment.jsx";
+import { defaultPaymentDraft, PaymentModal } from "../PaymentModal.jsx";
 import {
-  checkoutRequest, defaultPayment, formatMoney, formatQuantity, paymentPlan, ticketItem, ticketSubtotal,
+  checkoutRequest, formatMoney, formatQuantity, stepTicketQuantity, ticketItem, ticketSubtotal,
 } from "./checkoutModel.js";
 import { getProducts } from "./supabase.js";
 import { useCheckout } from "./useCheckout.js";
@@ -24,13 +24,22 @@ function TicketLines({ lines, update, remove, quantityFocus }) {
       {lines.map(({ id, name, unitType, quantity, item, error }) => (
         <li key={id}>
           <strong>{name}</strong>
-          <label>{unitType === "kg" ? "Peso (kg)" : "Cantidad"}
-            <input inputMode={unitType === "kg" ? "decimal" : "numeric"} value={quantity}
-              ref={quantityFocus === id ? (element) => element?.focus() : undefined}
-              aria-label={`${unitType === "kg" ? "Peso (kg)" : "Cantidad"} · ${name}`}
-              aria-invalid={!!error} aria-describedby={error ? `error-${id}` : undefined}
-              onChange={(event) => update(id, event.target.value)} />
-          </label>
+          <div className="web-ticket-quantity">
+            <button type="button" className="web-quiet" aria-label={`Disminuir ${name}`} disabled={!item} onClick={() => {
+              const next = stepTicketQuantity(item.milli, unitType, -1);
+              if (next === null) remove(id);
+              else update(id, next);
+            }}>−</button>
+            <label>{unitType === "kg" ? "Peso (kg)" : "Cantidad"}
+              <input inputMode={unitType === "kg" ? "decimal" : "numeric"} value={quantity}
+                ref={quantityFocus === id ? (element) => element?.focus() : undefined}
+                aria-label={`${unitType === "kg" ? "Peso (kg)" : "Cantidad"} · ${name}`}
+                aria-invalid={!!error} aria-describedby={error ? `error-${id}` : undefined}
+                onChange={(event) => update(id, event.target.value)} />
+            </label>
+            <button type="button" className="web-quiet" aria-label={`Aumentar ${name}`} disabled={!item && quantity !== ""}
+              onClick={() => update(id, stepTicketQuantity(item?.milli ?? 0, unitType, 1))}>+</button>
+          </div>
           <span className="web-line-total">
             {item && <span className="web-ticket-price">{formatMoney(item.product.price_cents)} {unitType === "kg" ? "/ kg" : "/ unidad"}</span>}
             <strong>{item ? formatMoney(item.subtotal) : "—"}</strong>
@@ -62,7 +71,8 @@ export function Cashier({ client, userId, visible }) {
   const [catalog, setCatalog] = useState({ products: [], loading: true, error: "" });
   const sales = useOpenSales(`pos-test-open-sales:${client.supabaseUrl}:${userId}`);
   const { rows, reference } = sales.active;
-  const [payment, setPayment] = useState(defaultPayment);
+  const [paymentDraft, setPaymentDraft] = useState(defaultPaymentDraft);
+  const [paymentOpen, setPaymentOpen] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [quantityFocus, setQuantityFocus] = useState(null);
@@ -70,6 +80,7 @@ export function Cashier({ client, userId, visible }) {
   const searchRef = useRef(null);
   const openSalesHeading = useRef(null);
   const checkoutHeading = useRef(null);
+  const payButton = useRef(null);
   const catalogRequest = useRef(null);
 
   const refresh = useCallback(async () => {
@@ -97,7 +108,7 @@ export function Cashier({ client, userId, visible }) {
   const checkout = useCheckout(client, userId, (result, request) => {
     setReceipt(result);
     sales.change((state) => finishSale(state, request.p_request_id, createDraft()));
-    setPayment(defaultPayment);
+    setPaymentDraft(defaultPaymentDraft);
     setQuantityFocus(null);
     void refresh();
   }, refresh);
@@ -108,14 +119,12 @@ export function Cashier({ client, userId, visible }) {
   const items = lines.flatMap(({ item }) => item ? [item] : []);
   const shortages = items.filter((item) => item.insufficient);
   let subtotal;
-  let plan;
-  let paymentError = "";
+  let totalError = "";
   if (items.length && items.length === lines.length) {
     try {
       subtotal = ticketSubtotal(items);
-      plan = paymentPlan(subtotal, payment);
     } catch (error) {
-      paymentError = error.message;
+      totalError = error.message;
     }
   }
 
@@ -130,7 +139,7 @@ export function Cashier({ client, userId, visible }) {
 
   function switchSale(update) {
     if (locked || sales.error || !sales.change(update)) return;
-    setPayment(defaultPayment);
+    setPaymentDraft(defaultPaymentDraft);
     setAcknowledged(false);
     setReceipt(null);
     setQuantityFocus(null);
@@ -145,7 +154,7 @@ export function Cashier({ client, userId, visible }) {
   useEffect(() => {
     if (!visible) return;
     function handleShortcut(event) {
-      if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (paymentOpen || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key === "F2" && !locked && !sales.error && hasSaleContent(sales.active)) {
         event.preventDefault();
         saveAndStart();
@@ -156,7 +165,7 @@ export function Cashier({ client, userId, visible }) {
       }
       if (event.key === "F4" && (rows.length || locked)) {
         event.preventDefault();
-        checkoutHeading.current?.focus();
+        requestPayment();
       }
     }
     window.addEventListener("keydown", handleShortcut);
@@ -186,12 +195,26 @@ export function Cashier({ client, userId, visible }) {
     }
   }
 
-  const ready = plan && (!shortages.length || acknowledged) && !catalog.loading
+  const ready = subtotal > 0 && (!shortages.length || acknowledged) && !catalog.loading
     && !catalog.error && !checkout.storageError && !sales.error && !locked;
 
-  function submit(event) {
-    event.preventDefault();
-    if (ready) void checkout.submit(checkoutRequest(sales.active.id, items, payment, plan, acknowledged, reference));
+  function requestPayment() {
+    if (ready) {
+      setPaymentOpen(true);
+    } else {
+      checkoutHeading.current?.focus();
+    }
+  }
+
+  function closePayment() {
+    setPaymentOpen(false);
+    payButton.current?.focus();
+  }
+
+  function confirmPayment(plan) {
+    if (!ready || plan.subtotalCents !== subtotal) return;
+    closePayment();
+    void checkout.submit(checkoutRequest(sales.active.id, items, plan, acknowledged, reference));
   }
 
   return (
@@ -227,7 +250,7 @@ export function Cashier({ client, userId, visible }) {
           </section>
         </div>
         <section className="web-card" aria-labelledby="checkout-title">
-          <h2 id="checkout-title" ref={checkoutHeading} tabIndex={-1} aria-keyshortcuts="F4">Cobro <kbd>F4</kbd></h2>
+          <h2 id="checkout-title" ref={checkoutHeading} tabIndex={-1}>Cobro</h2>
           {checkout.storageError && <p className="web-error" role="alert">
             No se puede recuperar el estado de Caja en este navegador. Verificá la sesión antes de cobrar.
           </p>}
@@ -246,19 +269,15 @@ export function Cashier({ client, userId, visible }) {
               {checkout.busy ? "Confirmando…" : "Reintentar confirmación"}
             </button>
           </div> : (
-            <form onSubmit={submit} className="web-checkout">
+            <div className="web-checkout">
               <div className="web-sale-total">
                 <span>Total de la venta</span><strong>{rows.length && subtotal == null ? "—" : formatMoney(subtotal ?? 0)}</strong>
               </div>
               {shortages.length > 0 && <StockWarning shortages={shortages} acknowledged={acknowledged} setAcknowledged={setAcknowledged} />}
-              {rows.length > 0 && <Payment payment={payment} update={(key, value) => setPayment({ ...payment, [key]: value })}
-                plan={plan} error={paymentError} />}
-              <div className="web-charge">
-                {plan && plan.totalCents !== subtotal &&
-                  <div><span>Total a cobrar</span><strong>{formatMoney(plan.totalCents)}</strong></div>}
-                <button className="web-primary" disabled={!ready}>{checkout.busy ? "Confirmando…" : "Confirmar venta de prueba"}</button>
-              </div>
-            </form>
+              {totalError && <p className="web-error" role="alert">{totalError}</p>}
+              <button className="web-primary" ref={payButton} type="button" aria-keyshortcuts="F4"
+                disabled={!ready} onClick={requestPayment}>Cobrar <kbd>F4</kbd></button>
+            </div>
           )}
           <button className="web-quiet web-park-sale" type="button" onClick={saveAndStart} aria-keyshortcuts="F2"
             disabled={locked || sales.error || !hasSaleContent(sales.active)}>
@@ -268,6 +287,10 @@ export function Cashier({ client, userId, visible }) {
       </div>
       <OpenSales parked={sales.parked} disabled={locked || sales.error} headingRef={openSalesHeading}
         onResume={(id) => switchSale((state) => resumeSale(state, id))} />
+      {paymentOpen && <div className="web-payment-layer">
+        <PaymentModal subtotalInCents={subtotal} onClose={closePayment} onComplete={confirmPayment}
+          draftState={paymentDraft} onDraftChange={setPaymentDraft} />
+      </div>}
     </>
   );
 }

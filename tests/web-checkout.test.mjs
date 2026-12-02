@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  checkoutRequest, defaultPayment, formatMoney, matchProducts, paymentPlan, scanProduct, ticketItem, ticketSubtotal,
+  checkoutRequest, formatMoney, matchProducts, scanProduct, stepTicketQuantity, ticketItem, ticketSubtotal,
 } from "../src/web/checkoutModel.js";
+import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
 import { calculatePurchaseLine, purchaseRequest } from "../src/web/purchaseModel.js";
 import { createDraft, finishSale, resumeSale, startNextSale } from "../src/web/openSales.js";
 
@@ -17,7 +18,9 @@ test("el formato monetario conserva centavos de acumulados mayores que el máxim
 test("Caja encuentra nombres sin diferencias de acento y prioriza código exacto al escanear", () => {
   assert.deepEqual(matchProducts([unit, weight], "jamon"), [unit]);
   assert.equal(scanProduct(matchProducts([unit, weight], "test-bar-01"), "test-bar-01"), unit);
-  assert.equal(scanProduct(matchProducts([unit, weight], "test"), "test"), null);
+  assert.equal(scanProduct([unit, weight], "test"), unit);
+  assert.equal(scanProduct([unit, weight], "test", 1), weight);
+  assert.equal(scanProduct([unit, weight], "test-bar-01", 1), unit);
   assert.equal(scanProduct([unit], " "), null);
 });
 
@@ -36,19 +39,24 @@ test("Caja calcula unidad y peso con half-up y detecta stock insuficiente", () =
 test("el payload combinado lleva partes base y stock confirmado, con vuelto solo en efectivo simple", () => {
   const lines = [ticketItem(unit, "2"), ticketItem(weight, "0,500")];
   const subtotal = ticketSubtotal(lines);
-  const combined = { ...defaultPayment, combined: true, second: "credit", firstAmount: "40000,05", cashReceived: "1" };
-  const plan = paymentPlan(subtotal, combined);
-  const request = checkoutRequest("TEST-REQUEST", lines, combined, plan, true, " TEST-Pedido 42 ");
+  const plan = buildCombinedPaymentPlan({ subtotalCents: subtotal, firstMethod: "cash", secondMethod: "credit", firstAmountCents: 4000005 });
+  const request = checkoutRequest("TEST-REQUEST", lines, plan, true, " TEST-Pedido 42 ");
   assert.equal(request.p_reference, "TEST-Pedido 42");
   assert.equal(request.p_first_base_cents, 4000005);
   assert.equal(request.p_second_method, "credit");
   assert.equal(request.p_cash_received_cents, null);
   assert.deepEqual(request.p_items.map((item) => item.stock_ack_milli), [1000, null]);
   assert.ok(plan.payments.every((part) => part.changeCents === undefined));
-  const cash = { ...defaultPayment, cashReceived: "50000" };
-  const simple = paymentPlan(4000015, cash);
+  const simple = buildSinglePaymentPlan({ subtotalCents: 4000015, method: "cash", cashReceivedCents: 5000000 });
   assert.equal(simple.payments[0].changeCents, 1399987);
-  assert.equal(checkoutRequest("TEST-REQUEST", lines, cash, simple, false).p_cash_received_cents, 5000000);
+  assert.equal(checkoutRequest("TEST-REQUEST", lines, simple, false).p_cash_received_cents, 5000000);
+});
+
+test("Caja ajusta cantidades de mostrador en una unidad o 50 gramos", () => {
+  assert.equal(stepTicketQuantity(999000, "unit", 1), "1000");
+  assert.equal(stepTicketQuantity(250, "kg", 1), "0,3");
+  assert.equal(stepTicketQuantity(250, "kg", -1), "0,2");
+  assert.equal(stepTicketQuantity(50, "kg", -1), null);
 });
 
 test("ventas abiertas conservan referencia y productos al alternar y cierran solo el ticket cobrado", () => {
