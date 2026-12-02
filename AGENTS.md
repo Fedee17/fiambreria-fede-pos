@@ -37,7 +37,8 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - Cuando el usuario confirme una preferencia o decisión de diseño duradera, registrala en este archivo.
 - Si se implementa a partir de un mockup elegido, tratá ese mockup como fuente de verdad para layout, anatomía de componentes, densidad, espaciado, color, tipografía, contenido visible y jerarquía.
 - Concepto visual seleccionado: opción 1, **“Caja enfocada”**.
-- Conservá una interfaz clara y tranquila, con acentos verde bosque moderados.
+- Conservá una interfaz clara y tranquila, con acentos verde bosque moderados en el escritorio.
+- En el POS web, usá siempre la paleta del logo de Fiambrería Fede. Bordó para acciones y selección, crema para fondos, marrón para texto, dorado para foco y avisos, y oliva para confirmaciones. Reutilizá los colores de `src/web/web.css` y verificá el contraste.
 - La pantalla principal de cobro debe priorizar búsqueda/escaneo, ticket activo, total, cobro y recuperación rápida de ventas abiertas.
 - Los dueños comparten una sola PC con Windows 11. Cambiar de dueño o de venta abierta debe requerir un solo clic, sin PIN ni autenticación adicional.
 
@@ -206,7 +207,7 @@ La dirección visual es simple, sobria y orientada al mostrador.
 
 - Preservá todas las funciones necesarias, pero reducí ruido y densidad.
 - Procurá una sola acción primaria dominante por pantalla.
-- Usá verde principalmente para acción primaria, selección activa y foco.
+- En escritorio, usá verde principalmente para acción primaria, selección activa y foco. En la web, aplicá la paleta del logo.
 - Evitá paneles, bordes y sombras innecesarios.
 - Los errores deben explicar el problema de negocio; nunca mostrar `Error invoking remote method`, stack traces o mensajes IPC al operador.
 - Los estados vacíos deben explicar qué falta y ofrecer la siguiente acción.

@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 23 — Borradores de compras de prueba (2026-12-01).
+Checkpoint 24 — Paleta del logo en el POS web (2026-12-02).
+
+- El tema compartido aplica bordó, crema, marrón, dorado y oliva en Caja, Productos, Proveedores, Compras y Stock. La decisión de marca queda registrada en AGENTS.md.
+- Navegador local a 1366×768 y 390×768, con los cinco módulos visibles sin desborde horizontal. Prueba automatizada de contraste para texto, controles y foco.
+- Verificación: `npm test` (116), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check` correctos.
+- Próximo checkpoint: totales históricos de compras por proveedor. Siguen pendientes el acceso a la referencia y las decisiones de piloto detalladas abajo.
+
+### Checkpoint 23 — Borradores de compras de prueba (2026-12-01).
 
 - Compras permite guardar un formulario incompleto y retomarlo tras recargar. El historial de borradores se limita a la cuenta de gestión autenticada. El formulario advierte antes de reemplazar cambios sin guardar.
 - Cada guardado conserva una revisión para detectar ediciones concurrentes. Confirmar vincula la compra al borrador y lo cierra en la misma transacción que actualiza costos, precios y stock. El reintento recupera el recibo original.
