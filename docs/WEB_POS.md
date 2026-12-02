@@ -39,4 +39,10 @@ Usá **Guardar borrador** para retomar una compra incompleta desde la misma cuen
 
 Con permiso de gestión podés consultar los 50 movimientos más recientes y filtrar por producto. Para ajustar un producto con control de stock, elegí el tipo, ingresá una cantidad positiva y un motivo. El tipo determina si el stock sube o baja. La corrección guarda la cuenta autenticada y las existencias anterior y posterior en la misma transacción.
 
+## Circuito de mostrador
+
+Al recibir mercadería, ingresá una vez el comprobante, las cantidades y los costos. Con la confirmación de Compras, el POS actualiza costos, precios de venta, existencias y el acumulado del proveedor. Caja toma los precios vigentes, calcula el importe por cantidad o peso y registra el cobro con la salida de stock. Stock conserva los movimientos para cotejar el saldo.
+
+En efectivo simple, el POS calcula el vuelto a partir del dinero recibido. En un pago combinado, calcula el importe base restante a partir del primer importe ingresado y aplica a cada parte las reglas de su medio de pago.
+
 La venta de Caja web queda registrada como operación de prueba. La facturación fiscal, la impresión y la activación comercial requieren una integración autorizada.

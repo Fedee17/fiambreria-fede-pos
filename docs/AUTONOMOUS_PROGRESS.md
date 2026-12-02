@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 25 — Totales de compras por proveedor (2026-12-02).
+Checkpoint 26 — Recorrido completo de mostrador (2026-12-02).
+
+- En el POS web local, el remito sintético `TEST-MOSTRADOR-20261202-01` por $ 4.600,00 actualizó costos, precios, existencias y el acumulado del proveedor desde una sola carga. Caja mostró $ 875,00 por unidad y $ 3.000,00 por kilo.
+- Se verificó una venta en efectivo de $ 875,00 con $ 125,00 de vuelto y una venta de $ 2.375,00 con $ 1.000,00 en efectivo y $ 1.375,00 por transferencia. El doble clic dejó un registro por venta y Stock mostró tres unidades y 1,5 kg restantes. Proveedores pasó de dos remitos por $ 1.950,00 a tres por $ 6.550,00.
+- Una prueba de integración reproduce compra, ventas, reintentos y conciliación de datos entre los módulos. El criterio operativo es ingresar cada dato una sola vez y calcular los derivados con las reglas confirmadas.
+- Supabase local confirmó un remito por $ 4.600,00, dos ventas y tres pagos por $ 3.250,00. Pasaron `npm test` (118), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+
+### Checkpoint 25 — Totales de compras por proveedor (2026-12-02).
 
 - Proveedores muestra la cantidad y el importe acumulado de las compras confirmadas, incluidas las de proveedores inactivos. El acumulado abarca todo el historial y excluye los borradores.
 - Supabase calcula los totales en centavos y requiere permiso de gestión. La interfaz conserva centavos exactos incluso para sumas por encima del máximo entero seguro de JavaScript.
@@ -126,7 +133,7 @@ Checkpoint 25 — Totales de compras por proveedor (2026-12-02).
 
 ## Próximo trabajo
 
-- Validar el alcance operativo del piloto. La Caja web ofrece artículos por unidad y peso. Quedan por definir los artículos genéricos de importe variable y el respaldo y restauración operativos.
+- Priorizar los pasos que todavía requieren una cuenta o planilla aparte. El siguiente candidato es un resumen de cobros por medio para preparar el cierre de caja. Quedan por definir los artículos genéricos de importe variable y el respaldo y restauración operativos.
 
 ## Bloqueos
 

@@ -211,6 +211,55 @@ async function testSupplier(db) {
   return id;
 }
 
+test("Mostrador conserva una sola compra y dos ventas al conciliar Caja, Stock y Proveedores", async (t) => {
+  const db = await openDatabase(t);
+  const supplier = await testSupplier(db);
+  await db.query("update public.pos_products set stock_milli = 2000 where id = $1", [unit]);
+  await db.query("update public.pos_products set stock_milli = 750 where id = $1", [weight]);
+
+  const purchaseId = crypto.randomUUID();
+  const receive = () => asUser(db, manager, (tx) => confirmPurchase(tx, purchaseId, supplier,
+    { ...purchaseDocument, reference: "TEST-MOSTRADOR" }, [
+      { ...purchaseItems[0], quantity_milli: 3000, invoice_cost_micros: 800000000, discount_cents: 30000 },
+      { ...purchaseItems[1], quantity_milli: 1250, invoice_cost_micros: 2000000000, gain_basis_points: 5000 },
+    ], 460000, 460000));
+  const received = await receive();
+  assert.deepEqual(await receive(), received);
+  assert.equal(received.total_cents, 460000);
+
+  const cashId = crypto.randomUUID();
+  const splitId = crypto.randomUUID();
+  const cashSale = () => asUser(db, clerk, (tx) =>
+    checkout(tx, cashId, [item(unit, 1000, 87500)], 87500, "cash", null, null, 100000));
+  const splitSale = () => asUser(db, clerk, (tx) =>
+    checkout(tx, splitId, [item(unit, 1000, 87500), item(weight, 500, 300000)], 237500, "cash", "transfer", 100000));
+  const cashReceipt = await cashSale();
+  assert.equal(cashReceipt.change_cents, 12500);
+  assert.deepEqual(await cashSale(), cashReceipt);
+  const splitReceipt = await splitSale();
+  assert.equal(splitReceipt.total_cents, 237500);
+  assert.equal(splitReceipt.change_cents, null);
+  assert.deepEqual(await splitSale(), splitReceipt);
+  assert.deepEqual(await counts(db), { sales: 2, items: 3, payments: 3, movements: 3, stock: 3000 });
+
+  const { rows: payments } = await db.query(`
+    select method, payable_cents::int from pos_private.sale_payments where sale_id = $1 order by method
+  `, [splitReceipt.id]);
+  assert.deepEqual(payments, [{ method: "cash", payable_cents: 100000 }, { method: "transfer", payable_cents: 137500 }]);
+  const { rows: [catalog] } = await asUser(db, clerk, (tx) => tx.query(`
+    select stock_milli::int, price_cents::int from public.pos_products where id = $1
+  `, [weight]));
+  assert.deepEqual(catalog, { stock_milli: 1500, price_cents: 300000 });
+  const { rows: [result] } = await asUser(db, manager, (tx) => tx.query(`
+    select public.pos_test_suppliers_with_purchase_totals() as suppliers, public.pos_test_stock_history(null) as movements
+  `));
+  assert.equal(result.suppliers[0].purchase_count, 1);
+  assert.equal(result.suppliers[0].purchase_total_cents, "460000");
+  assert.deepEqual(result.movements.filter((row) => row.source === "purchase")
+    .map((row) => row.quantity_milli).sort((a, b) => a - b), [1250, 3000]);
+  assert.equal(result.movements.length, 5);
+});
+
 test("compra atómica verifica comprobante, idempotencia y precio desde el último costo efectivo", async (t) => {
   const db = await openDatabase(t);
   const supplier = await testSupplier(db);
