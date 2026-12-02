@@ -2,7 +2,12 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 26 — Recorrido completo de mostrador (2026-12-02).
+Checkpoint 27 — Relevamiento de la referencia habilitada (2026-12-02).
+
+- Se revisó la [referencia funcional y de diseño](WEB_POS.md#referencia-funcional-y-de-diseño) en solo lectura, incluyendo Caja a 1366 y 390 px. La dirección web quedó registrada en `AGENTS.md`.
+- Pasaron `npm test` (118), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+
+### Checkpoint 26 — Recorrido completo de mostrador (2026-12-02).
 
 - En el POS web local, el remito sintético `TEST-MOSTRADOR-20261202-01` por $ 4.600,00 actualizó costos, precios, existencias y el acumulado del proveedor desde una sola carga. Caja mostró $ 875,00 por unidad y $ 3.000,00 por kilo.
 - Se verificó una venta en efectivo de $ 875,00 con $ 125,00 de vuelto y una venta de $ 2.375,00 con $ 1.000,00 en efectivo y $ 1.375,00 por transferencia. El doble clic dejó un registro por venta y Stock mostró tres unidades y 1,5 kg restantes. Proveedores pasó de dos remitos por $ 1.950,00 a tres por $ 6.550,00.
@@ -133,11 +138,11 @@ Checkpoint 26 — Recorrido completo de mostrador (2026-12-02).
 
 ## Próximo trabajo
 
-- Priorizar los pasos que todavía requieren una cuenta o planilla aparte. El siguiente candidato es un resumen de cobros por medio para preparar el cierre de caja. Quedan por definir los artículos genéricos de importe variable y el respaldo y restauración operativos.
+- Priorizar la navegación adaptable y la organización de Caja a partir de la referencia. Los siguientes flujos candidatos son los pedidos abiertos, el historial de ventas y el resumen de cobros por medio. Quedan por definir los artículos genéricos de importe variable y el respaldo y restauración operativos.
 
 ## Bloqueos
 
-- La referencia web requiere una sesión válida. La comparación funcional depende de ese acceso.
+- En la referencia, Compras, Proveedores y Copias de seguridad son pantallas informativas. Se accedió a Bots beta. Su operación y los resultados de las acciones de escritura quedaron sin verificar.
 
 ## Decisiones que requieren intervención humana
 

@@ -46,3 +46,17 @@ Al recibir mercadería, ingresá una vez el comprobante, las cantidades y los co
 En efectivo simple, el POS calcula el vuelto a partir del dinero recibido. En un pago combinado, calcula el importe base restante a partir del primer importe ingresado y aplica a cada parte las reglas de su medio de pago.
 
 La venta de Caja web queda registrada como operación de prueba. La facturación fiscal, la impresión y la activación comercial requieren una integración autorizada.
+
+## Referencia funcional y de diseño
+
+Fede eligió la [web de referencia](https://fiambreria-fede-pos-0311.tusistema.ai/) como guía de organización. La revisión se hizo con la sesión autorizada, mediante navegación de solo lectura. Se observaron escritorio a 1366 px y Caja a 390 px.
+
+| Pantalla | Observado en la referencia | Aplicación al POS propio |
+| --- | --- | --- |
+| Inicio | Ventas abiertas, artículos a reponer, ventas recientes y accesos a módulos. | Incorporar una vista de Inicio con datos del POS. |
+| Caja y ventas | Catálogo y pedido activo en paralelo en escritorio; búsqueda, cobro, nombre opcional del pedido, opción de guardarlo abierto y sección de ventas del mostrador. | Mantener cobro y reglas vigentes. Priorizar pedidos abiertos e historial de ventas. |
+| Productos y stock | Una sección agrupa catálogo, precio, saldo, estado, ajuste y movimientos recientes. | Acercar catálogo y movimientos en la navegación. Ambos flujos están disponibles por separado en el piloto. |
+| Compras y precios, Proveedores y Copias de seguridad | Pantallas informativas de funcionalidades futuras. | Mantener las operaciones verificadas de Compras y Proveedores. Definir respaldo y restauración antes de incorporar datos reales. |
+| Bots | Sección beta accesible; alcance operativo sin verificar. | Evaluar automatizaciones concretas según el tiempo que ahorren en el local. |
+
+La dirección aprobada para el próximo diseño combina menú lateral en pantallas amplias, navegación compacta en móvil y la paleta del logo. En Caja, la prioridad es ubicar el producto, ver el pedido y cobrar con pocos pasos. La revisión de la referencia confirmó controles y pantallas visibles. Los resultados de guardar, cobrar, ajustar y restaurar allí quedan sin verificar.
