@@ -25,6 +25,8 @@ Una cuenta sintética de gestión se da de alta con `can_manage = true` en `pos_
 
 Para productos se puede ingresar el precio de venta o calcularlo con costo y ganancia. Si hay último costo registrado, ese valor es la base. Cambiar la ficha conserva el stock actual. Para dejar de controlarlo, primero debe estar en cero. En proveedores, el nombre comercial empieza con `TEST-`, el CUIT de prueba permitido es opcional y el correo, si se indica, termina en `.test`.
 
+La lista de Proveedores indica el importe acumulado y la cantidad de compras confirmadas de cada ficha, incluso si está inactiva. El acumulado abarca todo el historial y excluye los borradores. El importe mide el total de los comprobantes de compra.
+
 ## Compras
 
 Creá un proveedor activo y elegí un producto activo. Para un remito de prueba usá una referencia `TEST-*`. Si indicás el total declarado debe coincidir al centavo. El historial muestra las 30 compras más recientes con las líneas y el precio anterior/posterior. Podés filtrar por proveedor, incluidos los inactivos.

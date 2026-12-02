@@ -29,6 +29,12 @@ export async function getTestCatalog(client, signal) {
   return data;
 }
 
+export async function getTestSuppliersWithPurchaseTotals(client, signal) {
+  const { data, error } = await client.rpc("pos_test_suppliers_with_purchase_totals").abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
 const saveRpcs = { products: "pos_save_test_product", suppliers: "pos_save_test_supplier" };
 
 export function saveTestRecord(client, entity, id, revision, form) {

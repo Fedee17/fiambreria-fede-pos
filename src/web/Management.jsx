@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatMoney, formatQuantity, normalizeSearch } from "./checkoutModel.js";
 import { catalogDraft, catalogPayload, productFields, productPriceFromDraft, supplierFields } from "./catalogModel.js";
-import { getTestCatalog, saveTestRecord } from "./supabase.js";
+import { getTestCatalog, getTestSuppliersWithPurchaseTotals, saveTestRecord } from "./supabase.js";
 
 const operationErrors = {
   "42501": "Tu cuenta no tiene acceso a la gestión.",
@@ -105,14 +105,16 @@ export function Management({ client, entity, visible }) {
     setLoading(true);
     setError("");
     try {
-      const data = await getTestCatalog(client, controller.signal);
-      if (!controller.signal.aborted) setCatalog(data[entity]);
+      const records = product
+        ? (await getTestCatalog(client, controller.signal)).products
+        : await getTestSuppliersWithPurchaseTotals(client, controller.signal);
+      if (!controller.signal.aborted) setCatalog(records);
     } catch (failure) {
       if (!controller.signal.aborted) setError(operationErrors[failure.code] ?? "No se pudo cargar la lista.");
     } finally {
       if (!controller.signal.aborted) setLoading(false);
     }
-  }, [client, entity]);
+  }, [client, product]);
 
   useEffect(() => {
     if (!visible) return;
@@ -153,8 +155,10 @@ export function Management({ client, entity, visible }) {
                     <span><strong>{record.name}</strong>
                       <small>{[record.code ?? record.legal_name, record.active ? "Activo" : "Inactivo"].filter(Boolean).join(" · ")}</small>
                     </span>
-                    {product && <span className="web-product-price"><strong>{formatMoney(record.price_cents)}</strong>
+                    {product ? <span className="web-product-price"><strong>{formatMoney(record.price_cents)}</strong>
                       <small>{record.stock_milli == null ? "Sin control de stock" : `Stock ${formatQuantity(record.stock_milli)}`}</small>
+                    </span> : <span className="web-supplier-total"><strong>{formatMoney(record.purchase_total_cents)}</strong>
+                      <small>{record.purchase_count} {record.purchase_count === 1 ? "compra" : "compras"} en total</small>
                     </span>}
                   </button>
                 </li>

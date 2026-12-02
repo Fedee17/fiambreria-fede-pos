@@ -72,6 +72,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-products small, .web-amount-preview span, .web-charge span { display: block; color: var(--muted); margin-top: .125rem; font-size: .8125rem; }
 .web-product-price, .web-line-total { text-align: right; font-variant-numeric: tabular-nums; }
 .web-product-price { flex: none; }
+.web-supplier-total { flex: 0 1 auto; min-width: 0; max-width: 50%; text-align: right; font-variant-numeric: tabular-nums; }
 .web-ticket { margin: 0; }
 .web-ticket li { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: .375rem .75rem; padding-block: .5rem; }
 .web-ticket li > strong { grid-column: 1 / -1; font-size: .875rem; overflow-wrap: anywhere; }

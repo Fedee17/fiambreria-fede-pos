@@ -7,8 +7,13 @@ const currency = new Intl.NumberFormat("es-AR", { style: "currency", currency: "
 const number = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 3 });
 export const normalizeSearch = (text) => String(text ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 
-export const formatMoney = (cents) => currency.formatToParts(Math.trunc(cents / 100))
-  .map((part) => part.type === "fraction" ? String(Math.abs(cents % 100)).padStart(2, "0") : part.value).join("");
+export function formatMoney(cents) {
+  const amount = BigInt(cents);
+  const pesos = amount / 100n;
+  const fraction = (amount < 0n ? -amount : amount) % 100n;
+  return currency.formatToParts(amount < 0n && pesos === 0n ? -0 : pesos)
+    .map((part) => part.type === "fraction" ? String(fraction).padStart(2, "0") : part.value).join("");
+}
 export const formatQuantity = (milli) => number.format(milli / 1000);
 export const defaultPayment = { first: "cash", second: "transfer", combined: false, firstAmount: "", cashReceived: "" };
 

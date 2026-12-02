@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 24 — Paleta del logo en el POS web (2026-12-02).
+Checkpoint 25 — Totales de compras por proveedor (2026-12-02).
+
+- Proveedores muestra la cantidad y el importe acumulado de las compras confirmadas, incluidas las de proveedores inactivos. El acumulado abarca todo el historial y excluye los borradores.
+- Supabase calcula los totales en centavos y requiere permiso de gestión. La interfaz conserva centavos exactos incluso para sumas por encima del máximo entero seguro de JavaScript.
+- En navegador local a 1366×768 y 390×768, el proveedor sintético muestra dos compras por $ 1.950,00, igual a la suma de sus remitos de $ 650,00 y $ 1.300,00.
+- Verificación: `npm test` (117), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check` correctos. Asesores de Supabase local sin hallazgos.
+
+### Checkpoint 24 — Paleta del logo en el POS web (2026-12-02).
 
 - El tema compartido aplica bordó, crema, marrón, dorado y oliva en Caja, Productos, Proveedores, Compras y Stock. La decisión de marca queda registrada en AGENTS.md.
 - Navegador local a 1366×768 y 390×768, con los cinco módulos visibles sin desborde horizontal. Prueba automatizada de contraste para texto, controles y foco.
@@ -119,7 +126,7 @@ Checkpoint 24 — Paleta del logo en el POS web (2026-12-02).
 
 ## Próximo trabajo
 
-- Priorizar las diferencias de Caja y Proveedores una vez validado el alcance del piloto. La Caja web ofrece artículos por unidad y peso. Los artículos genéricos de importe variable, los indicadores acumulados por proveedor y el respaldo/restauración operativa quedan fuera del piloto entregado.
+- Validar el alcance operativo del piloto. La Caja web ofrece artículos por unidad y peso. Quedan por definir los artículos genéricos de importe variable y el respaldo y restauración operativos.
 
 ## Bloqueos
 

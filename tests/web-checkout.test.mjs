@@ -1,12 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  checkoutRequest, defaultPayment, matchProducts, paymentPlan, scanProduct, ticketItem, ticketSubtotal,
+  checkoutRequest, defaultPayment, formatMoney, matchProducts, paymentPlan, scanProduct, ticketItem, ticketSubtotal,
 } from "../src/web/checkoutModel.js";
 import { calculatePurchaseLine, purchaseRequest } from "../src/web/purchaseModel.js";
 
 const unit = { id: "TEST-UNIT", code: "TEST-UNIT", barcode: "TEST-BAR-01", name: "TEST-Jamón", unit_type: "unit", price_cents: 4000005, stock_milli: 1000 };
 const weight = { id: "TEST-KG", code: "TEST-KG", barcode: null, name: "TEST-Salame", unit_type: "kg", price_cents: 19, stock_milli: null };
+
+test("el formato monetario conserva centavos de acumulados mayores que el máximo entero seguro", () => {
+  assert.equal(formatMoney("900719925474099199").replace(/\s/g, " "), "$ 9.007.199.254.740.991,99");
+  assert.equal(formatMoney(2201).replace(/\s/g, " "), "$ 22,01");
+});
 
 test("Caja encuentra nombres sin diferencias de acento y prioriza código exacto al escanear", () => {
   assert.deepEqual(matchProducts([unit, weight], "jamon"), [unit]);

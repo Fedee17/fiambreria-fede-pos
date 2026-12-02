@@ -277,7 +277,7 @@ test("el historial filtra por proveedor antes del límite y conserva las compras
       (operator_id, request_id, request_body, supplier_id, supplier_name, document_type,
        document_identity, document_date, total_cents, created_at)
     select $1, gen_random_uuid(), '{}', $2, 'TEST-Otro proveedor', 'delivery_note',
-      'TEST-REM-' || n, current_date, 0, now() + make_interval(secs => n)
+    'TEST-REM-' || n, current_date, 9007199254740991, now() + make_interval(secs => n)
     from generate_series(1, 31) n
   `, [manager, otherSupplier]);
   await asUser(db, manager, (tx) => saveRecord(tx, "supplier", supplier, 0, { name: "TEST-Proveedor inactivo", active: false }));
@@ -294,6 +294,24 @@ test("el historial filtra por proveedor antes del límite y conserva las compras
   assert.equal(general[0].document_identity, "TEST-REM-31");
   assert.deepEqual(general, await history(manager, otherSupplier));
   assert.deepEqual(await history(manager, crypto.randomUUID()), []);
+
+  const emptySupplier = await testSupplier(db);
+  await asUser(db, manager, (tx) => tx.query("select public.pos_save_test_purchase_draft($1, null, $2)", [
+    crypto.randomUUID(), JSON.stringify({ document: { supplierId: emptySupplier }, lines: [{ productId: unit, quantity: "2" }] }),
+  ]));
+  const totals = (actor, role) => asUser(db, actor, async (tx) =>
+    (await tx.query("select public.pos_test_suppliers_with_purchase_totals() as suppliers")).rows[0].suppliers, role);
+  await assert.rejects(totals("", "anon"), { code: "42501" });
+  await assert.rejects(totals(clerk), { code: "42501" });
+  await assert.rejects(totals(stranger), { code: "42501" });
+  const byId = Object.fromEntries((await totals(manager)).map((record) => [record.id, record]));
+  assert.equal(byId[supplier].active, false);
+  assert.equal(byId[supplier].purchase_count, 1);
+  assert.equal(byId[supplier].purchase_total_cents, "2201");
+  assert.equal(byId[otherSupplier].purchase_count, 31);
+  assert.equal(byId[otherSupplier].purchase_total_cents, String(31n * 9007199254740991n));
+  assert.equal(byId[emptySupplier].purchase_count, 0);
+  assert.equal(byId[emptySupplier].purchase_total_cents, "0");
 });
 
 test("un borrador de compra está aislado por cuenta y se consume en la misma transacción que el stock", async (t) => {
