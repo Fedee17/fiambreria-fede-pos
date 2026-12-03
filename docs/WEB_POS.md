@@ -17,7 +17,7 @@ La entrada web está en `/caja/`. El inicio de sesión usa Supabase Auth y el ac
 3. Configurá `VITE_POS_SUPABASE_URL` y `VITE_POS_SUPABASE_KEY` en `.env.local` con la URL y la clave **publicable** de `supabase status`.
 4. Ejecutá `npm ci` y `npm run dev -- --host 127.0.0.1 --port 5177 --strictPort`. Abrí <http://127.0.0.1:5177/caja/> e iniciá sesión con la cuenta de prueba.
 
-Las confirmaciones inciertas se conservan en el almacenamiento de la pestaña y sobreviven a una recarga. El reintento usa el mismo identificador. Cerrando la pestaña o eliminando su almacenamiento se pierde la recuperación local del intento.
+En Caja, las confirmaciones inciertas se guardan antes del envío y se recuperan al reabrir el mismo navegador, con el mismo perfil, dirección y cuenta. Elegí **Reintentar confirmación** para enviar la solicitud original. Si Supabase ya registró el cobro, devuelve el mismo recibo. Borrar los datos del sitio elimina esta recuperación local. Compras y Stock siguen conservando sus confirmaciones pendientes en la pestaña.
 
 ## Productos y Proveedores
 
@@ -45,13 +45,13 @@ Al recibir mercadería, ingresá una vez el comprobante, las cantidades y los co
 
 En efectivo simple, el POS calcula el vuelto a partir del dinero recibido. En un pago combinado, calcula el importe base restante a partir del primer importe ingresado y aplica a cada parte las reglas de su medio de pago.
 
-La referencia de la venta es opcional, admite hasta 32 caracteres y se guarda con el cobro confirmado. En Caja, **F2** guarda la venta y abre otra, **F3** lleva a Ventas abiertas y **F4** abre el selector de cobro de la app. Usá **Retomar** para volver a una venta. Los borradores conservan referencia y productos al recargar la misma pestaña con la misma cuenta. Al cerrar la pestaña se pierde ese guardado.
+La referencia de la venta es opcional, admite hasta 32 caracteres y se guarda con el cobro confirmado. En Caja, **F2** guarda la venta y abre otra, **F3** lleva a Ventas abiertas y **F4** abre el selector de cobro de la app. Usá **Retomar** para volver a una venta. Los borradores conservan dueño, referencia, productos y cantidades al cerrar y reabrir Caja con el mismo perfil de navegador, dirección y cuenta. Si abrís dos pestañas, la segunda espera a que cierres la que está operando.
 
 Usá **↑**, **↓** y **Enter** para recorrer y agregar sugerencias. Si ingresás un código exacto, Enter agrega ese producto directamente. Los controles **+** y **−** cambian el ticket en una unidad o 50 g por pulsación.
 
-La vista sigue la captura de Caja de escritorio aprobada para la web. El escáner y el ticket tabular quedan a la izquierda del total en pantallas amplias, con las ventas abiertas debajo. Cada borrador tiene un número visual de la pestaña. Fede, María y Juan comparten una sesión autenticada y alternan con un clic. Cada botón muestra cuántas ventas tiene abiertas el dueño. Al seleccionarlo se recupera su venta más reciente o se abre una nueva. F2 guarda y abre otra para el dueño activo. Los borradores se conservan al recargar la misma pestaña. A los borradores anteriores sin dueño se les asigna Fede. El servidor registra el dueño elegido y la cuenta autenticada en cada nuevo cobro de prueba.
+La vista sigue la captura de Caja de escritorio aprobada para la web. El escáner y el ticket tabular quedan a la izquierda del total en pantallas amplias, con las ventas abiertas debajo. Fede, María y Juan comparten una sesión autenticada y alternan con un clic. Cada botón muestra cuántas ventas tiene abiertas el dueño. Al seleccionarlo se recupera su venta más reciente o se abre una nueva. F2 guarda y abre otra para el dueño activo. A los borradores anteriores sin dueño se les asigna Fede. El servidor registra el dueño elegido y la cuenta autenticada en cada nuevo cobro de prueba.
 
-En el pie de Caja, **Historial de ventas** muestra hasta 30 cobros de prueba de la cuenta activa, ordenados del más reciente al más antiguo. Buscá por referencia parcial, número de venta u operación exacta. Abrí un resultado para ver dueño, fecha, productos y pagos. El número que muestra el cobro confirmado lo asigna Supabase y se conserva en los reintentos. Cada borrador conserva su propio número en la pestaña mientras está abierto. El historial muestra «Sin dueño registrado» para ventas anteriores que no guardaron ese dato.
+En el pie de Caja, **Historial de ventas** muestra hasta 30 cobros de prueba de la cuenta activa, ordenados del más reciente al más antiguo. Buscá por referencia parcial, número de venta u operación exacta. Abrí un resultado para ver dueño, fecha, productos y pagos. El número que muestra el cobro confirmado lo asigna Supabase y se conserva en los reintentos. Cada borrador conserva su propio número mientras está abierto. El historial muestra «Sin dueño registrado» para ventas anteriores que no guardaron ese dato.
 
 La venta de Caja web queda registrada como operación de prueba. La facturación fiscal, la impresión y la activación comercial requieren una integración autorizada.
 

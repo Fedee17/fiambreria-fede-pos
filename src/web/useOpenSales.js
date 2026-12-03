@@ -4,7 +4,7 @@ import { createDraft, restoreSaleNumbers } from "./openSales.js";
 function loadSales(key) {
   const empty = () => ({ active: createDraft(), parked: [], nextNumber: 2 });
   try {
-    const saved = sessionStorage.getItem(key);
+    const saved = localStorage.getItem(key);
     if (!saved) return { state: empty(), error: false };
     const state = JSON.parse(saved);
     const validDraft = (draft) => typeof draft?.id === "string" && typeof draft.reference === "string" && Array.isArray(draft.rows);
@@ -23,7 +23,7 @@ export function useOpenSales(key) {
     const state = update(current.current);
     if (state === current.current) return false;
     try {
-      sessionStorage.setItem(key, JSON.stringify(state));
+      localStorage.setItem(key, JSON.stringify(state));
     } catch {
       setSales({ state: current.current, error: true });
       return false;

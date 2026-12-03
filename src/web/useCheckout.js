@@ -8,9 +8,12 @@ const messages = {
   "22023": "El servidor rechazó el ticket. Revisá las cantidades y los importes.",
 };
 
-export function useCheckout(client, userId, onSuccess, onRejected) {
+export function useCheckout(client, { key, signal, beforeClear, onSuccess, onRejected }) {
   return usePendingOperation({
-    key: `pos-test-checkout:${client.supabaseUrl}:${userId}`,
+    key,
+    signal,
+    storage: () => localStorage,
+    beforeClear,
     send: (request) => confirmTestSale(client, request),
     messages,
     uncertainMessage: "No se pudo verificar el cobro. Reintentá la misma confirmación.",

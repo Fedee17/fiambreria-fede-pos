@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Cashier } from "./Cashier.jsx";
+import { CashierTab } from "./CashierTab.jsx";
 import { Management } from "./Management.jsx";
 import { Purchases } from "./Purchases.jsx";
 import { Stock } from "./Stock.jsx";
@@ -67,7 +67,7 @@ function PointOfSale({ client, userId }) {
           aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>{label}</button>)}
         {view === "cashier" && <span className="web-mode cashier-nav-mode">Modo de prueba</span>}
       </nav>}
-      <div className="web-cashier-view" hidden={view !== "cashier"}><Cashier client={client} userId={userId} visible={view === "cashier"} /></div>
+      <div className="web-cashier-view" hidden={view !== "cashier"}><CashierTab client={client} userId={userId} visible={view === "cashier"} /></div>
       {canManage && catalogViews.map(([id]) => <Management key={id} client={client} entity={id} visible={view === id} />)}
       {canManage && <Purchases client={client} userId={userId} visible={view === "purchases"} />}
       {canManage && <Stock client={client} userId={userId} visible={view === "stock"} />}

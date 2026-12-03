@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 33 — Historial de ventas de prueba en Caja (2026-12-03).
+Checkpoint 34 — Recuperación de Caja al cerrar el navegador (2026-12-03).
+
+- Caja guarda las ventas abiertas por perfil de navegador, origen y cuenta. Al volver recupera dueño, referencia, productos y cantidades. Si hay otra pestaña operando la misma Caja, la nueva espera y toma el control al cerrarla. Los datos previos de la pestaña activa se recuperan al actualizar.
+- La solicitud de cobro se guarda antes de enviarla. Caja recupera la misma solicitud después de un cierre y retira el borrador confirmado antes de liberar el cobro pendiente. El guardado depende de que se conserven los datos del sitio en el navegador.
+- En Chrome a 1366×768 y 390×768 se probó cerrar la pestaña, retomar la venta de María en la segunda, confirmar en Supabase local sin devolver la respuesta y cerrar el navegador. Al reabrir, se recuperó el mismo recibo de $ 3.700,00 con un solo pago. El borrador de Fede siguió disponible.
+- Se archivó solo la venta sintética del checkpoint. Quedaron cero ventas y pagos activos. Pasaron `npm test` (129), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+
+### Checkpoint 33 — Historial de ventas de prueba en Caja (2026-12-03).
 
 - Desde el pie de Caja se consultan las ventas de prueba de la cuenta activa, incluidas las de los tres dueños dentro de la sesión compartida. La búsqueda usa número definitivo, referencia parcial u operación exacta y filtra antes de limitar a las 30 más recientes.
 - Supabase asigna un número único a cada venta confirmada. El listado muestra referencia, dueño, fecha, productos y medios de pago a partir de los datos guardados al cobrar. En los cobros anteriores sin dueño se muestra «Sin dueño registrado».
@@ -181,7 +188,7 @@ Checkpoint 33 — Historial de ventas de prueba en Caja (2026-12-03).
 
 ## Próximo trabajo
 
-- Continuar el cotejo con Caja de escritorio. Quedan la recuperación de borradores al cerrar la pestaña, la lectura de etiquetas de balanza, los artículos de importe variable y el flujo fiscal.
+- Continuar con la lectura de etiquetas de balanza después de confirmar su formato. Quedan pendientes los artículos de importe variable y el flujo fiscal.
 
 ## Bloqueos
 
@@ -191,5 +198,6 @@ Checkpoint 33 — Historial de ventas de prueba en Caja (2026-12-03).
 
 - Habilitar ventas reales en la web requiere definir la integración con el flujo fiscal autorizado del POS. Este checkpoint habilita únicamente ventas de prueba con productos `TEST-*`.
 - Definir los permisos para ingresar importes variables y los responsables que deben ver borradores ajenos si se requiere compartirlos.
+- Confirmar el formato de etiquetas de la balanza del negocio con una muestra de prueba. El escritorio solo reconoce una etiqueta sintética para un PLU de prueba.
 - Definir la política de respaldo, retención y restauración de Supabase del POS antes de incorporar datos operativos.
 - Siguen pendientes las decisiones fiscales, contables, de hardware, impresión y credenciales reales.

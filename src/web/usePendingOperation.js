@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
 
-function loadPending(key) {
+function loadPending(key, storage) {
   try {
-    const stored = sessionStorage.getItem(key);
+    const stored = storage().getItem(key);
     if (stored === null) return { request: null, storageError: false };
     const request = JSON.parse(stored);
     if (typeof request?.p_request_id !== "string") throw new Error();
@@ -14,21 +14,22 @@ function loadPending(key) {
 
 export function usePendingOperation({
   key, send, messages, uncertainMessage, onSuccess, onRejected,
+  storage = () => sessionStorage, signal, beforeClear,
 }) {
-  const [pending, setPending] = useState(() => loadPending(key));
+  const [pending, setPending] = useState(() => loadPending(key, storage));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const inFlight = useRef(false);
 
   function clearPending() {
-    sessionStorage.removeItem(key);
+    storage().removeItem(key);
     setPending({ request: null, storageError: false });
   }
 
   async function submit(request) {
-    if (inFlight.current || pending.storageError) return;
+    if (inFlight.current || pending.storageError || signal?.aborted) return;
     try {
-      sessionStorage.setItem(key, JSON.stringify(request));
+      storage().setItem(key, JSON.stringify(request));
     } catch {
       setPending({ ...pending, storageError: true });
       return;
@@ -39,6 +40,7 @@ export function usePendingOperation({
     try {
       setPending({ request, storageError: false });
       const { data, error: failure } = await send(request);
+      if (signal?.aborted) return;
       if (failure) {
         if (Object.hasOwn(messages, failure.code)) {
           clearPending();
@@ -49,6 +51,7 @@ export function usePendingOperation({
         throw failure;
       }
       if (!data?.id) throw new Error();
+      beforeClear?.(request);
       clearPending();
       onSuccess(data, request);
     } catch {

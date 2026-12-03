@@ -38,9 +38,9 @@ function StockWarning({ shortages, acknowledged, setAcknowledged }) {
   );
 }
 
-export function Cashier({ client, userId, visible }) {
+export function Cashier({ client, keys, signal, visible }) {
   const [catalog, setCatalog] = useState({ products: [], loading: true, error: "" });
-  const sales = useOpenSales(`pos-test-open-sales:${client.supabaseUrl}:${userId}`);
+  const sales = useOpenSales(keys.sales);
   const { rows, reference, ownerSlot } = sales.active;
   const drafts = [sales.active, ...sales.parked];
   const [paymentDraft, setPaymentDraft] = useState(defaultPaymentDraft);
@@ -78,13 +78,24 @@ export function Cashier({ client, userId, visible }) {
     return () => catalogRequest.current?.abort();
   }, [refresh, visible]);
 
-  const checkout = useCheckout(client, userId, (result, request) => {
-    setReceipt(result);
-    sales.change((state) => finishSale(state, request.p_request_id, createDraft(undefined, state.nextNumber, state.active.ownerSlot)));
-    setPaymentDraft(defaultPaymentDraft);
-    setQuantityFocus(null);
-    void refresh();
-  }, refresh);
+  const checkout = useCheckout(client, {
+    key: keys.checkout,
+    signal,
+    beforeClear: (request) => {
+      if (!drafts.some(({ id }) => id === request.p_request_id)) return;
+      const saved = sales.change((state) => finishSale(
+        state, request.p_request_id, createDraft(undefined, state.nextNumber, state.active.ownerSlot),
+      ));
+      if (!saved) throw new Error();
+    },
+    onSuccess: (result) => {
+      setReceipt(result);
+      setPaymentDraft(defaultPaymentDraft);
+      setQuantityFocus(null);
+      void refresh();
+    },
+    onRejected: refresh,
+  });
   const locked = !!checkout.pending || checkout.busy;
 
   const products = new Map(catalog.products.map((product) => [product.id, product]));
