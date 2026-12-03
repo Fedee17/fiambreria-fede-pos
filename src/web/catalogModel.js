@@ -6,7 +6,7 @@ export const productFields = [
   ["name", "Nombre", { required: true, maxLength: 150 }],
   ["code", "Código interno", { required: true, maxLength: 80 }],
   ["barcode", "Código de barras", { maxLength: 80 }],
-  ["category", "Rubro", { maxLength: 100 }],
+  ["category", "Rubro"],
   ["price_cents", "Precio de venta", { inputMode: "decimal" }],
   ["average_cost_micros", "Costo promedio", { inputMode: "decimal" }],
   ["gain_basis_points", "Ganancia sobre costo (%)", { inputMode: "decimal" }],
@@ -25,6 +25,16 @@ export const supplierFields = [
 ];
 
 const productScales = { price_cents: 100, average_cost_micros: 1000000, gain_basis_points: 100, stock_min_milli: 1000 };
+export const unclassifiedCategory = "Sin clasificar";
+const starterCategories = ["Almacén", "Bebidas", "Fiambres", "Lácteos", "Limpieza", "Panificados", "Quesos"];
+
+export function productCategoryOptions(products) {
+  const categories = new Set(starterCategories);
+  for (const { category } of products) {
+    if (category && category !== unclassifiedCategory) categories.add(category);
+  }
+  return [unclassifiedCategory, ...[...categories].sort((a, b) => a.localeCompare(b, "es-AR"))];
+}
 const scaledConverters = {
   price_cents: moneyToCents,
   average_cost_micros: costToMicros,
@@ -46,7 +56,7 @@ export function catalogDraft(entity, record = {}) {
     entity === "products" && productScales[key] ? scaledText(record[key], productScales[key]) : record[key] ?? "",
   ]));
   return entity === "products"
-    ? { ...values, unit_type: record.unit_type ?? "unit", controls_stock: record.id == null || record.stock_milli != null, active: record.active ?? true }
+    ? { ...values, category: values.category || unclassifiedCategory, unit_type: record.unit_type ?? "unit", controls_stock: record.id == null || record.stock_milli != null, active: record.active ?? true }
     : { ...values, active: record.active ?? true };
 }
 
@@ -57,8 +67,9 @@ export function catalogPayload(entity, draft) {
     if (draft.email.trim() && !/\.test$/i.test(draft.email.trim())) throw new Error("Usá un correo sintético que termine en .test.");
     return draft;
   }
-  if (!/^TEST-.+/.test(draft.code.trim())) throw new Error("El código interno debe empezar con TEST-.");
-  const values = { ...draft };
+  const code = draft.code.trim();
+  if (!code || code.length > 80) throw new Error("Ingresá un código interno de 1 a 80 caracteres.");
+  const values = { ...draft, code };
   for (const [key, label] of productFields) {
     const convert = scaledConverters[key];
     if (!convert) continue;

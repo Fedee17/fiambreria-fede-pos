@@ -43,6 +43,7 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - Para la Caja web, seguí la captura de la app que aprobó Fede el 2 de diciembre de 2026. Conservá cabecera de Caja, escáner ancho, ticket tabular, panel de total a la derecha, ventas abiertas debajo y pie de estado. Adaptá la distribución en pantallas chicas y mostrá datos de la sesión activa.
 - La pantalla principal de cobro debe priorizar búsqueda/escaneo, ticket activo, total, cobro y recuperación rápida de ventas abiertas.
 - En la Caja web, el lector debe cargar productos al ticket sin exigir foco en el buscador. La venta actual se identifica por su número y no incluye un campo de referencia.
+- En Productos web, Rubro se elige de un desplegable con opciones iniciales y rubros del catálogo. El código interno lo elige el operador y conserva los ceros a la izquierda. En el piloto, la base identifica los productos de prueba por separado.
 - Los dueños comparten una sola PC con Windows 11. En la app y en Caja web comparten una sesión de Caja. Cambiar de dueño o de venta abierta debe requerir un solo clic, sin PIN ni autenticación adicional.
 
 ## 3. Stack y arquitectura
@@ -180,7 +181,7 @@ Reglas concretas:
 - `inventario.xls` es una fuente local potencialmente real y debe permanecer ignorado.
 - `src/data/inventorySeed.js`, si deriva de ese inventario real, también debe permanecer ignorado y no versionarse.
 - Para desarrollo y pruebas usá datos inequívocamente sintéticos.
-- Los códigos de prueba deben comenzar con `TEST-`.
+- Los códigos de los fixtures deben comenzar con `TEST-`. Cuando una prueba de Producto web necesita validar otro código, identificá la ficha con un nombre sintético `TEST-*`.
 - El CUIT sintético autorizado para fixtures es `20-11111111-2`.
 - Nunca migres, limpies o modifiques datos reales para facilitar una prueba.
 - Antes de un commit, revisá staged files y buscá secretos o datos comerciales.

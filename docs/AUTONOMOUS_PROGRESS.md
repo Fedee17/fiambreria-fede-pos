@@ -2,7 +2,15 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 37 — Código recibido visible en Caja (2026-12-03).
+Checkpoint 38 — Código interno libre y rubro seleccionable (2026-12-03).
+
+- El alta y la edición ofrecen rubros iniciales y los rubros ya guardados. El código interno es obligatorio y único, conserva ceros a la izquierda y acepta de 1 a 80 caracteres.
+- La migración separa la marca de prueba del código interno. Conserva la elegibilidad de los productos y líneas históricas `TEST-*` y mantiene permisos de Caja y gestión. Las pruebas cubren alta, edición, duplicados, compras, stock, cobro e historial con códigos sin prefijo.
+- Se aplicó la migración solo en Supabase local. Los ocho productos de prueba anteriores siguieron disponibles y los asesores no reportaron advertencias. En Chrome a 1366 y 390 px se guardó y reabrió una ficha sintética con rubro Almacén, se agregó al ticket por su código con ceros y se retiró la ficha de prueba después. No se registraron cobros en la vista local.
+- Pasaron `npm test` (135), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Próximo paso operativo: comprobar el escaneo directo en Caja con un código físico asociado a una ficha de prueba. El lector respondió con un envase y no pudo leer el código mostrado en pantalla.
+
+### Checkpoint 37 — Código recibido visible en Caja (2026-12-03).
 
 - El lector físico provocó el aviso de código ausente. Todavía falta cotejar la secuencia recibida con los dígitos impresos. Caja ahora muestra el código recibido y queda lista para el siguiente escaneo. Las secuencias numéricas de longitud habitual de códigos de barras (8, 12, 13 o 14 dígitos) reciben el mismo aviso cuando el buscador tiene el foco.
 - En Chrome a 1366 y 390 px se reprodujo el aviso fuera del buscador, se verificó un segundo código ausente con el buscador enfocado, y luego se cargaron dos unidades y una etiqueta de balanza de prueba. El ticket quedó vacío durante los rechazos. Se verificó además búsqueda manual y pausa del lector en historial. No se registraron cobros.

@@ -31,10 +31,10 @@ async function openDatabase(t) {
   }
   await db.exec(`
     insert into pos_private.staff (user_id, can_manage) values ('${clerk}', false), ('${manager}', true);
-    insert into public.pos_products (id, code, name, unit_type, price_cents, stock_milli) values
-      ('${unit}', 'TEST-UNIT', 'TEST-Queso por unidad', 'unit', 4000005, 1000),
-      ('${weight}', 'TEST-KG', 'TEST-Fiambre por peso', 'kg', 19, null),
-      (gen_random_uuid(), 'EXCLUDED', 'Sintético excluido de Caja de prueba', 'kg', 19, null);
+    insert into public.pos_products (id, code, name, unit_type, price_cents, stock_milli, is_test) values
+      ('${unit}', 'TEST-UNIT', 'TEST-Queso por unidad', 'unit', 4000005, 1000, true),
+      ('${weight}', 'TEST-KG', 'TEST-Fiambre por peso', 'kg', 19, null, true),
+      (gen_random_uuid(), 'EXCLUDED', 'Sintético excluido de Caja de prueba', 'kg', 19, null, false);
   `);
   return db;
 }
@@ -213,6 +213,38 @@ test("gestión de catálogo exige permiso y la edición conserva el stock de Caj
   assert.equal(again.price_cents, 43700);
   const { rows } = await asUser(db, clerk, (tx) => tx.query("select code from public.pos_products"));
   assert.deepEqual(rows.map(({ code }) => code), ["TEST-KG"]);
+});
+
+test("un código interno libre conserva los ceros y funciona en los módulos de prueba", async (t) => {
+  const db = await openDatabase(t);
+  const id = crypto.randomUUID();
+  const form = { ...productForm, code: " 0007 ", name: "TEST-Producto con código libre", category: "Almacén" };
+  const create = (target, fields) => asUser(db, manager, (tx) => saveRecord(tx, "product", target, null, fields));
+  await assert.rejects(create(id, { ...form, code: " " }), { code: "22023" });
+  const saved = await create(id, { ...form, is_test: false });
+  assert.equal(saved.code, "0007");
+  assert.equal(saved.category, "Almacén");
+  assert.equal(saved.is_test, true);
+  await assert.rejects(create(crypto.randomUUID(), { ...form, code: "0007" }), { code: "23505" });
+  const products = await asUser(db, manager, async (tx) =>
+    (await tx.query("select public.pos_test_catalog() as catalog")).rows[0].catalog.products);
+  assert.ok(products.some((product) => product.id === id && product.code === "0007"));
+  const visible = await asUser(db, clerk, (tx) => tx.query("select code from public.pos_products where id = $1", [id]));
+  assert.deepEqual(visible.rows, [{ code: "0007" }]);
+
+  const supplier = crypto.randomUUID();
+  await asUser(db, manager, (tx) => saveRecord(tx, "supplier", supplier, null, { name: "TEST-Proveedor", active: true }));
+  await asUser(db, manager, (tx) => confirmPurchase(tx, crypto.randomUUID(), supplier, purchaseDocument,
+    [{ product_id: id, quantity_milli: 1000, invoice_cost_micros: 2000000, discount_cents: 0, gain_basis_points: 0 }], 200));
+  await asUser(db, manager, (tx) => adjustStock(tx, crypto.randomUUID(), id, 1000, "TEST-Recuento", "correction_in"));
+  const [{ price_cents, revision }] = (await db.query("select price_cents, revision from public.pos_products where id = $1", [id])).rows;
+  const receipt = await asUser(db, clerk, (tx) => checkout(tx, crypto.randomUUID(), [item(id, 1000, price_cents)], price_cents));
+  const edited = await asUser(db, manager, (tx) => saveRecord(tx, "product", id, revision, { ...form, code: "AB-12" }));
+  assert.equal(edited.code, "AB-12");
+  assert.equal(edited.is_test, true);
+  const [sale] = await asUser(db, clerk, async (tx) =>
+    (await tx.query("select public.pos_test_sale_history($1) as sales", [receipt.id])).rows[0].sales);
+  assert.equal(sale.items[0].code, "0007");
 });
 
 test("proveedores de prueba guardan campos opcionales, detectan CUIT duplicado y pueden desactivarse", async (t) => {
@@ -560,8 +592,8 @@ test("El historial devuelve el cobro anterior aunque quede fuera de los 30 más 
       select $1, gen_random_uuid(), '{}', 10, 10, '2100-01-01T00:00:00Z'::timestamptz
       from generate_series(1, 31) returning id
     )
-    insert into pos_private.sale_items (sale_id, product_id, code, name, unit_type, quantity_milli, price_cents, average_cost_micros, subtotal_cents)
-    select id, $2, 'TEST-KG', 'TEST-Fiambre por peso', 'kg', 500, 19, 0, 10 from added
+    insert into pos_private.sale_items (sale_id, product_id, code, name, unit_type, quantity_milli, price_cents, average_cost_micros, subtotal_cents, is_test)
+    select id, $2, 'TEST-KG', 'TEST-Fiambre por peso', 'kg', 500, 19, 0, 10, true from added
   `, [clerk, weight]);
   const recent = await getHistory("");
   assert.equal(recent.length, 30);

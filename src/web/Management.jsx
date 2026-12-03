@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { formatMoney, formatQuantity, normalizeSearch } from "./checkoutModel.js";
-import { catalogDraft, catalogPayload, productFields, productPriceFromDraft, supplierFields } from "./catalogModel.js";
+import {
+  catalogDraft, catalogPayload, productCategoryOptions, productFields, productPriceFromDraft, supplierFields, unclassifiedCategory,
+} from "./catalogModel.js";
 import { getTestCatalog, getTestSuppliersWithPurchaseTotals, saveTestRecord } from "./supabase.js";
 
 const operationErrors = {
@@ -11,7 +13,7 @@ const operationErrors = {
   P1004: "Revisá las existencias. Para desactivar su control, ajustá el stock a cero.",
 };
 
-function CatalogEditor({ entity, editor, onClose, onSaved, client }) {
+function CatalogEditor({ entity, editor, categoryOptions, onClose, onSaved, client }) {
   const product = entity === "products";
   const { record, id } = editor;
   const [draft, setDraft] = useState(() => catalogDraft(entity, record ?? {}));
@@ -58,8 +60,13 @@ function CatalogEditor({ entity, editor, onClose, onSaved, client }) {
         <fieldset className="web-manage-fields" disabled={busy}>
           {(product ? productFields : supplierFields).map(([name, label, props]) => (
             <label key={name}>{label}
-              <input {...props} autoFocus={name === "name"} value={draft[name]} disabled={name === "stock_min_milli" && !draft.controls_stock}
-                onChange={(event) => update(name, event.target.value)} />
+              {name === "category"
+                ? <select value={draft.category || unclassifiedCategory} onChange={(event) => update(name, event.target.value)}>
+                  {draft.category && !categoryOptions.includes(draft.category) && <option>{draft.category}</option>}
+                  {categoryOptions.map((category) => <option key={category}>{category}</option>)}
+                </select>
+                : <input {...props} autoFocus={name === "name"} value={draft[name]} disabled={name === "stock_min_milli" && !draft.controls_stock}
+                  onChange={(event) => update(name, event.target.value)} />}
             </label>
           ))}
           {product && <>
@@ -166,6 +173,7 @@ export function Management({ client, entity, visible }) {
             </ul>}
         </section>
         {editor && <CatalogEditor key={editor.id} entity={entity} editor={editor} client={client}
+          categoryOptions={product ? productCategoryOptions(catalog) : undefined}
           onClose={() => setEditor(null)} onSaved={(saved) => {
             setEditor(null);
             setNotice(`${saved.name} guardado.`);

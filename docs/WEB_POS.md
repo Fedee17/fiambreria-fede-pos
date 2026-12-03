@@ -1,6 +1,6 @@
 # POS web de prueba
 
-La entrada web está en `/caja/`. El inicio de sesión usa Supabase Auth y el acceso se concede a cuentas registradas en `pos_private.staff`. La Caja registra únicamente ventas de prueba con productos `TEST-*`.
+La entrada web está en `/caja/`. El inicio de sesión usa Supabase Auth y el acceso se concede a cuentas registradas en `pos_private.staff`. La Caja registra únicamente ventas con productos marcados por la base como parte del piloto.
 
 ## Entorno local
 
@@ -9,9 +9,9 @@ La entrada web está en `/caja/`. El inicio de sesión usa Supabase Auth y el ac
 
    ```sql
    insert into pos_private.staff (user_id) values ('UUID_DEL_USUARIO_DE_PRUEBA');
-   insert into public.pos_products (code, barcode, name, unit_type, price_cents, stock_milli) values
-     ('TEST-001', 'TEST-BAR-01', 'TEST-Producto por unidad', 'unit', 480050, 1000),
-     ('TEST-002', 'TEST-BAR-02', 'TEST-Producto por peso', 'kg', 380099, 1250);
+   insert into public.pos_products (code, barcode, name, unit_type, price_cents, stock_milli, is_test) values
+     ('TEST-001', 'TEST-BAR-01', 'TEST-Producto por unidad', 'unit', 480050, 1000, true),
+     ('TEST-002', 'TEST-BAR-02', 'TEST-Producto por peso', 'kg', 380099, 1250, true);
    ```
 
 3. Configurá `VITE_POS_SUPABASE_URL` y `VITE_POS_SUPABASE_KEY` en `.env.local` con la URL y la clave **publicable** de `supabase status`.
@@ -22,6 +22,8 @@ En Caja, las confirmaciones inciertas se guardan antes del envío y se recuperan
 ## Productos y Proveedores
 
 Una cuenta sintética de gestión se da de alta con `can_manage = true` en `pos_private.staff`. Este permiso habilita el catálogo con costos y el mantenimiento de productos y proveedores de prueba. Una cuenta de Caja conserva acceso al catálogo activo para vender.
+
+Al dar de alta o editar un producto, elegí el Rubro entre las opciones iniciales y las que ya están guardadas en el catálogo. El código interno es obligatorio y único. Acepta texto de hasta 80 caracteres y conserva los ceros iniciales. Las altas desde este formulario se identifican automáticamente como fichas del piloto.
 
 Para productos se puede ingresar el precio de venta o calcularlo con costo y ganancia. Si hay último costo registrado, ese valor es la base. Cambiar la ficha conserva el stock actual. Para dejar de controlarlo, primero debe estar en cero. En proveedores, el nombre comercial empieza con `TEST-`, el CUIT de prueba permitido es opcional y el correo, si se indica, termina en `.test`.
 

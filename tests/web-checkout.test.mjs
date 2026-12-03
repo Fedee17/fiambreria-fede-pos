@@ -4,11 +4,25 @@ import {
   checkoutRequest, formatMoney, matchProducts, scanProduct, stepTicketQuantity, ticketItem, ticketSubtotal,
 } from "../src/web/checkoutModel.js";
 import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
+import { catalogDraft, catalogPayload, productCategoryOptions } from "../src/web/catalogModel.js";
 import { calculatePurchaseLine, purchaseRequest } from "../src/web/purchaseModel.js";
 import { createDraft, finishSale, restoreSaleNumbers, resumeSale, saleNumber, startNextSale, switchSaleOwner } from "../src/web/openSales.js";
 
 const unit = { id: "TEST-UNIT", code: "TEST-UNIT", barcode: "TEST-BAR-01", name: "TEST-Jamón", unit_type: "unit", price_cents: 4000005, stock_milli: 1000 };
 const weight = { id: "TEST-KG", code: "TEST-KG", barcode: null, name: "TEST-Salame", unit_type: "kg", price_cents: 19, stock_milli: null };
+
+test("la ficha ofrece rubros del catálogo y conserva los ceros del código interno", () => {
+  const record = { ...unit, code: "0007", category: "TEST-Rubro guardado" };
+  const draft = catalogDraft("products", record);
+  const options = productCategoryOptions([record, record, { category: "Almacén" }]);
+  assert.equal(catalogDraft("products").category, "Sin clasificar");
+  assert.equal(options[0], "Sin clasificar");
+  assert.equal(options.filter((option) => option === "Almacén").length, 1);
+  assert.equal(options.filter((option) => option === draft.category).length, 1);
+  assert.equal(catalogPayload("products", { ...draft, code: " 0007 " }).code, "0007");
+  assert.equal(scanProduct([record], "0007"), record);
+  assert.throws(() => catalogPayload("products", { ...draft, code: " " }), /código interno/);
+});
 
 test("el formato monetario conserva centavos de acumulados mayores que el máximo entero seguro", () => {
   assert.equal(formatMoney("900719925474099199").replace(/\s/g, " "), "$ 9.007.199.254.740.991,99");
