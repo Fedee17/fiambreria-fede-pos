@@ -3,6 +3,8 @@ import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
+import { checkoutRequest, inferScaleQuantity, scaleTicketQuantity, ticketItem } from "../src/web/checkoutModel.js";
+import { readScaleLabel, scaleProduct } from "../src/web/scaleLabel.js";
 
 const migrations = new URL("../supabase/migrations/", import.meta.url);
 const clerk = "00000000-0000-4000-8000-000000000001";
@@ -327,6 +329,60 @@ test("Mostrador conserva una sola compra y dos ventas al conciliar Caja, Stock y
   assert.deepEqual(result.movements.filter((row) => row.source === "purchase")
     .map((row) => row.quantity_milli).sort((a, b) => a - b), [1250, 3000]);
   assert.equal(result.movements.length, 5);
+});
+
+test("una etiqueta de balanza usa el precio actualizado por Compras y descuenta los gramos una sola vez", async (t) => {
+  const db = await openDatabase(t);
+  const supplier = await testSupplier(db);
+  const productId = crypto.randomUUID();
+  await asUser(db, manager, (tx) => saveRecord(tx, "product", productId, null, {
+    code: "TEST-PLU-99983", name: "TEST-Producto de balanza", unit_type: "kg",
+    price_cents: 90000, controls_stock: true, active: true,
+  }));
+  const purchaseId = crypto.randomUUID();
+  const receive = () => asUser(db, manager, (tx) => confirmPurchase(tx, purchaseId, supplier,
+    { ...purchaseDocument, reference: "TEST-BALANZA-STOCK" }, [{
+      product_id: productId, quantity_milli: 2000, invoice_cost_micros: 1000000000,
+      discount_cents: 0, gain_basis_points: 2000,
+    }], 200000, 200000));
+  const purchase = await receive();
+  assert.deepEqual(await receive(), purchase);
+
+  const catalog = () => asUser(db, clerk, (tx) => tx.query(`
+    select id, code, unit_type, price_cents::int, stock_milli::int from public.pos_products where id = $1
+  `, [productId]));
+  const label = readScaleLabel("2999830003603");
+  const product = scaleProduct((await catalog()).rows, label.plu);
+  assert.equal(product.price_cents, 120000);
+  assert.equal(product.stock_milli, 2000);
+  const weightText = inferScaleQuantity(product, label.amountCents);
+  assert.equal(weightText, "0,300");
+  const line = ticketItem(product, scaleTicketQuantity(product, weightText, label.amountCents));
+  assert.equal(line.insufficient, false);
+  const plan = buildSinglePaymentPlan({ subtotalCents: line.subtotal, method: "cash" });
+  const request = checkoutRequest(crypto.randomUUID(), [line], plan, false, "", 1);
+  const confirm = () => asUser(db, clerk, async (tx) => {
+    const { rows } = await tx.query(
+      "select public.pos_checkout_test_sale_for_owner($1, $2, $3, $4, $5, $6, $7, $8, $9::smallint) as receipt",
+      [request.p_request_id, JSON.stringify(request.p_items), request.p_subtotal_cents, request.p_first_method,
+        request.p_second_method, request.p_first_base_cents, request.p_cash_received_cents,
+        request.p_reference, request.p_owner_slot]);
+    return rows[0].receipt;
+  });
+  const receipt = await confirm();
+  assert.equal(receipt.total_cents, 36000);
+  assert.deepEqual(await confirm(), receipt);
+  assert.equal((await catalog()).rows[0].stock_milli, 1700);
+
+  const { rows: [{ movements }] } = await asUser(db, manager, (tx) =>
+    tx.query("select public.pos_test_stock_history($1) as movements", [productId]));
+  assert.equal(movements.length, 2);
+  const [entry, exit] = ["purchase", "sale"].map((source) => movements.find((row) => row.source === source));
+  assert.deepEqual({ id: entry.source_id, before: entry.before_milli, after: entry.after_milli },
+    { id: purchase.id, before: 0, after: 2000 });
+  assert.deepEqual({ id: exit.source_id, before: exit.before_milli, after: exit.after_milli },
+    { id: receipt.id, before: 2000, after: 1700 });
+  assert.deepEqual(await counts(db), { sales: 1, items: 1, payments: 1, movements: 1, stock: 1000 });
 });
 
 test("compra atómica verifica comprobante, idempotencia y precio desde el último costo efectivo", async (t) => {

@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 39 — Carga automática de etiquetas de balanza (2026-12-03).
+Checkpoint 40 — Stock de una venta por etiqueta (2026-12-03).
+
+- El lector físico agregó al ticket un producto por kilo vinculado al PLU de una etiqueta, sin ingreso manual del peso. La comprobación en mostrador se detuvo con el ticket abierto.
+- En una base aislada con datos sintéticos, Compras ingresó 2 kg y actualizó el precio. Caja resolvió la etiqueta, calculó 300 g y registró una venta por $ 360,00. Stock quedó en 1,700 kg con una entrada y una salida. Repetir la compra y el cobro con los mismos identificadores conservó una sola operación de cada tipo.
+- Pasaron `npm test` (138), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Próximo trabajo: ampliar la validación a otros formatos de etiqueta cuando haya muestras. Las pruebas de venta web siguen restringidas al piloto. Habilitar ventas reales requiere resolver las decisiones de fiscalidad y respaldo detalladas abajo.
+
+### Checkpoint 39 — Carga automática de etiquetas de balanza (2026-12-03).
 
 - Con el precio por kilo que se mantiene actualizado en el sistema, Caja calcula el peso en gramos y agrega el producto directamente si un único peso reproduce el importe impreso. Si no puede determinarlo, pide el peso de la etiqueta y conserva la validación del importe.
 - El lector físico ya agregó un envase al borrador y transmitió una etiqueta de balanza cuyo PLU se vinculó en el piloto. En Chrome a 1366 y 390 px se probaron dos lecturas sintéticas, la acumulación del peso y el formulario de respaldo ante un importe que no coincide. No se registraron cobros.
@@ -224,7 +231,7 @@ Checkpoint 39 — Carga automática de etiquetas de balanza (2026-12-03).
 
 ## Próximo trabajo
 
-- Cotejar el escaneo físico y variantes de etiquetas de balanza. Quedan pendientes los artículos de importe variable y el flujo fiscal.
+- Cotejar variantes de etiquetas de balanza cuando haya muestras adicionales. Quedan pendientes los artículos de importe variable y el flujo fiscal.
 
 ## Bloqueos
 
