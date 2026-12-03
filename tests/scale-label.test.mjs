@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { exactScanProduct, scaleTicketQuantity, ticketItem } from "../src/web/checkoutModel.js";
+import { exactScanProduct, inferScaleQuantity, scaleTicketQuantity, ticketItem } from "../src/web/checkoutModel.js";
 import { readScaleLabel, scaleProduct } from "../src/web/scaleLabel.js";
 
 // TEST barcode with synthetic PLU 99991 and label amount $240.
@@ -31,6 +31,20 @@ test("Caja usa el peso impreso y agrega el producto solo si el importe coincide"
   const quantity = scaleTicketQuantity(product, "0,300", 24000, "0,300");
   assert.equal(ticketItem(product, quantity).milli, 600);
   assert.equal(ticketItem(product, quantity).subtotal, 48000);
+});
+
+test("Caja calcula el peso al gramo cuando reproduce el importe de la etiqueta", () => {
+  const quantity = inferScaleQuantity(product, readScaleLabel(testLabel).amountCents);
+  assert.equal(quantity, "0,300");
+  assert.equal(ticketItem(product, quantity).subtotal, 24000);
+  assert.equal(inferScaleQuantity({ ...product, price_cents: 7500 }, 113), "0,015");
+});
+
+test("Caja solicita el peso si el importe no determina una cantidad positiva única", () => {
+  assert.equal(inferScaleQuantity(product, 24100), null);
+  assert.equal(inferScaleQuantity({ ...product, price_cents: 250 }, 100), null);
+  assert.equal(inferScaleQuantity({ ...product, price_cents: 0 }, 24000), null);
+  assert.equal(inferScaleQuantity({ ...product, price_cents: 1 }, Number.MAX_SAFE_INTEGER), null);
 });
 
 test("Caja rechaza acumular etiquetas si el redondeo cambia el total", () => {

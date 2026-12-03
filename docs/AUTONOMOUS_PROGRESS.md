@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 38 — Código interno libre y rubro seleccionable (2026-12-03).
+Checkpoint 39 — Carga automática de etiquetas de balanza (2026-12-03).
+
+- Con el precio por kilo que se mantiene actualizado en el sistema, Caja calcula el peso en gramos y agrega el producto directamente si un único peso reproduce el importe impreso. Si no puede determinarlo, pide el peso de la etiqueta y conserva la validación del importe.
+- El lector físico ya agregó un envase al borrador y transmitió una etiqueta de balanza cuyo PLU se vinculó en el piloto. En Chrome a 1366 y 390 px se probaron dos lecturas sintéticas, la acumulación del peso y el formulario de respaldo ante un importe que no coincide. No se registraron cobros.
+- Pasaron `npm test` (137), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Próximo paso operativo: repetir el escaneo físico de la etiqueta vinculada para cotejar el peso y el importe del ticket con los impresos.
+
+### Checkpoint 38 — Código interno libre y rubro seleccionable (2026-12-03).
 
 - El alta y la edición ofrecen rubros iniciales y los rubros ya guardados. El código interno es obligatorio y único, conserva ceros a la izquierda y acepta de 1 a 80 caracteres.
 - La migración separa la marca de prueba del código interno. Conserva la elegibilidad de los productos y líneas históricas `TEST-*` y mantiene permisos de Caja y gestión. Las pruebas cubren alta, edición, duplicados, compras, stock, cobro e historial con códigos sin prefijo.

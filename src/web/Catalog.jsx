@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { Barcode } from "@phosphor-icons/react";
-import { exactScanProduct, formatMoney, formatQuantity, matchProducts, scanProduct } from "./checkoutModel.js";
+import { exactScanProduct, formatMoney, formatQuantity, inferScaleQuantity, matchProducts, scanProduct } from "./checkoutModel.js";
 import { readScaleLabel, scaleProduct } from "./scaleLabel.js";
 import { ScaleLabelForm } from "./ScaleLabelForm.jsx";
 import { useBarcodeReader } from "./useBarcodeReader.js";
@@ -37,9 +37,16 @@ export function Catalog({ products, loading, error, disabled, readerActive, onAd
       const result = readScaleLabel(code);
       if (result) {
         const product = scaleProduct(products, result.plu);
-        setScale({ ...result, product, draftId });
         setQuery("");
+        setActiveIndex(0);
         setScanError("");
+        const weight = inferScaleQuantity(product, result.amountCents);
+        if (weight) {
+          onAddScale(product, weight, result.amountCents);
+          closeLabel();
+        } else {
+          setScale({ ...result, product, draftId });
+        }
         return true;
       }
     } catch (failure) {

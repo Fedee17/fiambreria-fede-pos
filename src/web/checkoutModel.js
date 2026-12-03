@@ -49,6 +49,24 @@ export function ticketSubtotal(items) {
   return sumSafeIntegers(items.map((item) => item.subtotal), "Subtotal");
 }
 
+function quantityMilliText(milli) {
+  return `${milli / 1000n},${String(milli % 1000n).padStart(3, "0")}`;
+}
+
+export function inferScaleQuantity(product, amountCents) {
+  const priceCents = product.price_cents;
+  if (!Number.isSafeInteger(priceCents) || priceCents <= 0
+    || !Number.isSafeInteger(amountCents) || amountCents <= 0) return null;
+
+  // Half-up rounding includes the lower half-cent and excludes the upper one.
+  const price = BigInt(priceCents);
+  const amount = BigInt(amountCents) * 1000n;
+  const firstGram = (amount - 500n + price - 1n) / price;
+  const lastGram = (amount + 499n) / price;
+  if (firstGram !== lastGram || firstGram <= 0n || firstGram > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  return quantityMilliText(firstGram);
+}
+
 export function scaleTicketQuantity(product, quantity, amountCents, previousQuantity) {
   const item = ticketItem(product, quantity);
   if (item.subtotal !== amountCents) {
@@ -58,7 +76,7 @@ export function scaleTicketQuantity(product, quantity, amountCents, previousQuan
 
   const previous = ticketItem(product, previousQuantity);
   const combined = BigInt(sumSafeIntegers([previous.milli, item.milli], "Peso total"));
-  const nextQuantity = `${combined / 1000n},${String(combined % 1000n).padStart(3, "0")}`;
+  const nextQuantity = quantityMilliText(combined);
   if (ticketItem(product, nextQuantity).subtotal !== ticketSubtotal([previous, item])) {
     throw new Error("El importe no coincide al sumar ambos pesos. Cargá esta etiqueta en otra venta.");
   }
