@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 40 — Stock de una venta por etiqueta (2026-12-03).
+Checkpoint 41 — PLU independiente y carga inicial de stock (2026-12-03).
+
+- Productos muestra **PLU de balanza** al elegir Kilogramo. El campo es opcional, admite de uno a cinco dígitos, conserva un código interno independiente y rechaza duplicados. La migración conservó las asociaciones anteriores en Supabase local.
+- Chrome a 1366 y 390 px confirmó alta, reapertura y carga en Caja de una etiqueta sintética de 300 g. Después, **Stock → Carga inicial** guardó 7 unidades y 2,375 kg en dos productos sintéticos, con un movimiento por ficha y sin registrar compras ni cobros. Las fichas de prueba quedaron en el piloto local.
+- Pasaron `npm test` (139), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`. Los asesores de Supabase local no reportaron advertencias.
+- Próximo trabajo: revisar variantes de etiqueta si se reciben nuevas muestras y retomar los artículos de importe variable según la regla operativa que se acuerde. Las ventas reales siguen pendientes de las decisiones documentadas de fiscalidad y respaldo.
+
+### Checkpoint 40 — Stock de una venta por etiqueta (2026-12-03).
 
 - El lector físico agregó al ticket un producto por kilo vinculado al PLU de una etiqueta, sin ingreso manual del peso. La comprobación en mostrador se detuvo con el ticket abierto.
 - En una base aislada con datos sintéticos, Compras ingresó 2 kg y actualizó el precio. Caja resolvió la etiqueta, calculó 300 g y registró una venta por $ 360,00. Stock quedó en 1,700 kg con una entrada y una salida. Repetir la compra y el cobro con los mismos identificadores conservó una sola operación de cada tipo.

@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-const columns = "id,code,barcode,name,unit_type,price_cents,stock_milli";
+const columns = "id,code,barcode,name,unit_type,price_cents,stock_milli,scale_plu";
 
 export function connectSupabase({ VITE_POS_SUPABASE_URL: url, VITE_POS_SUPABASE_KEY: key }) {
   if (!url || !key?.startsWith("sb_publishable_")) return null;

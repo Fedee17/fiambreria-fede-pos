@@ -5,7 +5,7 @@ import { readScaleLabel, scaleProduct } from "../src/web/scaleLabel.js";
 
 // TEST barcode with synthetic PLU 99991 and label amount $240.
 const testLabel = "2999910002403";
-const product = { code: "TEST-PLU-99991", unit_type: "kg", price_cents: 80000 };
+const product = { code: "TEST-BALANZA", scale_plu: "99991", unit_type: "kg", price_cents: 80000 };
 
 test("una etiqueta con importe identifica el PLU y valida el dígito de control", () => {
   assert.deepEqual(readScaleLabel(` ${testLabel}\r\n`), { plu: "99991", amountCents: 24000 });

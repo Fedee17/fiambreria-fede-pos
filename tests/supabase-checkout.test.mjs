@@ -16,7 +16,7 @@ const item = (product_id, quantity_milli, price_cents, stock_ack_milli) =>
   ({ product_id, quantity_milli, price_cents, stock_ack_milli });
 const order = [item(unit, 1000, 4000005), item(weight, 500, 19)];
 
-async function openDatabase(t) {
+async function openDatabase(t, beforeMigration) {
   const db = await PGlite.create();
   t.after(() => db.close());
   await db.exec(`
@@ -29,6 +29,7 @@ async function openDatabase(t) {
     insert into auth.users values ('${clerk}'), ('${stranger}'), ('${manager}');
   `);
   for (const filename of (await readdir(migrations)).filter((name) => name.endsWith(".sql")).sort()) {
+    await beforeMigration?.(db, filename);
     await db.exec(await readFile(new URL(filename, migrations), "utf8"));
   }
   await db.exec(`
@@ -249,6 +250,32 @@ test("un código interno libre conserva los ceros y funciona en los módulos de 
   assert.equal(sale.items[0].code, "0007");
 });
 
+test("el PLU migra del código anterior y se puede editar por separado con permiso de gestión", async (t) => {
+  const id = crypto.randomUUID();
+  const db = await openDatabase(t, async (connection, filename) => {
+    if (!filename.endsWith("_pos_scale_plu.sql")) return;
+    await connection.query(`
+      insert into public.pos_products (id, code, name, unit_type, price_cents, is_test)
+      values ($1, 'TEST-PLU-99981', 'TEST-Balanza anterior', 'kg', 90000, true)
+    `, [id]);
+  });
+  const form = { ...productForm, code: "TEST-NUEVO", unit_type: "kg" };
+  const lookup = () => asUser(db, clerk, async (tx) => (await tx.query(
+    "select code, scale_plu from public.pos_products where id = $1", [id])).rows[0]);
+  const save = (target, revision, data) => asUser(db, manager, (tx) => saveRecord(tx, "product", target, revision, data));
+  assert.deepEqual(await lookup(), { code: "TEST-PLU-99981", scale_plu: "99981" });
+  await assert.rejects(asUser(db, clerk, (tx) => saveRecord(tx, "product", id, 0, form)), { code: "42501" });
+  assert.equal((await save(id, 0, form)).scale_plu, "99981");
+  assert.deepEqual(await lookup(), { code: "TEST-NUEVO", scale_plu: "99981" });
+  await assert.rejects(save(crypto.randomUUID(), null, { ...form, code: "TEST-OTRO", scale_plu: "99981" }), { code: "P1006" });
+  await assert.rejects(save(id, 1, { ...form, unit_type: "unit", scale_plu: "17" }), { code: "P1005" });
+  await assert.rejects(save(id, 1, { ...form, scale_plu: "0" }), { code: "P1005" });
+  assert.equal((await save(id, 1, { ...form, scale_plu: "17" })).scale_plu, "00017");
+  const cleared = await save(id, 2, { ...form, code: "TEST-PLU-99981", scale_plu: null });
+  assert.equal(cleared.scale_plu, null);
+  assert.throws(() => scaleProduct([cleared], "99981"), /No hay un producto por kilo/);
+});
+
 test("proveedores de prueba guardan campos opcionales, detectan CUIT duplicado y pueden desactivarse", async (t) => {
   const db = await openDatabase(t);
   const id = crypto.randomUUID();
@@ -336,7 +363,7 @@ test("una etiqueta de balanza usa el precio actualizado por Compras y descuenta 
   const supplier = await testSupplier(db);
   const productId = crypto.randomUUID();
   await asUser(db, manager, (tx) => saveRecord(tx, "product", productId, null, {
-    code: "TEST-PLU-99983", name: "TEST-Producto de balanza", unit_type: "kg",
+    code: "TEST-BALANZA", scale_plu: "99983", name: "TEST-Producto de balanza", unit_type: "kg",
     price_cents: 90000, controls_stock: true, active: true,
   }));
   const purchaseId = crypto.randomUUID();
@@ -349,7 +376,7 @@ test("una etiqueta de balanza usa el precio actualizado por Compras y descuenta 
   assert.deepEqual(await receive(), purchase);
 
   const catalog = () => asUser(db, clerk, (tx) => tx.query(`
-    select id, code, unit_type, price_cents::int, stock_milli::int from public.pos_products where id = $1
+    select id, code, unit_type, scale_plu, price_cents::int, stock_milli::int from public.pos_products where id = $1
   `, [productId]));
   const label = readScaleLabel("2999830003603");
   const product = scaleProduct((await catalog()).rows, label.plu);

@@ -41,6 +41,8 @@ Usá **Guardar borrador** para retomar una compra incompleta desde la misma cuen
 
 Con permiso de gestión podés consultar los 50 movimientos más recientes y filtrar por producto. Para ajustar un producto con control de stock, elegí el tipo, ingresá una cantidad positiva y un motivo. El tipo determina si el stock sube o baja. La corrección guarda la cuenta autenticada y las existencias anterior y posterior en la misma transacción.
 
+Para registrar mercadería que ya tenés, seleccioná el producto y elegí **Carga inicial**. Ingresá el recuento inicial en unidades enteras o en kilos, según la ficha, y el motivo. La carga suma esa cantidad a la existencia. Si ya hay saldo y querés corregirlo, ingresá solo la diferencia con la corrección positiva o negativa.
+
 ## Circuito de mostrador
 
 Al recibir mercadería, ingresá una vez el comprobante, las cantidades y los costos. Con la confirmación de Compras, el POS actualiza costos, precios de venta, existencias y el acumulado del proveedor. Caja toma los precios vigentes, calcula el importe por cantidad o peso y registra el cobro con la salida de stock. Stock conserva los movimientos para cotejar el saldo.
@@ -55,7 +57,7 @@ Si Caja avisa que un código no está en el catálogo de prueba, compará el val
 
 Usá **↑**, **↓** y **Enter** para recorrer y agregar sugerencias. Si ingresás un código exacto, Enter agrega ese producto directamente. Los controles **+** y **−** cambian el ticket en una unidad o 50 g por pulsación.
 
-Para probar una etiqueta de balanza, usá un producto por kilo con código interno `TEST-PLU-xxxxx`, donde `xxxxx` es el PLU de cinco dígitos. Escaneá o escribí el código completo y presioná **Enter**. El formato probado contiene PLU e importe en pesos enteros. Con el precio por kilo vigente en el sistema, Caja calcula el peso al gramo y agrega el producto si un único peso reproduce el importe de la etiqueta. Si el cálculo no da un único resultado, Caja pide el peso impreso y vuelve a comprobar el importe antes de agregarlo. Si escaneás dos etiquetas del mismo producto, Caja acumula los pesos siempre que conserve la suma de sus importes.
+Para probar una etiqueta de balanza, elegí **Kilogramo** en Productos y cargá el **PLU de balanza** que figura en la etiqueta. El PLU es opcional, se guarda con cinco dígitos y se puede editar conservando el código interno. La migración completa el campo para los productos vinculados con el formato anterior. Escaneá o escribí el código completo y presioná **Enter**. El formato probado contiene PLU e importe en pesos enteros. Con el precio por kilo vigente en el sistema, Caja calcula el peso al gramo y agrega el producto si un único peso reproduce el importe de la etiqueta. Si el cálculo no da un único resultado, Caja pide el peso impreso y vuelve a comprobar el importe antes de agregarlo. Si escaneás dos etiquetas del mismo producto, Caja acumula los pesos siempre que conserve la suma de sus importes.
 
 La vista sigue la captura de Caja de escritorio aprobada para la web. El escáner y el ticket tabular quedan a la izquierda del total en pantallas amplias, con las ventas abiertas debajo. Fede, María y Juan comparten una sesión autenticada y alternan con un clic. Cada botón muestra cuántas ventas tiene abiertas el dueño. Al seleccionarlo se recupera su venta más reciente o se abre una nueva. F2 guarda y abre otra para el dueño activo. A los borradores anteriores sin dueño se les asigna Fede. El servidor registra el dueño elegido y la cuenta autenticada en cada nuevo cobro de prueba.
 

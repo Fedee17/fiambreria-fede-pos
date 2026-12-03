@@ -11,6 +11,8 @@ const operationErrors = {
   "22023": "Revisá los campos obligatorios y los datos de prueba.",
   P1003: "El registro cambió. Actualizá la lista y volvé a abrir la ficha.",
   P1004: "Revisá las existencias. Para desactivar su control, ajustá el stock a cero.",
+  P1005: "Ingresá un PLU entre 1 y 99999 para un producto por kilo.",
+  P1006: "Otro producto ya tiene ese PLU de balanza.",
 };
 
 function CatalogEditor({ entity, editor, categoryOptions, onClose, onSaved, client }) {
@@ -75,6 +77,10 @@ function CatalogEditor({ entity, editor, categoryOptions, onClose, onSaved, clie
                 <option value="unit">Unidad</option><option value="kg">Kilogramo</option>
               </select>
             </label>
+            {draft.unit_type === "kg" && <label>PLU de balanza
+              <input inputMode="numeric" maxLength={5} value={draft.scale_plu}
+                onChange={(event) => update("scale_plu", event.target.value)} />
+            </label>}
             <div className="web-amount-preview"><span>Precio calculado</span><output>{price == null ? "—" : formatMoney(price)}</output></div>
             <label className="web-check">
               <input type="checkbox" checked={draft.controls_stock} onChange={(event) => update("controls_stock", event.target.checked)} />

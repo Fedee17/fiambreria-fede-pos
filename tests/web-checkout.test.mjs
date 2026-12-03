@@ -22,6 +22,9 @@ test("la ficha ofrece rubros del catálogo y conserva los ceros del código inte
   assert.equal(catalogPayload("products", { ...draft, code: " 0007 " }).code, "0007");
   assert.equal(scanProduct([record], "0007"), record);
   assert.throws(() => catalogPayload("products", { ...draft, code: " " }), /código interno/);
+  assert.equal(catalogPayload("products", { ...draft, unit_type: "kg", scale_plu: "17" }).scale_plu, "00017");
+  assert.equal(catalogPayload("products", { ...draft, scale_plu: "17" }).scale_plu, null);
+  assert.throws(() => catalogPayload("products", { ...draft, unit_type: "kg", scale_plu: "0" }), /PLU de balanza/);
 });
 
 test("el formato monetario conserva centavos de acumulados mayores que el máximo entero seguro", () => {

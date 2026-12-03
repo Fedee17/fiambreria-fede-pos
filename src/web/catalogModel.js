@@ -56,7 +56,8 @@ export function catalogDraft(entity, record = {}) {
     entity === "products" && productScales[key] ? scaledText(record[key], productScales[key]) : record[key] ?? "",
   ]));
   return entity === "products"
-    ? { ...values, category: values.category || unclassifiedCategory, unit_type: record.unit_type ?? "unit", controls_stock: record.id == null || record.stock_milli != null, active: record.active ?? true }
+    ? { ...values, category: values.category || unclassifiedCategory, unit_type: record.unit_type ?? "unit",
+      scale_plu: record.scale_plu ?? "", controls_stock: record.id == null || record.stock_milli != null, active: record.active ?? true }
     : { ...values, active: record.active ?? true };
 }
 
@@ -69,7 +70,11 @@ export function catalogPayload(entity, draft) {
   }
   const code = draft.code.trim();
   if (!code || code.length > 80) throw new Error("Ingresá un código interno de 1 a 80 caracteres.");
-  const values = { ...draft, code };
+  const plu = draft.unit_type === "kg" ? (draft.scale_plu ?? "").trim() : "";
+  if (plu && (!/^\d{1,5}$/.test(plu) || /^0+$/.test(plu))) {
+    throw new Error("Ingresá un PLU de balanza entre 1 y 99999.");
+  }
+  const values = { ...draft, code, scale_plu: plu ? plu.padStart(5, "0") : null };
   for (const [key, label] of productFields) {
     const convert = scaledConverters[key];
     if (!convert) continue;

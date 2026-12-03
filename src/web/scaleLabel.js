@@ -16,8 +16,7 @@ export function readScaleLabel(query) {
 }
 
 export function scaleProduct(products, plu) {
-  const code = `TEST-PLU-${plu}`;
-  const product = products.find((entry) => entry.code === code);
+  const product = products.find((entry) => entry.scale_plu === plu);
   if (product?.unit_type !== "kg") throw new Error(`No hay un producto por kilo asociado al PLU ${plu}.`);
   return product;
 }

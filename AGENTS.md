@@ -44,6 +44,7 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - La pantalla principal de cobro debe priorizar búsqueda/escaneo, ticket activo, total, cobro y recuperación rápida de ventas abiertas.
 - En la Caja web, el lector debe cargar productos al ticket sin exigir foco en el buscador. La venta actual se identifica por su número y no incluye un campo de referencia.
 - En Productos web, Rubro se elige de un desplegable con opciones iniciales y rubros del catálogo. El código interno lo elige el operador y conserva los ceros a la izquierda. En el piloto, la base identifica los productos de prueba por separado.
+- En Productos web, los artículos por kilo pueden tener un PLU de balanza opcional y único. El PLU se guarda con cinco dígitos y se edita de forma independiente del código interno.
 - Los dueños comparten una sola PC con Windows 11. En la app y en Caja web comparten una sesión de Caja. Cambiar de dueño o de venta abierta debe requerir un solo clic, sin PIN ni autenticación adicional.
 
 ## 3. Stack y arquitectura
