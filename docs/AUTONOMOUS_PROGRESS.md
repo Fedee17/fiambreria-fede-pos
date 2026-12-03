@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 36 — Escaneo directo y ticket sin Referencia (2026-12-03).
+Checkpoint 37 — Código recibido visible en Caja (2026-12-03).
+
+- El lector físico provocó el aviso de código ausente. Todavía falta cotejar la secuencia recibida con los dígitos impresos. Caja ahora muestra el código recibido y queda lista para el siguiente escaneo. Las secuencias numéricas de longitud habitual de códigos de barras (8, 12, 13 o 14 dígitos) reciben el mismo aviso cuando el buscador tiene el foco.
+- En Chrome a 1366 y 390 px se reprodujo el aviso fuera del buscador, se verificó un segundo código ausente con el buscador enfocado, y luego se cargaron dos unidades y una etiqueta de balanza de prueba. El ticket quedó vacío durante los rechazos. Se verificó además búsqueda manual y pausa del lector en historial. No se registraron cobros.
+- Pasaron `npm test` (133), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Próxima verificación física: cotejar código recibido e impreso o escanear la etiqueta sintética del checkpoint 35. El catálogo del piloto sigue siendo sintético.
+
+### Checkpoint 36 — Escaneo directo y ticket sin Referencia (2026-12-03).
 
 - Caja de prueba recibe secuencias rápidas del lector sin exigir foco en el buscador. Resuelve el código exacto con Enter o tras una pausa breve. Los formularios de peso, pago e historial no agregan productos por escaneo directo.
 - Se retiró Referencia del ticket, de las ventas abiertas y de la confirmación visible. Se conservan el valor guardado en borradores previos y las referencias históricas.

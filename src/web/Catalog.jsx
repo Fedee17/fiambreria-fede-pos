@@ -6,6 +6,7 @@ import { ScaleLabelForm } from "./ScaleLabelForm.jsx";
 import { useBarcodeReader } from "./useBarcodeReader.js";
 
 const resultLimit = 12;
+const retailBarcode = /^(?:\d{8}|\d{12,14})$/;
 
 export function Catalog({ products, loading, error, disabled, readerActive, onAdd, onAddScale, draftId, onRefresh, searchRef }) {
   const [query, setQuery] = useState("");
@@ -53,11 +54,12 @@ export function Catalog({ products, loading, error, disabled, readerActive, onAd
     searchRef,
     onRead: (code, { inSearch }) => {
       if (addCode(code)) return true;
-      if (!inSearch) {
-        setScanError("No se encontró el código escaneado en el catálogo.");
-        searchRef.current?.focus();
-      }
-      return false;
+      if (inSearch && !retailBarcode.test(code)) return false;
+      setQuery("");
+      setActiveIndex(0);
+      setScanError(`El código ${code} no está en el catálogo de prueba.`);
+      searchRef.current?.focus();
+      return true;
     },
   });
 

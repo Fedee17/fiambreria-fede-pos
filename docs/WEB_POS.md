@@ -49,6 +49,8 @@ En Caja, **F2** guarda la venta y abre otra, **F3** lleva a Ventas abiertas y **
 
 Escaneá con Caja de prueba en primer plano. La lectura rápida de un lector que funciona como teclado se procesa al recibir Enter o tras una pausa breve. La carga automática requiere un código exacto o una etiqueta de balanza reconocida. Se pausa al editar otro campo, resolver una etiqueta, abrir cobro o historial, o salir de Caja. La búsqueda manual conserva sus sugerencias y se confirma con Enter.
 
+Si Caja avisa que un código no está en el catálogo de prueba, compará el valor mostrado con el impreso. Si coinciden, el lector transmitió el código completo. Podés verificar la carga al ticket con una etiqueta sintética asociada al catálogo local.
+
 Usá **↑**, **↓** y **Enter** para recorrer y agregar sugerencias. Si ingresás un código exacto, Enter agrega ese producto directamente. Los controles **+** y **−** cambian el ticket en una unidad o 50 g por pulsación.
 
 Para probar una etiqueta de balanza, usá un producto por kilo con código interno `TEST-PLU-xxxxx`, donde `xxxxx` es el PLU de cinco dígitos. Escaneá o escribí el código completo y presioná **Enter**. El formato probado contiene PLU e importe en pesos enteros. Ingresá el peso que figura impreso y volvé a presionar **Enter**. Caja agrega el producto si coincide el importe calculado con el de la etiqueta. Si escaneás dos etiquetas del mismo producto, Caja acumula los pesos siempre que conserve la suma de sus importes.
