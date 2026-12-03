@@ -85,6 +85,25 @@ test("la referencia de venta se valida, se guarda con el cobro y se conserva en 
   assert.equal((await db.query("select reference from pos_private.sales where id = $1", [receipt.id])).rows[0].reference, receipt.reference);
 });
 
+test("Caja guarda el dueño de la venta y la cuenta que cobró en la misma confirmación", async (t) => {
+  const db = await openDatabase(t);
+  const id = crypto.randomUUID();
+  const confirm = (actor, slot) => asUser(db, actor, async (tx) =>
+    (await tx.query("select public.pos_checkout_test_sale_for_owner($1, $2, 4000015, 'cash', null, null, null, 'TEST-Dueño', $3::smallint) as receipt",
+      [id, JSON.stringify(order), slot])).rows[0].receipt);
+  await assert.rejects(confirm(stranger, 2), { code: "42501" });
+  await assert.rejects(confirm(clerk, 4), { code: "22023" });
+  await assert.rejects(confirm(clerk, null), { code: "22023" });
+  assert.equal((await counts(db)).sales, 0);
+  const receipt = await confirm(clerk, 2);
+  assert.equal(receipt.owner_slot, 2);
+  assert.deepEqual(await confirm(clerk, 2), receipt);
+  await assert.rejects(confirm(clerk, 1), { code: "23505" });
+  assert.equal((await counts(db)).sales, 1);
+  const { rows } = await db.query("select owner_slot, operator_id, reference from pos_private.sales where id = $1", [receipt.id]);
+  assert.deepEqual(rows, [{ owner_slot: 2, operator_id: clerk, reference: "TEST-Dueño" }]);
+});
+
 test("Caja de prueba exige pertenencia y concede solo lectura del catálogo autorizado", async (t) => {
   const db = await openDatabase(t);
   const requestId = crypto.randomUUID();

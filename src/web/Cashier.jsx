@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CashRegister, Clock, User } from "@phosphor-icons/react";
+import { CashRegister, Clock } from "@phosphor-icons/react";
+import { OwnerSwitch } from "../OwnerSwitch.jsx";
+import { cashierOwners, ownerName } from "../data/cashierOwners.js";
 import { Catalog } from "./Catalog.jsx";
 import { OpenSales } from "./OpenSales.jsx";
 import { SaleTicket } from "./SaleTicket.jsx";
@@ -9,7 +11,7 @@ import {
 } from "./checkoutModel.js";
 import { getProducts } from "./supabase.js";
 import { useCheckout } from "./useCheckout.js";
-import { createDraft, finishSale, hasSaleContent, resumeSale, saleNumber, startNextSale } from "./openSales.js";
+import { createDraft, finishSale, resumeSale, saleNumber, startNextSale, switchSaleOwner } from "./openSales.js";
 import { useOpenSales } from "./useOpenSales.js";
 
 function describeItem(row, products) {
@@ -38,8 +40,8 @@ function StockWarning({ shortages, acknowledged, setAcknowledged }) {
 export function Cashier({ client, userId, visible }) {
   const [catalog, setCatalog] = useState({ products: [], loading: true, error: "" });
   const sales = useOpenSales(`pos-test-open-sales:${client.supabaseUrl}:${userId}`);
-  const { rows, reference } = sales.active;
-  const openCount = sales.parked.length + 1;
+  const { rows, reference, ownerSlot } = sales.active;
+  const drafts = [sales.active, ...sales.parked];
   const [paymentDraft, setPaymentDraft] = useState(defaultPaymentDraft);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
@@ -76,7 +78,7 @@ export function Cashier({ client, userId, visible }) {
 
   const checkout = useCheckout(client, userId, (result, request) => {
     setReceipt(result);
-    sales.change((state) => finishSale(state, request.p_request_id, createDraft(undefined, state.nextNumber)));
+    sales.change((state) => finishSale(state, request.p_request_id, createDraft(undefined, state.nextNumber, state.active.ownerSlot)));
     setPaymentDraft(defaultPaymentDraft);
     setQuantityFocus(null);
     void refresh();
@@ -117,12 +119,12 @@ export function Cashier({ client, userId, visible }) {
   }
 
   function saveAndStart() {
-    switchSale((state) => startNextSale(state, createDraft(undefined, state.nextNumber)));
+    switchSale((state) => startNextSale(state, createDraft(undefined, state.nextNumber, state.active.ownerSlot)));
   }
 
   function discardDraft(draft) {
-    if (locked || sales.error || !hasSaleContent(draft) || !window.confirm(`¿Descartar el borrador ${saleNumber(draft)}?`)) return;
-    const discard = (state) => finishSale(state, draft.id, createDraft(undefined, state.nextNumber));
+    if (locked || sales.error || !window.confirm(`¿Descartar el borrador ${saleNumber(draft)}?`)) return;
+    const discard = (state) => finishSale(state, draft.id, createDraft(undefined, state.nextNumber, draft.ownerSlot));
     if (draft.id === sales.active.id) switchSale(discard);
     else sales.change(discard);
   }
@@ -140,7 +142,7 @@ export function Cashier({ client, userId, visible }) {
     if (!visible) return;
     function handleShortcut(event) {
       if (paymentOpen || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (event.key === "F2" && !locked && !sales.error && hasSaleContent(sales.active)) {
+      if (event.key === "F2" && !locked && !sales.error) {
         event.preventDefault();
         saveAndStart();
       }
@@ -199,17 +201,19 @@ export function Cashier({ client, userId, visible }) {
   function confirmPayment(plan) {
     if (!ready || plan.subtotalCents !== subtotal) return;
     closePayment();
-    void checkout.submit(checkoutRequest(sales.active.id, items, plan, acknowledged, reference));
+    void checkout.submit(checkoutRequest(sales.active.id, items, plan, acknowledged, reference, ownerSlot));
   }
 
   return (
     <div className="cashier-workspace">
       <header className="cashier-toolbar">
         <h1>Caja</h1>
-        <div className="cashier-operator">
-          <User size={21} weight="fill" aria-hidden="true" />
-          <span>Operador de prueba</span>
-          <span className="cashier-operator-count" aria-label={`${openCount} ${openCount === 1 ? "venta abierta" : "ventas abiertas"}`}>{openCount}</span>
+        <div className="cashier-owner-row" role="group" aria-label="Cambiar dueño">
+          {cashierOwners.map(({ slot, name }) => (
+            <OwnerSwitch key={slot} owner={name} count={drafts.filter((draft) => draft.ownerSlot === slot).length}
+              selected={ownerSlot === slot} disabled={locked || sales.error}
+              onClick={() => switchSale((state) => switchSaleOwner(state, slot))} />
+          ))}
         </div>
         <button className="web-quiet" onClick={signOut} disabled={locked}>Cerrar sesión</button>
       </header>
@@ -234,6 +238,7 @@ export function Cashier({ client, userId, visible }) {
             <span>Total {formatMoney(receipt.total_cents)}{receipt.change_cents != null
               ? ` · Vuelto ${formatMoney(receipt.change_cents)}` : ""}</span>
             {receipt.reference && <small>Referencia {receipt.reference}</small>}
+            {receipt.owner_slot && <small>Dueño: {ownerName(receipt.owner_slot)}</small>}
             <small>Operación {receipt.id}</small>
           </div>}
           {checkout.pending ? <div className="web-pending">
@@ -254,7 +259,7 @@ export function Cashier({ client, userId, visible }) {
             </div>
           )}
           <button className="web-quiet web-park-sale" type="button" onClick={saveAndStart} aria-keyshortcuts="F2"
-            disabled={locked || sales.error || !hasSaleContent(sales.active)}>
+            disabled={locked || sales.error}>
             <Clock size={20} aria-hidden="true" /><kbd>F2</kbd> Guardar y abrir otra venta
           </button>
         </section>
@@ -264,6 +269,7 @@ export function Cashier({ client, userId, visible }) {
         onResume={(id) => id === sales.active.id ? searchRef.current?.focus() : switchSale((state) => resumeSale(state, id))} />
       <footer className="cashier-status">
         <span><i aria-hidden="true" /> Caja activa</span>
+        <span>Dueño activo: {ownerName(ownerSlot)}</span>
         {!catalog.loading && !catalog.error && <span>Productos: {catalog.products.length}</span>}
         {!sales.error && <span>Guardado automático activo</span>}
         <button type="button" className="web-remove" onClick={refresh} disabled={locked || catalog.loading}>Actualizar catálogo</button>

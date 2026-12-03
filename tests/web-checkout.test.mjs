@@ -5,7 +5,7 @@ import {
 } from "../src/web/checkoutModel.js";
 import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
 import { calculatePurchaseLine, purchaseRequest } from "../src/web/purchaseModel.js";
-import { createDraft, finishSale, restoreSaleNumbers, resumeSale, saleNumber, startNextSale } from "../src/web/openSales.js";
+import { createDraft, finishSale, restoreSaleNumbers, resumeSale, saleNumber, startNextSale, switchSaleOwner } from "../src/web/openSales.js";
 
 const unit = { id: "TEST-UNIT", code: "TEST-UNIT", barcode: "TEST-BAR-01", name: "TEST-Jamón", unit_type: "unit", price_cents: 4000005, stock_milli: 1000 };
 const weight = { id: "TEST-KG", code: "TEST-KG", barcode: null, name: "TEST-Salame", unit_type: "kg", price_cents: 19, stock_milli: null };
@@ -40,8 +40,9 @@ test("el payload combinado lleva partes base y stock confirmado, con vuelto solo
   const lines = [ticketItem(unit, "2"), ticketItem(weight, "0,500")];
   const subtotal = ticketSubtotal(lines);
   const plan = buildCombinedPaymentPlan({ subtotalCents: subtotal, firstMethod: "cash", secondMethod: "credit", firstAmountCents: 4000005 });
-  const request = checkoutRequest("TEST-REQUEST", lines, plan, true, " TEST-Pedido 42 ");
+  const request = checkoutRequest("TEST-REQUEST", lines, plan, true, " TEST-Pedido 42 ", 2);
   assert.equal(request.p_reference, "TEST-Pedido 42");
+  assert.equal(request.p_owner_slot, 2);
   assert.equal(request.p_first_base_cents, 4000005);
   assert.equal(request.p_second_method, "credit");
   assert.equal(request.p_cash_received_cents, null);
@@ -68,7 +69,7 @@ test("ventas abiertas conservan referencia y productos al alternar y cierran sol
   assert.deepEqual(resumed, { active: first, parked: [second], nextNumber: 3 });
   assert.deepEqual(finishSale(resumed, first.id, blank), { active: blank, parked: [second], nextNumber: 4 });
   assert.deepEqual(finishSale(resumed, second.id, blank), { active: first, parked: [], nextNumber: 3 });
-  assert.equal(startNextSale({ active: blank, parked: [], nextNumber: 4 }, second).active, blank);
+  assert.deepEqual(startNextSale({ active: blank, parked: [], nextNumber: 4 }, second).parked, [blank]);
 });
 
 test("Caja recupera borradores anteriores y conserva sus números al volver a abrir la pestaña", () => {
@@ -77,8 +78,25 @@ test("Caja recupera borradores anteriores y conserva sus números al volver a ab
   const restored = restoreSaleNumbers({ active: recent, parked: [old] });
   assert.equal(saleNumber(restored.parked[0]), "#0001");
   assert.equal(saleNumber(restored.active), "#0002");
+  assert.equal(restored.parked[0].ownerSlot, 1);
   assert.equal(restored.nextNumber, 3);
   assert.deepEqual(restoreSaleNumbers(restored), restored);
+});
+
+test("Cambiar de dueño en Caja recupera su venta más reciente y mantiene los demás tickets", () => {
+  const first = { ...createDraft("TEST-1", 1, 1), reference: "TEST-Pedido A", rows: [unit] };
+  const older = createDraft("TEST-2", 2, 2);
+  const latest = { ...createDraft("TEST-3", 3, 2), reference: "TEST-Pedido B" };
+  const state = { active: first, parked: [older, latest], nextNumber: 4 };
+  const moved = switchSaleOwner(state, 2);
+  assert.equal(moved.active, latest);
+  assert.deepEqual(moved.parked, [first, older]);
+  const added = switchSaleOwner(moved, 3, (_id, number, slot) => createDraft("TEST-4", number, slot));
+  assert.equal(added.active.ownerSlot, 3);
+  assert.equal(saleNumber(added.active), "#0004");
+  const restored = restoreSaleNumbers(added);
+  assert.deepEqual(switchSaleOwner(restored, 1).active, first);
+  assert.equal(switchSaleOwner(restored, 3), restored);
 });
 
 test("Compras calcula precio desde el último costo efectivo y valida el total declarado", () => {

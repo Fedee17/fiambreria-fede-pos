@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import FiscalInvoiceModal from "./FiscalInvoiceModal.jsx";
 import FiscalHistoryModal from "./FiscalHistoryModal.jsx";
 import { defaultPaymentDraft, PaymentModal } from "./PaymentModal.jsx";
+import { OwnerSwitch } from "./OwnerSwitch.jsx";
+import { cashierOwners } from "./data/cashierOwners.js";
 import {
   Barcode,
   CashRegister,
@@ -68,7 +70,7 @@ import {
   runSaleSQLiteTransaction,
 } from "./data/saleFinalization.js";
 
-const owners = ["Fede", "María", "Juan"];
+const owners = cashierOwners.map(({ name }) => name);
 
 const exampleSaleItem = (product, qty) => ({
   id: `${product.id}-${qty}`,
@@ -178,16 +180,6 @@ function NavItem({ icon: Icon, label, active, onClick }) {
     <button className={`nav-item ${active ? "active" : ""}`} type="button" aria-current={active ? "page" : undefined} onClick={onClick}>
       <Icon size={28} weight={active ? "fill" : "regular"} />
       <span>{label}</span>
-    </button>
-  );
-}
-
-function OwnerSwitch({ owner, count, selected, onClick }) {
-  return (
-    <button className={`owner-switch ${selected ? "selected" : ""}`} onClick={onClick} type="button">
-      <User size={21} weight={selected ? "fill" : "regular"} />
-      <span>{owner}</span>
-      <span className="owner-count">{count}</span>
     </button>
   );
 }

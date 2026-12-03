@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 31 — Interfaz de Caja según la captura aprobada (2026-12-02).
+Checkpoint 32 — Cambio de dueño en Caja compartida (2026-12-03).
+
+- La Caja usa una sola sesión autenticada y permite alternar entre Fede, María y Juan con un clic. Cada dueño ve su cantidad de ventas abiertas y recupera la más reciente. F2 abre otra venta para el dueño activo.
+- Los borradores y sus referencias se conservan al recargar la misma pestaña. Los borradores previos sin dueño se asignan a Fede al recuperarse. Las ventas históricas conservan sus datos.
+- Supabase local registra el dueño por separado de la cuenta autenticada, dentro de la transacción del cobro. Las pruebas cubren permisos, asignación e idempotencia de la solicitud.
+- Se verificaron en el navegador la alternancia de los tres dueños, la recuperación de sus referencias y la recarga de la pestaña con datos `TEST-*`. Pasaron `npm test` (124), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+
+### Checkpoint 31 — Interfaz de Caja según la captura aprobada (2026-12-02).
 
 - La Caja web reproduce la distribución de la app propia con la paleta del logo. Incluye escáner ancho, ticket tabular con referencia y guardado, panel de total, tarjetas de ventas abiertas y pie de estado.
 - Los borradores conservan un número visible desde la misma pestaña. Las tarjetas permiten retomar, y descartar requiere confirmación. La cabecera representa la sesión de prueba activa.
@@ -166,7 +173,7 @@ Checkpoint 31 — Interfaz de Caja según la captura aprobada (2026-12-02).
 
 ## Próximo trabajo
 
-- Continuar el cotejo con Caja de escritorio. Quedan el cambio de dueño, la recuperación entre pestañas o cuentas, la lectura de etiquetas de balanza, los artículos de importe variable, el flujo fiscal y el historial de ventas.
+- Continuar el cotejo con Caja de escritorio. Quedan la recuperación entre pestañas o cuentas, la lectura de etiquetas de balanza, los artículos de importe variable, el flujo fiscal y el historial de ventas.
 
 ## Bloqueos
 

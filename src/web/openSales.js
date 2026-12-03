@@ -1,9 +1,11 @@
+import { defaultOwnerSlot, ownerName } from "../data/cashierOwners.js";
+
 export const saleReferenceLimit = 32;
 
 const time = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit" });
 
-export function createDraft(id = crypto.randomUUID(), number = 1) {
-  return { id, number, openedAt: Date.now(), rows: [], reference: "" };
+export function createDraft(id = crypto.randomUUID(), number = 1, ownerSlot = defaultOwnerSlot) {
+  return { id, number, ownerSlot, openedAt: Date.now(), rows: [], reference: "" };
 }
 
 export function restoreSaleNumbers(state) {
@@ -11,19 +13,18 @@ export function restoreSaleNumbers(state) {
   const validNumber = (value) => Number.isSafeInteger(value) && value > 0;
   let nextNumber = Math.max(1, validNumber(state.nextNumber) ? state.nextNumber : 1,
     ...drafts.map(({ number }) => validNumber(number) ? number + 1 : 1));
-  const numbered = drafts.map((draft) => validNumber(draft.number) ? draft : { ...draft, number: nextNumber++ });
+  const numbered = drafts.map((draft) => ({
+    ...draft,
+    number: validNumber(draft.number) ? draft.number : nextNumber++,
+    ownerSlot: ownerName(draft.ownerSlot) ? draft.ownerSlot : defaultOwnerSlot,
+  }));
   return { active: numbered.pop(), parked: numbered.reverse(), nextNumber };
 }
 
 export const saleNumber = (draft) => `#${String(draft.number).padStart(4, "0")}`;
 export const saleTime = (draft) => Number.isFinite(draft.openedAt) ? time.format(draft.openedAt) : null;
 
-export function hasSaleContent(draft) {
-  return draft.rows.length > 0 || draft.reference.trim() !== "";
-}
-
 export function startNextSale(state, next) {
-  if (!hasSaleContent(state.active)) return state;
   return { active: next, parked: [state.active, ...state.parked], nextNumber: state.nextNumber + 1 };
 }
 
@@ -31,7 +32,15 @@ export function resumeSale(state, id) {
   const active = state.parked.find((draft) => draft.id === id);
   if (!active) return state;
   const parked = state.parked.filter((draft) => draft.id !== id);
-  return { ...state, active, parked: hasSaleContent(state.active) ? [state.active, ...parked] : parked };
+  return { ...state, active, parked: [state.active, ...parked] };
+}
+
+export function switchSaleOwner(state, ownerSlot, makeDraft = createDraft) {
+  const latest = [state.active, ...state.parked].reduce((sale, draft) =>
+    draft.ownerSlot === ownerSlot && (!sale || draft.number > sale.number) ? draft : sale, null);
+  if (latest?.id === state.active.id) return state;
+  if (latest) return resumeSale(state, latest.id);
+  return startNextSale(state, makeDraft(undefined, state.nextNumber, ownerSlot));
 }
 
 export function finishSale(state, id, next) {

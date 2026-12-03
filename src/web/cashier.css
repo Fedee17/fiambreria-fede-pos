@@ -27,27 +27,36 @@ body:has(.web-nav + .web-cashier-view:not([hidden])) .web-header { display: none
 
 .cashier-toolbar h1 { color: var(--accent-strong); text-transform: uppercase; }
 .cashier-toolbar > button { margin-inline-start: auto; }
-.cashier-operator {
+.cashier-owner-row { display: flex; flex-wrap: wrap; gap: .625rem; }
+.cashier-owner-row .owner-switch {
   display: flex;
   align-items: center;
   gap: .625rem;
+  min-width: 7rem;
   min-height: 2.875rem;
   padding: .375rem .875rem;
+  border: 1px solid var(--line);
   border-radius: var(--radius);
-  color: var(--on-accent);
-  background: var(--accent);
+  background: var(--paper);
   font-weight: 600;
 }
-.cashier-operator-count {
+.cashier-owner-row .owner-switch:hover:not(:disabled) { border-color: var(--accent); }
+.cashier-owner-row .owner-switch.selected {
+  border-color: var(--accent);
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.cashier-owner-row .owner-count {
   display: grid;
   place-items: center;
   min-width: 1.625rem;
   min-height: 1.625rem;
-  margin-inline-start: .25rem;
+  margin-inline-start: auto;
   border-radius: 100%;
   color: var(--accent-strong);
-  background: var(--on-accent);
+  background: var(--accent-soft);
 }
+.cashier-owner-row .selected .owner-count { background: var(--on-accent); }
 
 .cashier-workspace .web-cashier { padding: 1rem var(--cashier-gutter); gap: clamp(1rem, 1.65vw, 1.625rem); }
 .cashier-workspace .web-sale { gap: .75rem; }
@@ -178,7 +187,9 @@ body:has(.web-nav + .web-cashier-view:not([hidden])) .web-header { display: none
   .cashier-nav-mode { order: -1; }
   .cashier-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
   .cashier-toolbar > button { grid-column: 2; grid-row: 1; }
-  .cashier-operator { grid-column: 1 / -1; justify-self: start; font-size: .875rem; }
+  .cashier-owner-row { grid-column: 1 / -1; gap: .375rem; }
+  .cashier-owner-row .owner-switch { flex: 1 1 auto; min-width: 0; padding-inline: .5rem; gap: .375rem; font-size: .875rem; }
+  .cashier-owner-row .owner-switch svg { width: 1rem; flex: none; }
   .cashier-scan-form svg { width: 1.5rem; }
   .cashier-scan-form kbd { display: none; }
   .cashier-ticket-header { padding-inline: .75rem; }

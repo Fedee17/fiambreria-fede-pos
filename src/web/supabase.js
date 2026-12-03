@@ -20,6 +20,7 @@ export async function getProducts(client, signal) {
 }
 
 export function confirmTestSale(client, request) {
+  if (request.p_owner_slot != null) return client.rpc("pos_checkout_test_sale_for_owner", request);
   const rpc = Object.hasOwn(request, "p_reference") ? "pos_checkout_test_sale_with_reference" : "pos_checkout_test_sale";
   return client.rpc(rpc, request);
 }

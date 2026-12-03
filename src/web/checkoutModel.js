@@ -52,7 +52,7 @@ export function stepTicketQuantity(milli, unitType, direction) {
   return quantityInput.format((Number.isSafeInteger(next) ? next : milli) / 1000);
 }
 
-export function checkoutRequest(requestId, items, plan, stockAcknowledged, reference = "") {
+export function checkoutRequest(requestId, items, plan, stockAcknowledged, reference = "", ownerSlot) {
   const [first, second] = plan.payments;
   return {
     p_request_id: requestId,
@@ -68,5 +68,6 @@ export function checkoutRequest(requestId, items, plan, stockAcknowledged, refer
     p_first_base_cents: second ? first.baseAmountCents : null,
     p_cash_received_cents: !second && first.method === "cash" ? first.receivedAmountCents : null,
     p_reference: reference.trim() || null,
+    p_owner_slot: ownerSlot,
   };
 }
