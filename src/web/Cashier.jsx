@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CashRegister, Clock } from "@phosphor-icons/react";
 import { OwnerSwitch } from "../OwnerSwitch.jsx";
 import { cashierOwners, ownerName } from "../data/cashierOwners.js";
@@ -17,7 +17,7 @@ import { useOpenSales } from "./useOpenSales.js";
 
 function describeItem(row, products) {
   try {
-    return { ...row, item: ticketItem(products.get(row.id), row.quantity) };
+    return { ...row, item: ticketItem(products.get(row.productId ?? row.id), row.quantity, row.variableAmount) };
   } catch (error) {
     return { ...row, error: error.message };
   }
@@ -55,6 +55,14 @@ export function Cashier({ client, keys, signal, visible }) {
   const checkoutHeading = useRef(null);
   const payButton = useRef(null);
   const catalogRequest = useRef(null);
+  const previousDraft = useRef(sales.active.id);
+
+  useLayoutEffect(() => {
+    if (previousDraft.current !== sales.active.id) {
+      previousDraft.current = sales.active.id;
+      searchRef.current?.focus();
+    }
+  }, [sales.active.id]);
 
   const refresh = useCallback(async () => {
     catalogRequest.current?.abort();
@@ -128,7 +136,6 @@ export function Cashier({ client, keys, signal, visible }) {
     setReceipt(null);
     setQuantityFocus(null);
     checkout.clearError();
-    searchRef.current?.focus();
   }
 
   function saveAndStart() {
@@ -145,7 +152,11 @@ export function Cashier({ client, keys, signal, visible }) {
   function draftTotal(draft) {
     if (draft.id === sales.active.id) return draft.rows.length ? subtotal : 0;
     try {
-      return draft.rows.length ? ticketSubtotal(draft.rows.map((row) => ticketItem(products.get(row.id), row.quantity))) : 0;
+      return draft.rows.length ? ticketSubtotal(draft.rows.map((row) => {
+        const line = describeItem(row, products);
+        if (!line.item) throw new Error(line.error);
+        return line.item;
+      })) : 0;
     } catch {
       return null;
     }
@@ -196,6 +207,15 @@ export function Cashier({ client, keys, signal, visible }) {
     if (!add(product, quantity)) throw new Error("No se pudo guardar la etiqueta en el ticket.");
   }
 
+  function addVariable(product, amount) {
+    const current = products.get(product.id);
+    if (current?.unit_type !== "variable") throw new Error("Cambió el artículo. Volvé a buscarlo.");
+    ticketItem(current, "1", amount);
+    setQuantityFocus(null);
+    const line = { id: crypto.randomUUID(), productId: product.id, name: product.name, unitType: "variable", variableAmount: amount };
+    if (!editTicket((previous) => [...previous, line])) throw new Error("No se pudo guardar el artículo en el ticket.");
+  }
+
   async function signOut() {
     setAuthError("");
     try {
@@ -244,8 +264,8 @@ export function Cashier({ client, keys, signal, visible }) {
       {authError && <p className="web-error" role="alert">{authError}</p>}
       <div className="web-cashier">
         <div className="web-sale">
-          <Catalog {...catalog} disabled={locked || sales.error} readerActive={visible && !paymentOpen && !historyOpen}
-            onAdd={add} onAddScale={addScale} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} />
+          <Catalog key={sales.active.id} {...catalog} disabled={locked || sales.error} readerActive={visible && !paymentOpen && !historyOpen}
+            onAdd={add} onAddScale={addScale} onAddVariable={addVariable} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} />
           <SaleTicket sale={sales.active} lines={lines} quantityFocus={quantityFocus} disabled={locked || sales.error} storageError={sales.error}
             update={(id, quantity) => { setQuantityFocus(null); editTicket(rows.map((row) => row.id === id ? { ...row, quantity } : row)); }}
             remove={(id) => { setQuantityFocus(null); editTicket(rows.filter((row) => row.id !== id)); }} />

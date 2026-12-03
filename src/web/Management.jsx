@@ -22,6 +22,7 @@ function CatalogEditor({ entity, editor, categoryOptions, onClose, onSaved, clie
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const inFlight = useRef(false);
+  const variable = draft.unit_type === "variable";
   const title = product ? (record ? "Editar producto" : "Nuevo producto") : (record ? "Editar proveedor" : "Nuevo proveedor");
   const price = product ? productPriceFromDraft(draft, record) : null;
 
@@ -60,7 +61,8 @@ function CatalogEditor({ entity, editor, categoryOptions, onClose, onSaved, clie
       <h2 id={`edit-${entity}`}>{title}</h2>
       <form className="web-manage-form" onSubmit={submit}>
         <fieldset className="web-manage-fields" disabled={busy}>
-          {(product ? productFields : supplierFields).map(([name, label, props]) => (
+          {(product ? productFields : supplierFields).filter(([name]) =>
+            !variable || !["price_cents", "average_cost_micros", "gain_basis_points", "stock_min_milli"].includes(name)).map(([name, label, props]) => (
             <label key={name}>{label}
               {name === "category"
                 ? <select value={draft.category || unclassifiedCategory} onChange={(event) => update(name, event.target.value)}>
@@ -74,16 +76,18 @@ function CatalogEditor({ entity, editor, categoryOptions, onClose, onSaved, clie
           {product && <>
             <label>Unidad
               <select value={draft.unit_type} onChange={(event) => update("unit_type", event.target.value)}>
-                <option value="unit">Unidad</option><option value="kg">Kilogramo</option>
+                <option value="unit">Unidad</option><option value="kg">Kilogramo</option><option value="variable">Importe variable</option>
               </select>
             </label>
             {draft.unit_type === "kg" && <label>PLU de balanza
               <input inputMode="numeric" maxLength={5} value={draft.scale_plu}
                 onChange={(event) => update("scale_plu", event.target.value)} />
             </label>}
-            <div className="web-amount-preview"><span>Precio calculado</span><output>{price == null ? "—" : formatMoney(price)}</output></div>
+            {variable ? <div className="web-amount-preview">El importe se ingresa en Caja.</div>
+              : <div className="web-amount-preview"><span>Precio calculado</span><output>{price == null ? "—" : formatMoney(price)}</output></div>}
             <label className="web-check">
-              <input type="checkbox" checked={draft.controls_stock} onChange={(event) => update("controls_stock", event.target.checked)} />
+              <input type="checkbox" checked={!variable && draft.controls_stock} disabled={variable}
+                onChange={(event) => update("controls_stock", event.target.checked)} />
               Controla stock
             </label>
           </>}
@@ -168,7 +172,7 @@ export function Management({ client, entity, visible }) {
                     <span><strong>{record.name}</strong>
                       <small>{[record.code ?? record.legal_name, record.active ? "Activo" : "Inactivo"].filter(Boolean).join(" · ")}</small>
                     </span>
-                    {product ? <span className="web-product-price"><strong>{formatMoney(record.price_cents)}</strong>
+                    {product ? <span className="web-product-price"><strong>{record.unit_type === "variable" ? "Importe variable" : formatMoney(record.price_cents)}</strong>
                       <small>{record.stock_milli == null ? "Sin control de stock" : `Stock ${formatQuantity(record.stock_milli)}`}</small>
                     </span> : <span className="web-supplier-total"><strong>{formatMoney(record.purchase_total_cents)}</strong>
                       <small>{record.purchase_count} {record.purchase_count === 1 ? "compra" : "compras"} en total</small>

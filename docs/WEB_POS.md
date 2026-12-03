@@ -27,6 +27,8 @@ Al dar de alta o editar un producto, elegí el Rubro entre las opciones iniciale
 
 Para productos se puede ingresar el precio de venta o calcularlo con costo y ganancia. Si hay último costo registrado, ese valor es la base. Cambiar la ficha conserva el stock actual. Para dejar de controlarlo, primero debe estar en cero. En proveedores, el nombre comercial empieza con `TEST-`, el CUIT de prueba permitido es opcional y el correo, si se indica, termina en `.test`.
 
+Para un artículo genérico, elegí **Importe variable** en Unidad. La ficha queda sin precio fijo y sin control de stock. Estos artículos se cargan desde Caja y quedan fuera de Compras. Una ficha con existencias debe quedar en cero antes de convertirla a este tipo.
+
 La lista de Proveedores indica el importe acumulado y la cantidad de compras confirmadas de cada ficha, incluso si está inactiva. El acumulado abarca todo el historial y excluye los borradores. El importe mide el total de los comprobantes de compra.
 
 ## Compras
@@ -48,6 +50,8 @@ Para registrar mercadería que ya tenés, seleccioná el producto y elegí **Car
 Al recibir mercadería, ingresá una vez el comprobante, las cantidades y los costos. Con la confirmación de Compras, el POS actualiza costos, precios de venta, existencias y el acumulado del proveedor. Caja toma los precios vigentes, calcula el importe por cantidad o peso y registra el cobro con la salida de stock. Stock conserva los movimientos para cotejar el saldo.
 
 En efectivo simple, el POS calcula el vuelto a partir del dinero recibido. En un pago combinado, calcula el importe base restante a partir del primer importe ingresado y aplica a cada parte las reglas de su medio de pago.
+
+Fede, María y Juan pueden buscar o escanear un artículo de importe variable e ingresar el monto en pesos con hasta dos decimales. Cada importe se agrega como un renglón independiente, aunque se use varias veces el mismo artículo. Puede cobrarse junto con artículos por unidad o peso. El historial conserva cada importe y la venta registra movimientos solo para los productos con control de stock.
 
 En Caja, **F2** guarda la venta y abre otra, **F3** lleva a Ventas abiertas y **F4** abre el selector de cobro de la app. Seleccioná una venta abierta para retomarla. Los borradores conservan dueño, productos y cantidades al cerrar y reabrir Caja con el mismo perfil de navegador, dirección y cuenta. Las referencias previas siguen disponibles en los datos guardados y se consultan desde el historial de cobros. Si abrís dos pestañas, la segunda espera a que cierres la que está operando.
 

@@ -75,6 +75,10 @@ export function catalogPayload(entity, draft) {
     throw new Error("Ingresá un PLU de balanza entre 1 y 99999.");
   }
   const values = { ...draft, code, scale_plu: plu ? plu.padStart(5, "0") : null };
+  if (draft.unit_type === "variable") return {
+    ...values, controls_stock: false, price_cents: null,
+    average_cost_micros: null, gain_basis_points: null, stock_min_milli: null,
+  };
   for (const [key, label] of productFields) {
     const convert = scaledConverters[key];
     if (!convert) continue;
@@ -88,6 +92,7 @@ export function catalogPayload(entity, draft) {
 }
 
 export function productPriceFromDraft(draft, original) {
+  if (draft.unit_type === "variable") return null;
   try {
     const cost = original?.last_purchase_cost_micros ?? costToMicros(draft.average_cost_micros);
     return salePriceCentsFromCostAndGain(cost, gainPercentToBasisPoints(draft.gain_basis_points));

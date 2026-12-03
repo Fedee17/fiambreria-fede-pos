@@ -70,6 +70,53 @@ async function counts(db) {
   return rows[0];
 }
 
+test("los tres dueños cobran importes variables con renglones separados y sin movimientos propios", async (t) => {
+  const db = await openDatabase(t);
+  const productId = crypto.randomUUID();
+  const save = (actor) => asUser(db, actor, async (tx) => (await tx.query(
+    "select public.pos_save_test_product($1, null, $2) as product",
+    [productId, { name: "TEST-Varios", code: "TEST-VARIOS", unit_type: "variable", controls_stock: true, active: true }],
+  )).rows[0].product);
+  await assert.rejects(save(clerk), { code: "42501" });
+  const product = await save(manager);
+  assert.equal(product.price_cents, 0);
+  assert.equal(product.stock_milli, null);
+  const first = { product_id: productId, quantity_milli: 1000, variable_amount_cents: 350005 };
+  const second = { ...first, variable_amount_cents: 495 };
+  const confirm = (actor, request, slot, items, subtotal = 350500) => asUser(db, actor, async (tx) => (await tx.query(
+    "select public.pos_checkout_test_sale_for_owner($1, $2, $3, 'cash', 'transfer', 500, null, null, $4::smallint) as receipt",
+    [request, JSON.stringify(items), subtotal, slot],
+  )).rows[0].receipt);
+  const request = crypto.randomUUID();
+  await assert.rejects(confirm(stranger, request, 1, [first, second]), { code: "42501" });
+  for (const invalid of [{ quantity_milli: 2000 }, { variable_amount_cents: 0 }, { variable_amount_cents: -1 },
+    { variable_amount_cents: null }, { variable_amount_cents: 9007199254740992 }, { price_cents: 0 }]) {
+    await assert.rejects(confirm(clerk, request, 1, [{ ...first, ...invalid }, second]), { code: "22023" });
+  }
+  await assert.rejects(confirm(clerk, request, 1, [{ ...first, product_id: unit }, second]), { code: "P1001" });
+  await assert.rejects(confirm(clerk, request, 1, [first, second], 350501), { code: "P1001" });
+  assert.deepEqual(await counts(db), { sales: 0, items: 0, payments: 0, movements: 0, stock: 1000 });
+  const mixed = [first, second, item(unit, 1000, 4000005)];
+  const requests = [request, crypto.randomUUID(), crypto.randomUUID()];
+  for (const [index, id] of requests.entries()) {
+    const slot = index + 1;
+    const items = slot === 1 ? mixed : [first, second];
+    const subtotal = slot === 1 ? 4350505 : 350500;
+    const receipt = await confirm(clerk, id, slot, items, subtotal);
+    assert.equal(receipt.owner_slot, slot);
+    assert.equal(receipt.change_cents, null);
+    assert.deepEqual(await confirm(clerk, id, slot, items, subtotal), receipt);
+    await assert.rejects(confirm(clerk, id, slot, [second, first], subtotal), { code: "23505" });
+    const history = await asUser(db, clerk, async (tx) => (await tx.query(
+      "select public.pos_test_sale_history($1) as sales", [receipt.id],
+    )).rows[0].sales);
+    assert.equal(history[0].owner_slot, slot);
+    const amounts = history[0].items.filter(({ unit_type }) => unit_type === "variable").map(({ subtotal_cents }) => Number(subtotal_cents));
+    assert.deepEqual(amounts.sort((a, b) => a - b), [495, 350005]);
+  }
+  assert.deepEqual(await counts(db), { sales: 3, items: 7, payments: 6, movements: 1, stock: 0 });
+});
+
 test("la referencia de venta se valida, se guarda con el cobro y se conserva en reintentos", async (t) => {
   const db = await openDatabase(t);
   const id = crypto.randomUUID();

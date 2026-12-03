@@ -1,4 +1,4 @@
-import { lineSubtotalCents, quantityToMilli, sumSafeIntegers } from "../../electron/database/valueConverters.mjs";
+import { lineSubtotalCents, moneyToCents, quantityToMilli, sumSafeIntegers } from "../../electron/database/valueConverters.mjs";
 
 const currency = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" });
 const number = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 3 });
@@ -31,8 +31,26 @@ export function scanProduct(matches, query, activeIndex = 0) {
   return query.trim() ? exactScanProduct(matches, query) ?? matches[activeIndex] ?? null : null;
 }
 
-export function ticketItem(product, quantity) {
+export function parseVariableAmount(input) {
+  const text = input.trim();
+  if (/^\d+(?:[.,]\d{1,2})?$/.test(text)) {
+    try {
+      const cents = moneyToCents(text);
+      if (cents > 0) return cents;
+    } catch {
+      throw new Error("El importe está fuera de rango.");
+    }
+  }
+  throw new Error("Ingresá un importe mayor que cero con hasta dos decimales.");
+}
+
+export function ticketItem(product, quantity, variableAmount) {
   if (!product) throw new Error("El producto ya no está disponible.");
+  if (product.unit_type === "variable") {
+    if (!Number.isSafeInteger(variableAmount) || variableAmount <= 0) throw new Error("Volvé a agregar el artículo e ingresá el importe.");
+    return { product, milli: 1000, subtotal: variableAmount, insufficient: false };
+  }
+  if (variableAmount != null) throw new Error("Cambió el tipo de producto. Quitalo y volvé a agregarlo.");
   if (!/^\d+(?:[.,]\d{1,3})?$/.test(quantity.trim())) throw new Error("Ingresá una cantidad con hasta tres decimales.");
   const milli = quantityToMilli(quantity, "Cantidad");
   if (milli <= 0) throw new Error("Ingresá una cantidad mayor que cero.");
@@ -93,10 +111,10 @@ export function checkoutRequest(requestId, items, plan, stockAcknowledged, refer
   const [first, second] = plan.payments;
   return {
     p_request_id: requestId,
-    p_items: items.map(({ product, milli, insufficient }) => ({
+    p_items: items.map(({ product, milli, subtotal, insufficient }) => ({
       product_id: product.id,
       quantity_milli: milli,
-      price_cents: product.price_cents,
+      ...(product.unit_type === "variable" ? { variable_amount_cents: subtotal } : { price_cents: product.price_cents }),
       stock_ack_milli: insufficient && stockAcknowledged ? product.stock_milli : null,
     })),
     p_subtotal_cents: plan.subtotalCents,

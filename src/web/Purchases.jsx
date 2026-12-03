@@ -170,7 +170,7 @@ export function Purchases({ client, userId, visible }) {
     }
   }
 
-  const products = new Map(state.products.filter(({ active }) => active).map((item) => [item.id, item]));
+  const products = new Map(state.products.filter(({ active, unit_type }) => active && unit_type !== "variable").map((item) => [item.id, item]));
   const suppliers = state.suppliers.filter(({ active }) => active);
   const lockActions = state.loading || saving || !!purchase.pending;
   return (

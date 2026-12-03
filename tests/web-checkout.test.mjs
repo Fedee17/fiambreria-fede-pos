@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  checkoutRequest, formatMoney, matchProducts, scanProduct, stepTicketQuantity, ticketItem, ticketSubtotal,
+  checkoutRequest, formatMoney, matchProducts, parseVariableAmount, scanProduct, stepTicketQuantity, ticketItem, ticketSubtotal,
 } from "../src/web/checkoutModel.js";
 import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
 import { catalogDraft, catalogPayload, productCategoryOptions } from "../src/web/catalogModel.js";
@@ -10,6 +10,28 @@ import { createDraft, finishSale, restoreSaleNumbers, resumeSale, saleNumber, st
 
 const unit = { id: "TEST-UNIT", code: "TEST-UNIT", barcode: "TEST-BAR-01", name: "TEST-Jamón", unit_type: "unit", price_cents: 4000005, stock_milli: 1000 };
 const weight = { id: "TEST-KG", code: "TEST-KG", barcode: null, name: "TEST-Salame", unit_type: "kg", price_cents: 19, stock_milli: null };
+
+test("importe variable se ingresa una sola vez y se conserva en centavos sin cantidad editable", () => {
+  const product = { ...unit, unit_type: "variable", price_cents: 0, stock_milli: null };
+  const draft = { ...catalogDraft("products", unit), unit_type: "variable", price_cents: "", scale_plu: "33" };
+  const payload = catalogPayload("products", draft);
+  assert.equal(payload.controls_stock, false);
+  assert.equal(payload.price_cents, null);
+  assert.equal(payload.scale_plu, null);
+  assert.equal(parseVariableAmount("3500,05"), 350005);
+  assert.equal(parseVariableAmount("12.5"), 1250);
+  for (const value of ["", "0", "-1", "1,001", "1e3", "90071992547410"]) {
+    assert.throws(() => parseVariableAmount(value), /importe/);
+  }
+  assert.throws(() => ticketItem(product, "1"), /ingresá el importe/);
+  assert.throws(() => ticketItem(unit, "1", 4000005), /tipo de producto/);
+  const line = ticketItem(product, undefined, 350005);
+  assert.deepEqual(line, { product, milli: 1000, subtotal: 350005, insufficient: false });
+  const plan = buildSinglePaymentPlan({ subtotalCents: 350005, method: "cash" });
+  assert.deepEqual(checkoutRequest("TEST-REQUEST", [line], plan, false).p_items, [
+    { product_id: product.id, quantity_milli: 1000, variable_amount_cents: 350005, stock_ack_milli: null },
+  ]);
+});
 
 test("la ficha ofrece rubros del catálogo y conserva los ceros del código interno", () => {
   const record = { ...unit, code: "0007", category: "TEST-Rubro guardado" };

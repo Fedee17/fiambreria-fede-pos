@@ -2,7 +2,15 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 41 — PLU independiente y carga inicial de stock (2026-12-03).
+Checkpoint 42 — Artículos de importe variable para los tres dueños (2026-12-03).
+
+- Productos permite configurar **Importe variable**. Fede, María y Juan pueden elegir el artículo en Caja, completar un solo monto y agregarlo al ticket. Cada carga conserva su propio renglón. Se excluye este tipo de Compras y no se generan movimientos de stock por esos renglones.
+- Chrome a 1366 y 390 px verificó la ficha, el rechazo de un monto cero, el retorno al buscador, la carga para los tres dueños y la recuperación de dos importes al reabrir Caja. La prueba llegó a la revisión del cobro. La ficha sintética quedó disponible en el piloto local.
+- Una base aislada verificó los pagos combinados, el historial por dueño, la salida de stock de un producto físico en el mismo cobro y un solo registro por solicitud reintentada. La migración se aplicó solo en Supabase local y los asesores no reportaron advertencias.
+- Pasaron `npm test` (141), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Próximo trabajo: vista de Inicio con ventas abiertas, últimas ventas y productos a reponer, usando las consultas existentes y los permisos de cada cuenta. Cotejar otras etiquetas cuando haya muestras. El flujo fiscal y la política de respaldo siguen pendientes para operar con datos reales.
+
+### Checkpoint 41 — PLU independiente y carga inicial de stock (2026-12-03).
 
 - Productos muestra **PLU de balanza** al elegir Kilogramo. El campo es opcional, admite de uno a cinco dígitos, conserva un código interno independiente y rechaza duplicados. La migración conservó las asociaciones anteriores en Supabase local.
 - Chrome a 1366 y 390 px confirmó alta, reapertura y carga en Caja de una etiqueta sintética de 300 g. Después, **Stock → Carga inicial** guardó 7 unidades y 2,375 kg en dos productos sintéticos, con un movimiento por ficha y sin registrar compras ni cobros. Las fichas de prueba quedaron en el piloto local.
@@ -238,7 +246,7 @@ Checkpoint 41 — PLU independiente y carga inicial de stock (2026-12-03).
 
 ## Próximo trabajo
 
-- Cotejar variantes de etiquetas de balanza cuando haya muestras adicionales. Quedan pendientes los artículos de importe variable y el flujo fiscal.
+- Implementar Inicio con las ventas abiertas, las ventas recientes y los productos a reponer según los permisos vigentes. Cotejar variantes de etiquetas de balanza cuando haya muestras adicionales. Queda pendiente el flujo fiscal.
 
 ## Bloqueos
 
@@ -247,7 +255,7 @@ Checkpoint 41 — PLU independiente y carga inicial de stock (2026-12-03).
 ## Decisiones que requieren intervención humana
 
 - Habilitar ventas reales en la web requiere definir la integración con el flujo fiscal autorizado del POS. Este checkpoint habilita únicamente ventas de prueba con productos `TEST-*`.
-- Definir los permisos para ingresar importes variables y los responsables que deben ver borradores ajenos si se requiere compartirlos.
+- Definir los responsables que deben ver borradores ajenos si se requiere compartirlos entre cuentas. El ingreso de importes variables en la sesión de Caja compartida se confirmó para los tres dueños.
 - Para habilitar el piloto de balanza, confirmar con el equipo del negocio qué formatos emite, cómo representa importes con centavos y qué debe hacer Caja si el importe impreso difiere del precio vigente. La integración de prueba solo agrega etiquetas cuyo importe coincide.
 - Definir la política de respaldo, retención y restauración de Supabase del POS antes de incorporar datos operativos.
 - Siguen pendientes las decisiones fiscales, contables, de hardware, impresión y credenciales reales.

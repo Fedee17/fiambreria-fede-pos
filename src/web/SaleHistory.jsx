@@ -17,9 +17,9 @@ function SaleHistoryEntry({ sale }) {
       </summary>
       <h3>Productos</h3>
       <ul>
-        {sale.items.map((item) => <li key={item.code}>
-          <strong>{item.name}</strong> · {formatQuantity(item.quantity_milli)} {item.unit_type === "kg" ? "kg" : "u."}
-          <small>{item.code} · Precio {formatMoney(item.price_cents)} · Importe {formatMoney(item.subtotal_cents)}</small>
+        {sale.items.map((item, index) => <li key={`${item.code}-${index}`}>
+          <strong>{item.name}</strong>{item.unit_type !== "variable" && <> · {formatQuantity(item.quantity_milli)} {item.unit_type === "kg" ? "kg" : "u."}</>}
+          <small>{item.code}{item.unit_type !== "variable" && <> · Precio {formatMoney(item.price_cents)}</>} · Importe {formatMoney(item.subtotal_cents)}</small>
         </li>)}
       </ul>
       <h3>Pagos</h3>

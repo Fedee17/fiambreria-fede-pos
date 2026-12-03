@@ -1,17 +1,18 @@
 import { useRef, useState } from "react";
 import { Barcode } from "@phosphor-icons/react";
-import { exactScanProduct, formatMoney, formatQuantity, inferScaleQuantity, matchProducts, scanProduct } from "./checkoutModel.js";
+import { exactScanProduct, formatMoney, formatQuantity, inferScaleQuantity, matchProducts, parseVariableAmount, scanProduct } from "./checkoutModel.js";
 import { readScaleLabel, scaleProduct } from "./scaleLabel.js";
-import { ScaleLabelForm } from "./ScaleLabelForm.jsx";
+import { TicketInputForm } from "./TicketInputForm.jsx";
 import { useBarcodeReader } from "./useBarcodeReader.js";
 
 const resultLimit = 12;
 const retailBarcode = /^(?:\d{8}|\d{12,14})$/;
 
-export function Catalog({ products, loading, error, disabled, readerActive, onAdd, onAddScale, draftId, onRefresh, searchRef }) {
+export function Catalog({ products, loading, error, disabled, readerActive, onAdd, onAddScale, onAddVariable, draftId, onRefresh, searchRef }) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [scale, setScale] = useState(null);
+  const [variable, setVariable] = useState(null);
   const [scanError, setScanError] = useState("");
   const label = scale?.draftId === draftId ? scale : null;
   const resultList = useRef(null);
@@ -20,11 +21,12 @@ export function Catalog({ products, loading, error, disabled, readerActive, onAd
   const activeResult = query.trim() && !loading && !error ? matches[selectedIndex] : null;
 
   function add(product) {
-    onAdd(product);
+    if (product.unit_type === "variable") setVariable(product);
+    else onAdd(product);
     setQuery("");
     setActiveIndex(0);
     setScanError("");
-    searchRef.current?.focus();
+    if (product.unit_type !== "variable") searchRef.current?.focus();
   }
 
   function addCode(code) {
@@ -57,7 +59,7 @@ export function Catalog({ products, loading, error, disabled, readerActive, onAd
   }
 
   useBarcodeReader({
-    enabled: readerActive && !disabled && !loading && !error && !label,
+    enabled: readerActive && !disabled && !loading && !error && !label && !variable,
     searchRef,
     onRead: (code, { inSearch }) => {
       if (addCode(code)) return true;
@@ -72,13 +74,18 @@ export function Catalog({ products, loading, error, disabled, readerActive, onAd
 
   function submit(event) {
     event.preventDefault();
-    if (disabled || loading || error || label || addCode(query)) return;
+    if (disabled || loading || error || label || variable || addCode(query)) return;
     const match = scanProduct(matches, query, selectedIndex);
     if (match) add(match);
   }
 
   function closeLabel() {
     setScale(null);
+    searchRef.current?.focus();
+  }
+
+  function closeVariable() {
+    setVariable(null);
     searchRef.current?.focus();
   }
 
@@ -101,6 +108,7 @@ export function Catalog({ products, loading, error, disabled, readerActive, onAd
             value={query} onKeyDown={moveSelection} onChange={(event) => {
               setQuery(event.target.value);
               setScale(null);
+              setVariable(null);
               setScanError("");
               setActiveIndex(0);
             }}
@@ -109,7 +117,13 @@ export function Catalog({ products, loading, error, disabled, readerActive, onAd
       </form>
       <p className="cashier-scan-help" id="cashier-scan-help">Escaneá directo al ticket o buscá por código o nombre.</p>
       {scanError && <p className="web-error" role="alert">{scanError}</p>}
-      {label && <ScaleLabelForm key={label.draftId} {...label} disabled={disabled || loading || !!error}
+      {variable && <TicketInputForm product={variable} label="Importe en pesos" title="Ingresar importe"
+        cancelLabel="Cancelar" disabled={disabled || loading || !!error} onCancel={closeVariable}
+        onConfirm={(value) => {
+          onAddVariable(variable, parseVariableAmount(value));
+          closeVariable();
+        }} />}
+      {label && <TicketInputForm key={label.draftId} {...label} disabled={disabled || loading || !!error}
         onCancel={closeLabel} onConfirm={(weight) => {
           const product = scaleProduct(products, label.plu);
           if (product.id !== label.product.id) throw new Error("Cambió el producto asociado. Cancelá y escaneá de nuevo.");
@@ -134,10 +148,10 @@ export function Catalog({ products, loading, error, disabled, readerActive, onAd
                   <strong>{product.name}</strong>
                   <small>{product.code}{product.stock_milli == null ? "" : ` · Stock ${formatQuantity(product.stock_milli)}`}</small>
                 </span>
-                <span className="web-product-price">
+                {product.unit_type === "variable" ? <span className="web-product-price">Importe variable</span> : <span className="web-product-price">
                   <strong>{formatMoney(product.price_cents)}</strong>
                   <small>por {product.unit_type === "kg" ? "kg" : "unidad"}</small>
-                </span>
+                </span>}
               </button>
             </li>
           ))}
