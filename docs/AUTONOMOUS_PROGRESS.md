@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 34 — Recuperación de Caja al cerrar el navegador (2026-12-03).
+Checkpoint 35 — Lectura de etiquetas de balanza en Caja de prueba (2026-12-03).
+
+- Una muestra de la balanza permitió identificar el PLU y el importe total en el código. El peso neto figura impreso en la etiqueta. La prueba admite el formato de 13 dígitos con prefijo 2, cinco dígitos de PLU, seis de importe en pesos enteros y dígito verificador. La distribución de los dígitos se cotejó con el lector sintético del escritorio.
+- Caja busca un producto por kilo con código interno `TEST-PLU-xxxxx` y solicita el peso impreso. Si el importe no coincide con el precio vigente y el peso, la etiqueta queda fuera del ticket. Los códigos de catálogo exactos mantienen prioridad.
+- En Chrome a 1366 y 390 px se verificaron código inválido, PLU sin asociación, rechazo por importe, foco y dos etiquetas iguales que sumaron 0,600 kg y $ 480,00. La prueba llegó a la revisión de cobro con Supabase local y datos sintéticos.
+- Pasaron `npm test` (133), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+
+### Checkpoint 34 — Recuperación de Caja al cerrar el navegador (2026-12-03).
 
 - Caja guarda las ventas abiertas por perfil de navegador, origen y cuenta. Al volver recupera dueño, referencia, productos y cantidades. Si hay otra pestaña operando la misma Caja, la nueva espera y toma el control al cerrarla. Los datos previos de la pestaña activa se recuperan al actualizar.
 - La solicitud de cobro se guarda antes de enviarla. Caja recupera la misma solicitud después de un cierre y retira el borrador confirmado antes de liberar el cobro pendiente. El guardado depende de que se conserven los datos del sitio en el navegador.
@@ -188,7 +195,7 @@ Checkpoint 34 — Recuperación de Caja al cerrar el navegador (2026-12-03).
 
 ## Próximo trabajo
 
-- Continuar con la lectura de etiquetas de balanza después de confirmar su formato. Quedan pendientes los artículos de importe variable y el flujo fiscal.
+- Cotejar el escaneo físico y variantes de etiquetas de balanza. Quedan pendientes los artículos de importe variable y el flujo fiscal.
 
 ## Bloqueos
 
@@ -198,6 +205,6 @@ Checkpoint 34 — Recuperación de Caja al cerrar el navegador (2026-12-03).
 
 - Habilitar ventas reales en la web requiere definir la integración con el flujo fiscal autorizado del POS. Este checkpoint habilita únicamente ventas de prueba con productos `TEST-*`.
 - Definir los permisos para ingresar importes variables y los responsables que deben ver borradores ajenos si se requiere compartirlos.
-- Confirmar el formato de etiquetas de la balanza del negocio con una muestra de prueba. El escritorio solo reconoce una etiqueta sintética para un PLU de prueba.
+- Para habilitar el piloto de balanza, confirmar con el equipo del negocio qué formatos emite, cómo representa importes con centavos y qué debe hacer Caja si el importe impreso difiere del precio vigente. La integración de prueba solo agrega etiquetas cuyo importe coincide.
 - Definir la política de respaldo, retención y restauración de Supabase del POS antes de incorporar datos operativos.
 - Siguen pendientes las decisiones fiscales, contables, de hardware, impresión y credenciales reales.

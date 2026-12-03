@@ -8,7 +8,7 @@ import { SaleHistory } from "./SaleHistory.jsx";
 import { SaleTicket } from "./SaleTicket.jsx";
 import { defaultPaymentDraft, PaymentModal } from "../PaymentModal.jsx";
 import {
-  checkoutRequest, formatMoney, formatQuantity, ticketItem, ticketSubtotal,
+  checkoutRequest, formatMoney, formatQuantity, scaleTicketQuantity, ticketItem, ticketSubtotal,
 } from "./checkoutModel.js";
 import { getProducts } from "./supabase.js";
 import { useCheckout } from "./useCheckout.js";
@@ -116,7 +116,7 @@ export function Cashier({ client, keys, signal, visible }) {
     setAcknowledged(false);
     setReceipt(null);
     checkout.clearError();
-    sales.change((state) => ({
+    return sales.change((state) => ({
       ...state, active: { ...state.active, rows: typeof nextRows === "function" ? nextRows(state.active.rows) : nextRows },
     }));
   }
@@ -172,17 +172,28 @@ export function Cashier({ client, keys, signal, visible }) {
     return () => window.removeEventListener("keydown", handleShortcut);
   });
 
-  function add(product) {
+  function add(product, scaleQuantity) {
     const isWeight = product.unit_type === "kg";
-    setQuantityFocus(isWeight ? product.id : null);
-    editTicket((previous) => {
+    setQuantityFocus(isWeight && scaleQuantity == null ? product.id : null);
+    return editTicket((previous) => {
       if (previous.some((row) => row.id === product.id)) {
+        if (scaleQuantity != null) {
+          return previous.map((row) => row.id === product.id ? { ...row, quantity: scaleQuantity } : row);
+        }
         if (isWeight) return previous;
         return previous.map((row) => row.id === product.id
           ? { ...row, quantity: /^\d+$/.test(row.quantity) ? String(BigInt(row.quantity) + 1n) : "1" } : row);
       }
-      return [...previous, { id: product.id, name: product.name, unitType: product.unit_type, quantity: isWeight ? "" : "1" }];
+      return [...previous, {
+        id: product.id, name: product.name, unitType: product.unit_type, quantity: scaleQuantity ?? (isWeight ? "" : "1"),
+      }];
     });
+  }
+
+  function addScale(product, weight, amountCents) {
+    const previous = rows.find(({ id }) => id === product.id);
+    const quantity = scaleTicketQuantity(product, weight, amountCents, previous?.quantity);
+    if (!add(product, quantity)) throw new Error("No se pudo guardar la etiqueta en el ticket.");
   }
 
   async function signOut() {
@@ -234,7 +245,7 @@ export function Cashier({ client, keys, signal, visible }) {
       <div className="web-cashier">
         <div className="web-sale">
           <Catalog {...catalog} disabled={locked || sales.error}
-            onAdd={add} onRefresh={refresh} searchRef={searchRef} />
+            onAdd={add} onAddScale={addScale} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} />
           <SaleTicket sale={sales.active} lines={lines} quantityFocus={quantityFocus} disabled={locked || sales.error} storageError={sales.error}
             updateReference={(value) => sales.change((state) => ({ ...state, active: { ...state.active, reference: value } }))}
             update={(id, quantity) => { setQuantityFocus(null); editTicket(rows.map((row) => row.id === id ? { ...row, quantity } : row)); }}

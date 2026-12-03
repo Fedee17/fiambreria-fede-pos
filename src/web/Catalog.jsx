@@ -1,12 +1,17 @@
 import { useRef, useState } from "react";
 import { Barcode } from "@phosphor-icons/react";
-import { formatMoney, formatQuantity, matchProducts, scanProduct } from "./checkoutModel.js";
+import { exactScanProduct, formatMoney, formatQuantity, matchProducts, scanProduct } from "./checkoutModel.js";
+import { readScaleLabel, scaleProduct } from "./scaleLabel.js";
+import { ScaleLabelForm } from "./ScaleLabelForm.jsx";
 
 const resultLimit = 12;
 
-export function Catalog({ products, loading, error, disabled, onAdd, onRefresh, searchRef }) {
+export function Catalog({ products, loading, error, disabled, onAdd, onAddScale, draftId, onRefresh, searchRef }) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
+  const [scale, setScale] = useState(null);
+  const [scanError, setScanError] = useState("");
+  const label = scale?.draftId === draftId ? scale : null;
   const resultList = useRef(null);
   const matches = matchProducts(products, query);
   const selectedIndex = Math.min(activeIndex, resultLimit - 1, matches.length - 1);
@@ -16,13 +21,35 @@ export function Catalog({ products, loading, error, disabled, onAdd, onRefresh, 
     onAdd(product);
     setQuery("");
     setActiveIndex(0);
+    setScanError("");
     searchRef.current?.focus();
   }
 
   function submit(event) {
     event.preventDefault();
+    if (disabled || loading || error || label) return;
+    const exact = exactScanProduct(matches, query);
+    if (exact) return add(exact);
+    try {
+      const result = readScaleLabel(query);
+      if (result) {
+        const product = scaleProduct(products, result.plu);
+        setScale({ ...result, product, draftId });
+        setQuery("");
+        setScanError("");
+        return;
+      }
+    } catch (failure) {
+      setScanError(failure.message);
+      return;
+    }
     const match = scanProduct(matches, query, selectedIndex);
     if (match) add(match);
+  }
+
+  function closeLabel() {
+    setScale(null);
+    searchRef.current?.focus();
   }
 
   function moveSelection(event) {
@@ -41,17 +68,30 @@ export function Catalog({ products, loading, error, disabled, onAdd, onRefresh, 
             aria-label="Nombre, código o código de barras" aria-describedby="cashier-scan-help"
             aria-controls={activeResult ? "cashier-search-results" : undefined}
             aria-activedescendant={activeResult ? `cashier-product-${activeResult.id}` : undefined}
-            value={query} onKeyDown={moveSelection} onChange={(event) => { setQuery(event.target.value); setActiveIndex(0); }}
+            value={query} onKeyDown={moveSelection} onChange={(event) => {
+              setQuery(event.target.value);
+              setScale(null);
+              setScanError("");
+              setActiveIndex(0);
+            }}
             autoComplete="off" placeholder="Código, barras o nombre del producto" disabled={loading || disabled || !!error} />
         <kbd>Enter</kbd>
       </form>
       <p className="cashier-scan-help" id="cashier-scan-help">Escaneá, ingresá código interno o escribí parte del nombre.</p>
+      {scanError && <p className="web-error" role="alert">{scanError}</p>}
+      {label && <ScaleLabelForm key={label.draftId} {...label} disabled={disabled || loading || !!error}
+        onCancel={closeLabel} onConfirm={(weight) => {
+          const product = scaleProduct(products, label.plu);
+          if (product.id !== label.product.id) throw new Error("Cambió el producto asociado. Cancelá y escaneá de nuevo.");
+          onAddScale(product, weight, label.amountCents);
+          closeLabel();
+        }} />}
       {loading ? <p className="web-muted" role="status">Buscando productos…</p>
         : error ? <div className="cashier-search-error">
           <p className="web-error" role="alert">{error}</p>
           <button type="button" className="web-quiet" onClick={onRefresh} disabled={disabled}>Actualizar</button>
         </div>
-        : !matches.length ? <p className="web-muted" role="status">
+        : !matches.length && !scanError ? <p className="web-muted" role="status">
           {query.trim() ? "Sin coincidencias. Probá con otro nombre o código." : "No hay productos de prueba disponibles para esta cuenta."}
         </p>
         : query.trim() && <ul className="web-products web-search-results" id="cashier-search-results"

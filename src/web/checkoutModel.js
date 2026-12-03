@@ -21,11 +21,14 @@ export function matchProducts(products, query) {
     .some((value) => value && normalizeSearch(value).includes(term)));
 }
 
+export function exactScanProduct(matches, query) {
+  const term = normalizeSearch(query);
+  return term ? matches.find((product) => [product.code, product.barcode]
+    .some((value) => value && normalizeSearch(value) === term)) : undefined;
+}
+
 export function scanProduct(matches, query, activeIndex = 0) {
-  if (!query.trim()) return null;
-  return matches.find((product) => [product.code, product.barcode]
-    .some((value) => value && normalizeSearch(value) === normalizeSearch(query)))
-    ?? matches[activeIndex] ?? null;
+  return query.trim() ? exactScanProduct(matches, query) ?? matches[activeIndex] ?? null : null;
 }
 
 export function ticketItem(product, quantity) {
@@ -44,6 +47,22 @@ export function ticketItem(product, quantity) {
 
 export function ticketSubtotal(items) {
   return sumSafeIntegers(items.map((item) => item.subtotal), "Subtotal");
+}
+
+export function scaleTicketQuantity(product, quantity, amountCents, previousQuantity) {
+  const item = ticketItem(product, quantity);
+  if (item.subtotal !== amountCents) {
+    throw new Error("El importe de la etiqueta no coincide con el peso y el precio vigente.");
+  }
+  if (previousQuantity == null) return quantity;
+
+  const previous = ticketItem(product, previousQuantity);
+  const combined = BigInt(sumSafeIntegers([previous.milli, item.milli], "Peso total"));
+  const nextQuantity = `${combined / 1000n},${String(combined % 1000n).padStart(3, "0")}`;
+  if (ticketItem(product, nextQuantity).subtotal !== ticketSubtotal([previous, item])) {
+    throw new Error("El importe no coincide al sumar ambos pesos. Cargá esta etiqueta en otra venta.");
+  }
+  return nextQuantity;
 }
 
 export function stepTicketQuantity(milli, unitType, direction) {

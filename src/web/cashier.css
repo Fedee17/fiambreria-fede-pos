@@ -102,6 +102,10 @@ body:has(.web-nav + .web-cashier-view:not([hidden])) .web-header { display: none
   background: var(--paper);
 }
 .cashier-search-error { display: flex; align-items: center; gap: .625rem; }
+.cashier-scale-label { display: grid; gap: .75rem; margin-top: .625rem; }
+.cashier-scale-label p { margin: 0; }
+.cashier-scale-label label { width: min(100%, 14rem); }
+.cashier-scale-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
 .cashier-ticket { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
 .cashier-ticket-header {
