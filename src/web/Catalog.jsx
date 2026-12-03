@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Barcode } from "@phosphor-icons/react";
 import { exactScanProduct, formatMoney, formatQuantity, inferScaleQuantity, matchProducts, parseVariableAmount, scanProduct } from "./checkoutModel.js";
 import { readScaleLabel, scaleProduct } from "./scaleLabel.js";
@@ -8,8 +8,9 @@ import { useBarcodeReader } from "./useBarcodeReader.js";
 const resultLimit = 12;
 const retailBarcode = /^(?:\d{8}|\d{12,14})$/;
 
-export function Catalog({ products, loading, error, disabled, readerActive, onAdd, onAddScale, onAddVariable, draftId, onRefresh, searchRef }) {
+export function Catalog({ products, loading, updating, error, updateError, disabled, readerActive, onAdd, onAddScale, onAddVariable, draftId, onRefresh, searchRef }) {
   const [query, setQuery] = useState("");
+  const [rechecked, setRechecked] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
   const [scale, setScale] = useState(null);
   const [variable, setVariable] = useState(null);
@@ -19,12 +20,28 @@ export function Catalog({ products, loading, error, disabled, readerActive, onAd
   const matches = matchProducts(products, query);
   const selectedIndex = Math.min(activeIndex, resultLimit - 1, matches.length - 1);
   const activeResult = query.trim() && !loading && !error ? matches[selectedIndex] : null;
+  const missing = !!query.trim() && matches.length === 0 && !scanError;
+  const shouldRecheck = missing && !rechecked && readerActive && !disabled && !loading && !updating && !error;
+
+  useEffect(() => {
+    if (!shouldRecheck) return;
+    const timer = window.setTimeout(() => {
+      setRechecked(true);
+      void onRefresh({ background: true });
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [query, shouldRecheck, onRefresh]);
+
+  function clearSearch() {
+    setQuery("");
+    setActiveIndex(0);
+    setRechecked(false);
+  }
 
   function add(product) {
     if (product.unit_type === "variable") setVariable(product);
     else onAdd(product);
-    setQuery("");
-    setActiveIndex(0);
+    clearSearch();
     setScanError("");
     if (product.unit_type !== "variable") searchRef.current?.focus();
   }
@@ -39,8 +56,7 @@ export function Catalog({ products, loading, error, disabled, readerActive, onAd
       const result = readScaleLabel(code);
       if (result) {
         const product = scaleProduct(products, result.plu);
-        setQuery("");
-        setActiveIndex(0);
+        clearSearch();
         setScanError("");
         const weight = inferScaleQuantity(product, result.amountCents);
         if (weight) {
@@ -64,8 +80,7 @@ export function Catalog({ products, loading, error, disabled, readerActive, onAd
     onRead: (code, { inSearch }) => {
       if (addCode(code)) return true;
       if (inSearch && !retailBarcode.test(code)) return false;
-      setQuery("");
-      setActiveIndex(0);
+      clearSearch();
       setScanError(`El código ${code} no está en el catálogo de prueba.`);
       searchRef.current?.focus();
       return true;
@@ -107,6 +122,7 @@ export function Catalog({ products, loading, error, disabled, readerActive, onAd
             aria-activedescendant={activeResult ? `cashier-product-${activeResult.id}` : undefined}
             value={query} onKeyDown={moveSelection} onChange={(event) => {
               setQuery(event.target.value);
+              if (!event.target.value.trim() || matches.length) setRechecked(false);
               setScale(null);
               setVariable(null);
               setScanError("");
@@ -133,11 +149,13 @@ export function Catalog({ products, loading, error, disabled, readerActive, onAd
       {loading ? <p className="web-muted" role="status">Buscando productos…</p>
         : error ? <div className="cashier-search-error">
           <p className="web-error" role="alert">{error}</p>
-          <button type="button" className="web-quiet" onClick={onRefresh} disabled={disabled}>Actualizar</button>
+          <button type="button" className="web-quiet" onClick={() => onRefresh()} disabled={disabled}>Actualizar</button>
         </div>
-        : !matches.length && !scanError ? <p className="web-muted" role="status">
-          {query.trim() ? "Sin coincidencias. Probá con otro nombre o código." : "No hay productos de prueba disponibles para esta cuenta."}
+        : missing ? <p className="web-muted" role="status">
+          {shouldRecheck || updating ? "Buscando productos…"
+            : updateError || "Sin coincidencias. Probá con otro nombre o código."}
         </p>
+        : !matches.length && !scanError ? <p className="web-muted" role="status">No hay productos de prueba disponibles para esta cuenta.</p>
         : query.trim() && <ul className="web-products web-search-results" id="cashier-search-results"
           ref={resultList} role="listbox" aria-label="Resultados de búsqueda">
           {matches.slice(0, resultLimit).map((product) => (

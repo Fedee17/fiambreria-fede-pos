@@ -64,18 +64,23 @@ export function Cashier({ client, keys, signal, visible }) {
     }
   }, [sales.active.id]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async ({ background = false } = {}) => {
     catalogRequest.current?.abort();
     const controller = new AbortController();
     catalogRequest.current = controller;
-    setAcknowledged(false);
-    setCatalog((previous) => ({ ...previous, loading: true, error: "" }));
+    if (!background) setAcknowledged(false);
+    setCatalog((previous) => ({ ...previous, loading: !background, updating: background, error: "", updateError: "" }));
     try {
       const products = await getProducts(client, controller.signal);
-      if (!controller.signal.aborted) setCatalog({ products, loading: false, error: "" });
+      if (!controller.signal.aborted) {
+        setAcknowledged(false);
+        setCatalog({ products, loading: false, error: "" });
+      }
     } catch {
       if (!controller.signal.aborted) setCatalog((previous) => ({
-        ...previous, loading: false, error: "No se pudo cargar el catálogo. Volvé a actualizar.",
+        ...previous, loading: false, updating: false,
+        ...(background ? { updateError: "No se pudo actualizar el catálogo." }
+          : { error: "No se pudo cargar el catálogo. Volvé a actualizar." }),
       }));
     }
   }, [client]);
@@ -102,7 +107,7 @@ export function Cashier({ client, keys, signal, visible }) {
       setQuantityFocus(null);
       void refresh();
     },
-    onRejected: refresh,
+    onRejected: () => refresh(),
   });
   const locked = !!checkout.pending || checkout.busy;
 
@@ -315,7 +320,8 @@ export function Cashier({ client, keys, signal, visible }) {
         <span>Dueño activo: {ownerName(ownerSlot)}</span>
         {!catalog.loading && !catalog.error && <span>Productos: {catalog.products.length}</span>}
         {!sales.error && <span>Guardado automático activo</span>}
-        <button type="button" className="web-remove" onClick={refresh} disabled={locked || catalog.loading}>Actualizar catálogo</button>
+        <button type="button" className="web-remove" onClick={() => refresh()}
+          disabled={locked || catalog.loading || catalog.updating}>Actualizar catálogo</button>
       </footer>
       {historyOpen && <SaleHistory client={client} onClose={() => setHistoryOpen(false)} />}
       {paymentOpen && <div className="web-payment-layer">

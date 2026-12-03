@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  checkoutRequest, formatMoney, matchProducts, parseVariableAmount, scanProduct, stepTicketQuantity, ticketItem, ticketSubtotal,
+  checkoutRequest, exactScanProduct, formatMoney, matchProducts, parseVariableAmount, scanProduct, stepTicketQuantity, ticketItem, ticketSubtotal,
 } from "../src/web/checkoutModel.js";
 import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
 import { catalogDraft, catalogPayload, productCategoryOptions } from "../src/web/catalogModel.js";
@@ -61,6 +61,15 @@ test("Caja encuentra nombres sin diferencias de acento y prioriza código exacto
   assert.equal(scanProduct([unit, weight], "test", 1), weight);
   assert.equal(scanProduct([unit, weight], "test-bar-01", 1), unit);
   assert.equal(scanProduct([unit], " "), null);
+});
+
+test("Caja encuentra un artículo de importe variable por nombre parcial y el lector requiere su código", () => {
+  const variable = { ...unit, code: "TEST-CP42-VARIOS", barcode: null, name: "TEST-CP42 Varios", unit_type: "variable" };
+  const products = [unit, weight, variable];
+  assert.deepEqual(matchProducts(products, "varios"), [variable]);
+  assert.equal(scanProduct(matchProducts(products, "VÁRIOS"), "VÁRIOS"), variable);
+  assert.equal(exactScanProduct(products, "varios"), undefined);
+  assert.equal(exactScanProduct(products, variable.code), variable);
 });
 
 test("Caja calcula unidad y peso con half-up y detecta stock insuficiente", () => {

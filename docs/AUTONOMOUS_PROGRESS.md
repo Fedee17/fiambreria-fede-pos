@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 42 — Artículos de importe variable para los tres dueños (2026-12-03).
+Checkpoint 43 — Búsqueda de Caja con catálogo desactualizado (2026-12-03).
+
+- Si una búsqueda manual no tiene coincidencias, Caja vuelve a consultar el catálogo después de una pausa breve. Mantiene el texto y el foco, limita la consulta automática cuando la búsqueda sigue sin resultados y conserva la actualización manual.
+- En Chrome a 1366 y 390 px se probó buscar «varios», elegir la ficha de importe variable y entrar por su código exacto. La prueba reprodujo una carga anterior que omitía la ficha y verificó que la búsqueda la recupera sin confirmar cobros.
+- Pasaron `npm test` (142), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Próximo trabajo: vista de Inicio con ventas abiertas, últimas ventas y productos a reponer según los permisos vigentes. Siguen pendientes las muestras de otros formatos de balanza, el flujo fiscal y la política de respaldo.
+
+### Checkpoint 42 — Artículos de importe variable para los tres dueños (2026-12-03).
 
 - Productos permite configurar **Importe variable**. Fede, María y Juan pueden elegir el artículo en Caja, completar un solo monto y agregarlo al ticket. Cada carga conserva su propio renglón. Se excluye este tipo de Compras y no se generan movimientos de stock por esos renglones.
 - Chrome a 1366 y 390 px verificó la ficha, el rechazo de un monto cero, el retorno al buscador, la carga para los tres dueños y la recuperación de dos importes al reabrir Caja. La prueba llegó a la revisión del cobro. La ficha sintética quedó disponible en el piloto local.
