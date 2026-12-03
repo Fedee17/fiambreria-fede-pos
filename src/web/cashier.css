@@ -60,7 +60,7 @@ body:has(.web-nav + .web-cashier-view:not([hidden])) .web-header { display: none
 
 .cashier-workspace .web-cashier { padding: 1rem var(--cashier-gutter); gap: clamp(1rem, 1.65vw, 1.625rem); }
 .cashier-workspace .web-sale { gap: .75rem; }
-.cashier-search { position: relative; min-width: 0; }
+.cashier-search { min-width: 0; }
 .cashier-scan-form {
   display: flex;
   align-items: center;
@@ -93,10 +93,7 @@ body:has(.web-nav + .web-cashier-view:not([hidden])) .web-header { display: none
 }
 .cashier-scan-help { margin-top: .375rem; color: var(--muted); font-size: .875rem; }
 .cashier-search .web-search-results {
-  position: absolute;
-  inset: calc(100% - .25rem) 0 auto;
-  z-index: 2;
-  margin: 0;
+  margin: .5rem 0 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   background: var(--paper);
@@ -128,6 +125,7 @@ body:has(.web-nav + .web-cashier-view:not([hidden])) .web-header { display: none
 .cashier-table tr > :first-child { padding-inline-start: 1.25rem; }
 .cashier-table td:nth-child(4), .cashier-table th:nth-child(4),
 .cashier-table td:nth-child(5), .cashier-table th:nth-child(5) { text-align: right; font-variant-numeric: tabular-nums; }
+.cashier-table .cashier-money { white-space: nowrap; }
 .cashier-table thead { color: var(--muted); background: var(--canvas); }
 .cashier-table small { display: block; font-weight: 400; }
 .cashier-workspace .web-ticket-quantity { width: min(100%, 10rem); }
@@ -194,6 +192,7 @@ body:has(.web-nav + .web-cashier-view:not([hidden])) .web-header { display: none
   .cashier-owner-row .owner-switch svg { width: 1rem; flex: none; }
   .cashier-scan-form svg { width: 1.5rem; }
   .cashier-scan-form kbd { display: none; }
+  .cashier-search .web-search-results { max-height: 10rem; }
   .cashier-ticket-header { padding-inline: .75rem; }
   .cashier-ticket-body:has(tbody tr) { min-height: 0; }
   .cashier-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

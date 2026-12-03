@@ -49,8 +49,11 @@ export function SaleTicket({ sale, lines, update, remove, quantityFocus, disable
                 </th>
                 <td>{line.unitType === "variable" ? "—" : <TicketQuantity line={line} update={update} remove={remove}
                   focus={quantityFocus === line.id} disabled={disabled} />}</td>
-                <td>{line.item && line.unitType !== "variable" ? `${formatMoney(line.item.product.price_cents)}${line.unitType === "kg" ? " / kg" : ""}` : "—"}</td>
-                <td><strong>{line.item ? formatMoney(line.item.subtotal) : "—"}</strong></td>
+                <td>{line.item && line.unitType !== "variable" ? <>
+                  <span className="cashier-money">{formatMoney(line.item.product.price_cents)}</span>
+                  {line.unitType === "kg" && <small className="web-muted">por kg</small>}
+                </> : "—"}</td>
+                <td><strong className="cashier-money">{line.item ? formatMoney(line.item.subtotal) : "—"}</strong></td>
                 <td><button type="button" className="web-remove cashier-icon-button" aria-label={`Quitar ${line.name}`}
                   disabled={disabled} onClick={() => remove(line.id)}><Trash size={18} aria-hidden="true" /></button></td>
               </tr>

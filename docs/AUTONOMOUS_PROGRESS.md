@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 43 — Búsqueda de Caja con catálogo desactualizado (2026-12-03).
+Checkpoint 44 — Resultados e importes legibles en Caja (2026-12-03).
+
+- La lista aparece debajo de la ayuda del buscador y deja su espacio antes del ticket. En móvil conserva una altura acotada y permite desplazarse dentro de la lista. Los precios y subtotales del ticket mantienen el importe completo en una línea. Los productos por kilo muestran la unidad debajo del precio.
+- En Chrome a 1366, 1093, 911 y 390 px se comprobaron la separación de los bloques, la ausencia de desborde horizontal, los importes completos y la selección con flechas y Enter. Se usó un catálogo sintético y el flujo terminó en el borrador.
+- Pasaron `npm test` (142), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Próximo trabajo: vista de Inicio con ventas abiertas, últimas ventas y productos a reponer según los permisos vigentes. Siguen pendientes las muestras de otros formatos de balanza, el flujo fiscal y la política de respaldo.
+
+### Checkpoint 43 — Búsqueda de Caja con catálogo desactualizado (2026-12-03).
 
 - Si una búsqueda manual no tiene coincidencias, Caja vuelve a consultar el catálogo después de una pausa breve. Mantiene el texto y el foco, limita la consulta automática cuando la búsqueda sigue sin resultados y conserva la actualización manual.
 - En Chrome a 1366 y 390 px se probó buscar «varios», elegir la ficha de importe variable y entrar por su código exacto. La prueba reprodujo una carga anterior que omitía la ficha y verificó que la búsqueda la recupera sin confirmar cobros.
