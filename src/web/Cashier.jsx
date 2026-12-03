@@ -244,10 +244,9 @@ export function Cashier({ client, keys, signal, visible }) {
       {authError && <p className="web-error" role="alert">{authError}</p>}
       <div className="web-cashier">
         <div className="web-sale">
-          <Catalog {...catalog} disabled={locked || sales.error}
+          <Catalog {...catalog} disabled={locked || sales.error} readerActive={visible && !paymentOpen && !historyOpen}
             onAdd={add} onAddScale={addScale} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} />
           <SaleTicket sale={sales.active} lines={lines} quantityFocus={quantityFocus} disabled={locked || sales.error} storageError={sales.error}
-            updateReference={(value) => sales.change((state) => ({ ...state, active: { ...state.active, reference: value } }))}
             update={(id, quantity) => { setQuantityFocus(null); editTicket(rows.map((row) => row.id === id ? { ...row, quantity } : row)); }}
             remove={(id) => { setQuantityFocus(null); editTicket(rows.filter((row) => row.id !== id)); }} />
         </div>
@@ -261,7 +260,6 @@ export function Cashier({ client, keys, signal, visible }) {
             <strong>Venta de prueba registrada</strong>
             <span>Total {formatMoney(receipt.total_cents)}{receipt.change_cents != null
               ? ` · Vuelto ${formatMoney(receipt.change_cents)}` : ""}</span>
-            {receipt.reference && <small>Referencia {receipt.reference}</small>}
             {receipt.owner_slot && <small>Dueño: {ownerName(receipt.owner_slot)}</small>}
             <small>{receipt.sale_number ? `Venta ${saleNumber({ number: receipt.sale_number })}` : `Operación ${receipt.id}`}</small>
           </div>}

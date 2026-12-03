@@ -18,11 +18,10 @@ export function OpenSales({ active, parked, totalFor, onResume, onDiscard, disab
           return (
             <li key={draft.id} className={current ? "cashier-sale-current" : undefined}>
               <button type="button" className="cashier-sale-select" aria-current={current ? "true" : undefined}
-                aria-label={`${current ? "Venta actual" : "Retomar venta"} ${number}${draft.reference ? ` · ${draft.reference}` : ""}`}
+                aria-label={`${current ? "Venta actual" : "Retomar venta"} ${number}`}
                 disabled={disabled} onClick={() => onResume(draft.id)}>
                 <strong>{number}</strong>
                 <span><User size={16} aria-hidden="true" /> {ownerName(draft.ownerSlot)}</span>
-                {draft.reference && <span>{draft.reference}</span>}
                 <span className="cashier-sale-meta"><span>{saleTime(draft)}</span>
                   <strong>{total == null ? "—" : formatMoney(total)}</strong></span>
               </button>

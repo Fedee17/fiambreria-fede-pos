@@ -1,6 +1,6 @@
 import { CheckCircle, Package, Trash } from "@phosphor-icons/react";
 import { formatMoney, stepTicketQuantity } from "./checkoutModel.js";
-import { saleNumber, saleReferenceLimit } from "./openSales.js";
+import { saleNumber } from "./openSales.js";
 
 function TicketQuantity({ line, update, remove, focus, disabled }) {
   const { id, name, unitType, quantity, item, error } = line;
@@ -23,7 +23,7 @@ function TicketQuantity({ line, update, remove, focus, disabled }) {
   );
 }
 
-export function SaleTicket({ sale, lines, update, remove, updateReference, quantityFocus, disabled, storageError }) {
+export function SaleTicket({ sale, lines, update, remove, quantityFocus, disabled, storageError }) {
   return (
     <section className="cashier-ticket" aria-labelledby="ticket-title">
       <header className="cashier-ticket-header">
@@ -31,10 +31,6 @@ export function SaleTicket({ sale, lines, update, remove, updateReference, quant
           <h2 id="ticket-title">Venta actual</h2>
           <strong>{saleNumber(sale)}</strong>
         </div>
-        <label className="cashier-reference">Referencia
-          <input aria-label="Referencia de la venta" value={sale.reference} maxLength={saleReferenceLimit}
-            placeholder="Cliente, pedido o seña" disabled={disabled} onChange={(event) => updateReference(event.target.value)} />
-        </label>
         {!storageError && <span className="cashier-saved"><CheckCircle size={17} weight="fill" aria-hidden="true" /> Guardado</span>}
       </header>
       {storageError && <p className="web-error cashier-ticket-error" role="alert">No se pueden guardar ventas abiertas en esta pestaña.</p>}

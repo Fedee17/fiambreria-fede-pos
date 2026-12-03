@@ -45,7 +45,9 @@ Al recibir mercadería, ingresá una vez el comprobante, las cantidades y los co
 
 En efectivo simple, el POS calcula el vuelto a partir del dinero recibido. En un pago combinado, calcula el importe base restante a partir del primer importe ingresado y aplica a cada parte las reglas de su medio de pago.
 
-La referencia de la venta es opcional, admite hasta 32 caracteres y se guarda con el cobro confirmado. En Caja, **F2** guarda la venta y abre otra, **F3** lleva a Ventas abiertas y **F4** abre el selector de cobro de la app. Usá **Retomar** para volver a una venta. Los borradores conservan dueño, referencia, productos y cantidades al cerrar y reabrir Caja con el mismo perfil de navegador, dirección y cuenta. Si abrís dos pestañas, la segunda espera a que cierres la que está operando.
+En Caja, **F2** guarda la venta y abre otra, **F3** lleva a Ventas abiertas y **F4** abre el selector de cobro de la app. Seleccioná una venta abierta para retomarla. Los borradores conservan dueño, productos y cantidades al cerrar y reabrir Caja con el mismo perfil de navegador, dirección y cuenta. Las referencias previas siguen disponibles en los datos guardados y se consultan desde el historial de cobros. Si abrís dos pestañas, la segunda espera a que cierres la que está operando.
+
+Escaneá con Caja de prueba en primer plano. La lectura rápida de un lector que funciona como teclado se procesa al recibir Enter o tras una pausa breve. La carga automática requiere un código exacto o una etiqueta de balanza reconocida. Se pausa al editar otro campo, resolver una etiqueta, abrir cobro o historial, o salir de Caja. La búsqueda manual conserva sus sugerencias y se confirma con Enter.
 
 Usá **↑**, **↓** y **Enter** para recorrer y agregar sugerencias. Si ingresás un código exacto, Enter agrega ese producto directamente. Los controles **+** y **−** cambian el ticket en una unidad o 50 g por pulsación.
 

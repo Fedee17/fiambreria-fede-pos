@@ -3,10 +3,11 @@ import { Barcode } from "@phosphor-icons/react";
 import { exactScanProduct, formatMoney, formatQuantity, matchProducts, scanProduct } from "./checkoutModel.js";
 import { readScaleLabel, scaleProduct } from "./scaleLabel.js";
 import { ScaleLabelForm } from "./ScaleLabelForm.jsx";
+import { useBarcodeReader } from "./useBarcodeReader.js";
 
 const resultLimit = 12;
 
-export function Catalog({ products, loading, error, disabled, onAdd, onAddScale, draftId, onRefresh, searchRef }) {
+export function Catalog({ products, loading, error, disabled, readerActive, onAdd, onAddScale, draftId, onRefresh, searchRef }) {
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const [scale, setScale] = useState(null);
@@ -25,24 +26,44 @@ export function Catalog({ products, loading, error, disabled, onAdd, onAddScale,
     searchRef.current?.focus();
   }
 
-  function submit(event) {
-    event.preventDefault();
-    if (disabled || loading || error || label) return;
-    const exact = exactScanProduct(matches, query);
-    if (exact) return add(exact);
+  function addCode(code) {
+    const exact = exactScanProduct(products, code);
+    if (exact) {
+      add(exact);
+      return true;
+    }
     try {
-      const result = readScaleLabel(query);
+      const result = readScaleLabel(code);
       if (result) {
         const product = scaleProduct(products, result.plu);
         setScale({ ...result, product, draftId });
         setQuery("");
         setScanError("");
-        return;
+        return true;
       }
     } catch (failure) {
       setScanError(failure.message);
-      return;
+      return true;
     }
+    return false;
+  }
+
+  useBarcodeReader({
+    enabled: readerActive && !disabled && !loading && !error && !label,
+    searchRef,
+    onRead: (code, { inSearch }) => {
+      if (addCode(code)) return true;
+      if (!inSearch) {
+        setScanError("No se encontró el código escaneado en el catálogo.");
+        searchRef.current?.focus();
+      }
+      return false;
+    },
+  });
+
+  function submit(event) {
+    event.preventDefault();
+    if (disabled || loading || error || label || addCode(query)) return;
     const match = scanProduct(matches, query, selectedIndex);
     if (match) add(match);
   }
@@ -77,7 +98,7 @@ export function Catalog({ products, loading, error, disabled, onAdd, onAddScale,
             autoComplete="off" placeholder="Código, barras o nombre del producto" disabled={loading || disabled || !!error} />
         <kbd>Enter</kbd>
       </form>
-      <p className="cashier-scan-help" id="cashier-scan-help">Escaneá, ingresá código interno o escribí parte del nombre.</p>
+      <p className="cashier-scan-help" id="cashier-scan-help">Escaneá directo al ticket o buscá por código o nombre.</p>
       {scanError && <p className="web-error" role="alert">{scanError}</p>}
       {label && <ScaleLabelForm key={label.draftId} {...label} disabled={disabled || loading || !!error}
         onCancel={closeLabel} onConfirm={(weight) => {

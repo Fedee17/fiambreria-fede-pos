@@ -1,7 +1,5 @@
 import { defaultOwnerSlot, ownerName } from "../data/cashierOwners.js";
 
-export const saleReferenceLimit = 32;
-
 const time = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit" });
 
 export function createDraft(id = crypto.randomUUID(), number = 1, ownerSlot = defaultOwnerSlot) {

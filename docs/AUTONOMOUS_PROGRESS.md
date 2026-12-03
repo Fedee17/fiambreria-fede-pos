@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 35 — Lectura de etiquetas de balanza en Caja de prueba (2026-12-03).
+Checkpoint 36 — Escaneo directo y ticket sin Referencia (2026-12-03).
+
+- Caja de prueba recibe secuencias rápidas del lector sin exigir foco en el buscador. Resuelve el código exacto con Enter o tras una pausa breve. Los formularios de peso, pago e historial no agregan productos por escaneo directo.
+- Se retiró Referencia del ticket, de las ventas abiertas y de la confirmación visible. Se conservan el valor guardado en borradores previos y las referencias históricas.
+- En Chrome a 1366 y 390 px se emularon lecturas seguidas con y sin Enter, etiqueta de balanza, búsqueda manual y pausa en el historial. Se usó el catálogo local de prueba sin confirmar cobros.
+- Pasaron `npm test` (133), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`. Queda validar en mostrador la cadencia y el Enter del lector físico.
+
+### Checkpoint 35 — Lectura de etiquetas de balanza en Caja de prueba (2026-12-03).
 
 - Una muestra de la balanza permitió identificar el PLU y el importe total en el código. El peso neto figura impreso en la etiqueta. La prueba admite el formato de 13 dígitos con prefijo 2, cinco dígitos de PLU, seis de importe en pesos enteros y dígito verificador. La distribución de los dígitos se cotejó con el lector sintético del escritorio.
 - Caja busca un producto por kilo con código interno `TEST-PLU-xxxxx` y solicita el peso impreso. Si el importe no coincide con el precio vigente y el peso, la etiqueta queda fuera del ticket. Los códigos de catálogo exactos mantienen prioridad.

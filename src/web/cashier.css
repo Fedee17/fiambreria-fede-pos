@@ -110,16 +110,15 @@ body:has(.web-nav + .web-cashier-view:not([hidden])) .web-header { display: none
 .cashier-ticket { min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
 .cashier-ticket-header {
   display: grid;
-  grid-template-columns: auto minmax(8rem, 1fr) auto;
+  grid-template-columns: 1fr auto;
   align-items: center;
   gap: clamp(.75rem, 2vw, 2rem);
   padding: .75rem 1.25rem;
   border-bottom: 1px solid var(--line);
 }
-.cashier-ticket-heading, .cashier-reference, .cashier-saved { display: flex; align-items: center; gap: .625rem; }
+.cashier-ticket-heading, .cashier-saved { display: flex; align-items: center; gap: .625rem; }
 .cashier-ticket-heading h2, .cashier-open-sales h2 { text-transform: uppercase; }
 .cashier-ticket-heading strong { color: var(--accent-strong); font-variant-numeric: tabular-nums; }
-.cashier-reference { justify-self: center; width: min(100%, 27rem); }
 .cashier-saved { color: var(--success-ink); font-size: .875rem; }
 .cashier-saved svg { flex: none; }
 .cashier-ticket-error { margin-inline: 1.25rem; }
@@ -182,8 +181,7 @@ body:has(.web-nav + .web-cashier-view:not([hidden])) .web-header { display: none
 }
 
 @media (max-width: 56rem) {
-  .cashier-ticket-header { grid-template-columns: 1fr auto; gap: .5rem; }
-  .cashier-reference { grid-column: 1 / -1; grid-row: 2; justify-self: start; }
+  .cashier-ticket-header { gap: .5rem; }
 }
 
 @media (max-width: 36rem) {
