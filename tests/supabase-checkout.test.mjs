@@ -508,3 +508,63 @@ test("un fallo en el historial de ajuste revierte la existencia y permite repeti
   assert.equal((await submit()).stock_milli, 0);
   assert.deepEqual(await state(), { stock_milli: 0, movements: 1 });
 });
+
+test("El historial encuentra un solo cobro combinado reintentado y conserva sus datos originales", async (t) => {
+  const db = await openDatabase(t);
+  const request = crypto.randomUUID();
+  const history = (actor, search = "", role) => asUser(db, actor, async (tx) =>
+    (await tx.query("select public.pos_test_sale_history($1) as sales", [search])).rows[0].sales, role);
+  const confirm = () => asUser(db, clerk, async (tx) =>
+    (await tx.query("select public.pos_checkout_test_sale_for_owner($1, $2, 4000015, 'cash', 'debit', 500000, null, 'TEST-Pedido %_42', 2::smallint) as receipt",
+      [request, JSON.stringify(order)])).rows[0].receipt);
+
+  await assert.rejects(history("", "", "anon"), { code: "42501" });
+  await assert.rejects(history(stranger), { code: "42501" });
+  assert.deepEqual(await history(clerk), []);
+
+  const receipt = await confirm();
+  assert.deepEqual(await confirm(), receipt);
+  assert.equal((await counts(db)).sales, 1);
+  await db.query("update public.pos_products set name = 'TEST-Nombre nuevo', active = false where id = $1", [unit]);
+  const rows = await history(clerk, "pedido %_");
+  assert.equal(rows.length, 1);
+  const [sale] = rows;
+  assert.equal(sale.id, receipt.id);
+  assert.equal(sale.sale_number, receipt.sale_number);
+  assert.equal(sale.owner_slot, 2);
+  assert.equal(sale.reference, "TEST-Pedido %_42");
+  assert.equal(sale.total_cents, 4000015);
+  assert.equal(sale.change_cents, null);
+  assert.deepEqual(sale.payments, [{ method: "cash", payable_cents: 500000 }, { method: "debit", payable_cents: 3500015 }]);
+  assert.ok(sale.items.some((line) => line.code === "TEST-UNIT" && line.name === "TEST-Queso por unidad" && line.quantity_milli === 1000));
+  assert.deepEqual(await history(clerk, "#" + receipt.sale_number.padStart(4, "0")), rows);
+  assert.deepEqual(await history(clerk, receipt.id), rows);
+  assert.deepEqual(await history(clerk, "TEST-Pedido __"), []);
+  assert.deepEqual(await history(manager), []);
+  await assert.rejects(asUser(db, clerk, (tx) => tx.query("select * from pos_private.sales")), { code: "42501" });
+});
+
+test("El historial devuelve el cobro anterior aunque quede fuera de los 30 más recientes", async (t) => {
+  const db = await openDatabase(t);
+  const old = await asUser(db, clerk, (tx) => checkout(tx, crypto.randomUUID(),
+    [item(weight, 500, 19)], 10));
+  const getHistory = (search) => asUser(db, clerk, async (tx) =>
+    (await tx.query("select public.pos_test_sale_history($1) as sales", [search])).rows[0].sales);
+  const [first] = await getHistory("");
+  assert.equal(first.id, old.id);
+  assert.equal(first.owner_slot, null);
+
+  await db.query(`
+    with added as (
+      insert into pos_private.sales (operator_id, request_id, request_body, subtotal_cents, total_cents, created_at)
+      select $1, gen_random_uuid(), '{}', 10, 10, '2100-01-01T00:00:00Z'::timestamptz
+      from generate_series(1, 31) returning id
+    )
+    insert into pos_private.sale_items (sale_id, product_id, code, name, unit_type, quantity_milli, price_cents, average_cost_micros, subtotal_cents)
+    select id, $2, 'TEST-KG', 'TEST-Fiambre por peso', 'kg', 500, 19, 0, 10 from added
+  `, [clerk, weight]);
+  const recent = await getHistory("");
+  assert.equal(recent.length, 30);
+  assert.ok(!recent.some((sale) => sale.id === old.id));
+  assert.deepEqual(await getHistory(first.sale_number), [first]);
+});

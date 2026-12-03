@@ -51,6 +51,8 @@ Usá **↑**, **↓** y **Enter** para recorrer y agregar sugerencias. Si ingres
 
 La vista sigue la captura de Caja de escritorio aprobada para la web. El escáner y el ticket tabular quedan a la izquierda del total en pantallas amplias, con las ventas abiertas debajo. Cada borrador tiene un número visual de la pestaña. Fede, María y Juan comparten una sesión autenticada y alternan con un clic. Cada botón muestra cuántas ventas tiene abiertas el dueño. Al seleccionarlo se recupera su venta más reciente o se abre una nueva. F2 guarda y abre otra para el dueño activo. Los borradores se conservan al recargar la misma pestaña. A los borradores anteriores sin dueño se les asigna Fede. El servidor registra el dueño elegido y la cuenta autenticada en cada nuevo cobro de prueba.
 
+En el pie de Caja, **Historial de ventas** muestra hasta 30 cobros de prueba de la cuenta activa, ordenados del más reciente al más antiguo. Buscá por referencia parcial, número de venta u operación exacta. Abrí un resultado para ver dueño, fecha, productos y pagos. El número que muestra el cobro confirmado lo asigna Supabase y se conserva en los reintentos. Cada borrador conserva su propio número en la pestaña mientras está abierto. El historial muestra «Sin dueño registrado» para ventas anteriores que no guardaron ese dato.
+
 La venta de Caja web queda registrada como operación de prueba. La facturación fiscal, la impresión y la activación comercial requieren una integración autorizada.
 
 ## Referencia funcional y de diseño

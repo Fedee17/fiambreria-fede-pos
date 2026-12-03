@@ -210,3 +210,25 @@ body:has(.web-nav + .web-cashier-view:not([hidden])) .web-header { display: none
   .cashier-table tbody td:nth-child(5) { grid-column: 2; grid-row: 3; }
   .cashier-table tbody td:nth-child(3), .cashier-table tbody td:last-child { grid-row: 2 / 4; }
 }
+
+.cashier-history-dialog {
+  width: min(42rem, calc(100% - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  color: var(--ink);
+}
+
+.cashier-history-dialog::backdrop { background: rgb(35 20 13 / 55%); }
+
+.cashier-history-dialog header, .cashier-history-dialog form {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem;
+}
+
+.cashier-history-dialog header { justify-content: space-between; margin-bottom: .75rem; }
+.cashier-history-dialog header h2 { margin: 0; }
+.cashier-history-dialog form { align-items: end; }
+.cashier-history-dialog form label { flex: 1 1 14rem; min-width: 0; }
+.cashier-history-dialog h3 { margin: .375rem 0; font-size: 1rem; }

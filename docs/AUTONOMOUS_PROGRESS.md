@@ -2,7 +2,15 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 32 — Cambio de dueño en Caja compartida (2026-12-03).
+Checkpoint 33 — Historial de ventas de prueba en Caja (2026-12-03).
+
+- Desde el pie de Caja se consultan las ventas de prueba de la cuenta activa, incluidas las de los tres dueños dentro de la sesión compartida. La búsqueda usa número definitivo, referencia parcial u operación exacta y filtra antes de limitar a las 30 más recientes.
+- Supabase asigna un número único a cada venta confirmada. El listado muestra referencia, dueño, fecha, productos y medios de pago a partir de los datos guardados al cobrar. En los cobros anteriores sin dueño se muestra «Sin dueño registrado».
+- En el navegador se verificaron el historial vacío, una venta combinada de María por $ 1.850,00, búsqueda por referencia y número, detalle, foco visible y cierre con Escape en escritorio y pantalla de 390 px.
+- El reintento de la misma solicitud en Supabase local devolvió la misma venta y una sola coincidencia. Se archivó el cobro sintético y quedaron cero ventas y pagos activos. El asesor local no detectó advertencias.
+- Pasaron `npm test` (126), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+
+### Checkpoint 32 — Cambio de dueño en Caja compartida (2026-12-03).
 
 - La Caja usa una sola sesión autenticada y permite alternar entre Fede, María y Juan con un clic. Cada dueño ve su cantidad de ventas abiertas y recupera la más reciente. F2 abre otra venta para el dueño activo.
 - Los borradores y sus referencias se conservan al recargar la misma pestaña. Los borradores previos sin dueño se asignan a Fede al recuperarse. Las ventas históricas conservan sus datos.
@@ -173,7 +181,7 @@ Checkpoint 32 — Cambio de dueño en Caja compartida (2026-12-03).
 
 ## Próximo trabajo
 
-- Continuar el cotejo con Caja de escritorio. Quedan la recuperación entre pestañas o cuentas, la lectura de etiquetas de balanza, los artículos de importe variable, el flujo fiscal y el historial de ventas.
+- Continuar el cotejo con Caja de escritorio. Quedan la recuperación de borradores al cerrar la pestaña, la lectura de etiquetas de balanza, los artículos de importe variable y el flujo fiscal.
 
 ## Bloqueos
 

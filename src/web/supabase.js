@@ -72,3 +72,9 @@ export async function getTestStockHistory(client, productId, signal) {
   if (error) throw error;
   return data;
 }
+
+export async function getTestSaleHistory(client, query, signal) {
+  const { data, error } = await client.rpc("pos_test_sale_history", { p_query: query }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}

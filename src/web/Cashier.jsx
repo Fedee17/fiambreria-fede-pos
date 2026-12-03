@@ -4,6 +4,7 @@ import { OwnerSwitch } from "../OwnerSwitch.jsx";
 import { cashierOwners, ownerName } from "../data/cashierOwners.js";
 import { Catalog } from "./Catalog.jsx";
 import { OpenSales } from "./OpenSales.jsx";
+import { SaleHistory } from "./SaleHistory.jsx";
 import { SaleTicket } from "./SaleTicket.jsx";
 import { defaultPaymentDraft, PaymentModal } from "../PaymentModal.jsx";
 import {
@@ -43,6 +44,7 @@ export function Cashier({ client, userId, visible }) {
   const { rows, reference, ownerSlot } = sales.active;
   const drafts = [sales.active, ...sales.parked];
   const [paymentDraft, setPaymentDraft] = useState(defaultPaymentDraft);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const [receipt, setReceipt] = useState(null);
@@ -141,7 +143,7 @@ export function Cashier({ client, userId, visible }) {
   useEffect(() => {
     if (!visible) return;
     function handleShortcut(event) {
-      if (paymentOpen || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (paymentOpen || historyOpen || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key === "F2" && !locked && !sales.error) {
         event.preventDefault();
         saveAndStart();
@@ -239,7 +241,7 @@ export function Cashier({ client, userId, visible }) {
               ? ` · Vuelto ${formatMoney(receipt.change_cents)}` : ""}</span>
             {receipt.reference && <small>Referencia {receipt.reference}</small>}
             {receipt.owner_slot && <small>Dueño: {ownerName(receipt.owner_slot)}</small>}
-            <small>Operación {receipt.id}</small>
+            <small>{receipt.sale_number ? `Venta ${saleNumber({ number: receipt.sale_number })}` : `Operación ${receipt.id}`}</small>
           </div>}
           {checkout.pending ? <div className="web-pending">
             <p>Hay una confirmación pendiente. Podés verificarla con el mismo ticket.</p>
@@ -269,11 +271,13 @@ export function Cashier({ client, userId, visible }) {
         onResume={(id) => id === sales.active.id ? searchRef.current?.focus() : switchSale((state) => resumeSale(state, id))} />
       <footer className="cashier-status">
         <span><i aria-hidden="true" /> Caja activa</span>
+        <button type="button" className="web-quiet" onClick={() => setHistoryOpen(true)}>Historial de ventas</button>
         <span>Dueño activo: {ownerName(ownerSlot)}</span>
         {!catalog.loading && !catalog.error && <span>Productos: {catalog.products.length}</span>}
         {!sales.error && <span>Guardado automático activo</span>}
         <button type="button" className="web-remove" onClick={refresh} disabled={locked || catalog.loading}>Actualizar catálogo</button>
       </footer>
+      {historyOpen && <SaleHistory client={client} onClose={() => setHistoryOpen(false)} />}
       {paymentOpen && <div className="web-payment-layer">
         <PaymentModal subtotalInCents={subtotal} onClose={closePayment} onComplete={confirmPayment}
           draftState={paymentDraft} onDraftChange={setPaymentDraft} />
