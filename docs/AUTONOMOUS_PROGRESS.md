@@ -2,7 +2,12 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 53 — Copia diaria cifrada preparada.
+Checkpoint 54 — Horario diario de respaldo configurado.
+
+- Fede fijó las 03:00, hora de Buenos Aires. Se registró la tarea de Windows en la PC de esta sesión y se comprobó la frecuencia diaria y el estado desactivado. Su ejecución requiere que la cuenta de Windows tenga una sesión iniciada.
+- Para activarla falta configurar el acceso a Supabase y Drive y verificar la restauración de una copia del piloto en un entorno separado.
+
+### Checkpoint 53 — Copia diaria cifrada preparada.
 
 - Se confirmó Supabase gratuito y una carpeta privada de Google Drive, con una copia al cierre y retención de las últimas 30. Se agregó una tarea que cifra antes de guardar a disco, verifica la copia recuperada de Drive y solo después aplica la retención.
 - Se probaron el reintento en el mismo día, la retención y la protección de copias anteriores ante una exportación parcial o descarga corrupta, con almacenamiento simulado.
