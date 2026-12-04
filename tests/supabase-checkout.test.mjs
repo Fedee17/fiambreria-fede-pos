@@ -55,6 +55,53 @@ async function asUser(db, user, fn, role = "authenticated") {
   });
 }
 
+test("Caja conserva el número fiscal reservado después de perder la respuesta", async (t) => {
+  const db = await openDatabase(t);
+  const requestId = "00000000-0000-4000-8000-000000000021";
+  const otherRequestId = "00000000-0000-4000-8000-000000000022";
+  const snapshot = { ticket: "TEST-FACTURA", totalCents: 12100 };
+  const reserve = ({ actor = clerk, id = requestId, number = 17, date = "2026-12-04", data = snapshot,
+    role = "service_role" } = {}) => asUser(db, actor, async (tx) => {
+    const { rows: [row] } = await tx.query(
+      "select public.pos_reserve_fiscal_test_invoice($1, $2, $3, $4, $5, $6, $7, $8) as reservation",
+      [actor, id, "20111111112", 3, 6, number, date, JSON.stringify(data)],
+    );
+    return row.reservation;
+  }, role);
+  const load = (actor = clerk, role = "service_role") => asUser(db, actor, async (tx) => {
+    const { rows: [row] } = await tx.query(
+      "select public.pos_load_fiscal_test_reservation($1, $2) as reservation", [actor, requestId],
+    );
+    return row.reservation;
+  }, role);
+
+  for (const role of ["authenticated", "anon"]) {
+    await assert.rejects(reserve({ role }), { code: "42501" });
+    await assert.rejects(load(clerk, role), { code: "42501" });
+    await assert.rejects(asUser(db, clerk, (tx) => tx.query("select * from pos_private.fiscal_reservations"), role),
+      { code: "42501" });
+  }
+
+  const claims = await Promise.all([reserve(), reserve({ number: 18 })]);
+  assert.equal(claims.filter((claim) => claim.should_send).length, 1);
+  assert.equal(claims[1].document_number, claims[0].document_number);
+  const saved = await load();
+  assert.equal(saved.document_number, claims[0].document_number);
+  assert.equal(saved.document_date, "2026-12-04");
+  assert.deepEqual(saved.snapshot, snapshot);
+  assert.equal(await load(manager), null);
+  assert.deepEqual(await reserve({ number: 20, date: "2026-12-05" }), { ...saved, should_send: false });
+  await assert.rejects(reserve({ data: { ...snapshot, totalCents: 11111 } }), { code: "22023" });
+  await assert.rejects(reserve({ id: otherRequestId, actor: manager, number: 19 }), { code: "55000" });
+
+  const { rows: [counts] } = await db.query(`select
+    (select count(*)::int from pos_private.fiscal_reservations) as reservations,
+    (select count(*)::int from pos_private.sales) as sales,
+    (select count(*)::int from pos_private.sale_payments) as payments,
+    (select stock_milli::int from public.pos_products where id = $1) as stock`, [unit]);
+  assert.deepEqual(counts, { reservations: 1, sales: 0, payments: 0, stock: 1000 });
+});
+
 test("el servidor guarda en Supabase una autorización de Drive de uso único por negocio", async (t) => {
   const db = await openDatabase(t);
   const tokenUrl = "https://oauth2.googleapis.com/token";

@@ -2,7 +2,15 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 65 — Recuperación de comprobantes ante respuestas tardías.
+Checkpoint 66 — Reserva persistente del número fiscal en Caja web.
+
+- La migración agrega una reserva privada por operador y ticket. Solo el servidor puede reclamar el envío inicial. Si se vuelve a pedir la reserva, devuelve el número, fecha y datos originales para consulta. Otra venta de la misma serie espera mientras exista una reserva pendiente.
+- En Postgres de prueba, dos pedidos del mismo ticket recibieron un único permiso de envío. La recuperación conservó la reserva original, rechazó cambios del ticket y verificó que las cuentas web no tienen acceso directo. No se registraron venta, pago ni salida de stock. Los asesores de Supabase sobre Postgres local no reportaron observaciones.
+- Pasaron `npm test` (170), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Se revisó la referencia externa de Caja. El próximo diseño propio usará su organización de catálogo, pedido, cobro y ventas recientes, con la paleta del logo y la operación de mostrador de la app propia.
+- Próximo trabajo fiscal: conectar la reserva con el servidor simulado y resolver los resultados en la misma transacción que la venta. La migración se validó localmente. La autorización real y la impresión siguen pendientes. Drive sigue en pausa.
+
+### Checkpoint 65 — Recuperación de comprobantes ante respuestas tardías.
 
 - En el motor fiscal de escritorio del botón 1, una consulta tardía ya no puede pasar a incierto un comprobante autorizado por otra consulta. El motor conserva la autorización guardada y solo la transición inicial ejecuta la confirmación comercial.
 - La reproducción con SQLite temporal y respuestas simuladas falló antes de la corrección. Después se conservó una sola venta, un solo pago y un único descuento de stock. La prueba base del botón 2 pasó.

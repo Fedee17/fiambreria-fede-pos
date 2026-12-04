@@ -39,8 +39,8 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - Concepto visual seleccionado: opción 1, **“Caja enfocada”**.
 - Conservá una interfaz clara y tranquila, con acentos verde bosque moderados en el escritorio.
 - En el POS web, usá siempre la paleta del logo de Fiambrería Fede. Bordó para acciones y selección, crema para fondos, marrón para texto, dorado para foco y avisos, y oliva para confirmaciones. Reutilizá los colores de `src/web/web.css` y verificá el contraste.
-- En el POS web, usá la referencia externa para la navegación general, Inicio y la organización de los demás módulos. Conservá la Caja diseñada en la app de escritorio como referencia visual y funcional de Caja web. Reutilizá sus reglas verificadas y adaptá sus controles al navegador con la paleta del logo. El relevamiento está en `docs/WEB_POS.md`.
-- Para la Caja web, seguí la captura de la app que aprobó Fede el 2 de diciembre de 2026. Conservá cabecera de Caja, escáner ancho, ticket tabular, panel de total a la derecha, ventas abiertas debajo y pie de estado. Adaptá la distribución en pantallas chicas y mostrá datos de la sesión activa.
+- En el POS web, usá la referencia externa como guía de organización, incluida Caja. Para el rediseño de Caja, acercá catálogo, pedido y cobro, con las ventas recientes accesibles desde la misma pantalla. Construí una identidad visual propia con la paleta del logo. El relevamiento está en `docs/WEB_POS.md`.
+- Conservá la operación de Caja de la app propia, con escaneo directo, cambio de dueño y de ticket, ventas abiertas, atajos y guardado. Adaptá la distribución en pantallas chicas y mostrá datos de la sesión activa.
 - La pantalla principal de cobro debe priorizar búsqueda/escaneo, ticket activo, total, cobro y recuperación rápida de ventas abiertas.
 - En la Caja web, el lector debe cargar productos al ticket sin exigir foco en el buscador. La venta actual se identifica por su número y no incluye un campo de referencia.
 - En la Caja web, el buscador despliega el catálogo al recibir foco y filtra mientras se escribe. El desplegable se cierra al elegir un producto, pulsar Escape o salir del buscador, sin mover el ticket.
