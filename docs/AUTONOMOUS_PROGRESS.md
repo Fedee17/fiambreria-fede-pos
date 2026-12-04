@@ -2,7 +2,15 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 52 — Ensayo de restauración aislada.
+Checkpoint 53 — Copia diaria cifrada preparada.
+
+- Se confirmó Supabase gratuito y una carpeta privada de Google Drive, con una copia al cierre y retención de las últimas 30. Se agregó una tarea que cifra antes de guardar a disco, verifica la copia recuperada de Drive y solo después aplica la retención.
+- Se probaron el reintento en el mismo día, la retención y la protección de copias anteriores ante una exportación parcial o descarga corrupta, con almacenamiento simulado.
+- Un archivo SQL sintético se cifró y descifró localmente con `age`, conservando el SHA-256 original. Se subió el archivo cifrado a la carpeta de respaldos y se confirmó su descarga desde Drive. La prueba de restauración del checkpoint anterior se hizo en una base separada con datos sintéticos.
+- Pasaron `npm test` (147), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Pendiente: habilitar el acceso local de respaldo a PostgreSQL y Drive, acordar la hora del cierre y el responsable, y probar una copia del piloto restaurada en un entorno separado antes de activar el horario diario.
+
+### Checkpoint 52 — Ensayo de restauración aislada.
 
 - Una base Postgres local con las migraciones y una compra y venta sintéticas se copió y restauró en una segunda instancia. La prueba verifica catálogo, existencia, movimientos, acumulado del proveedor y permisos. Repetir las solicitudes originales recupera los mismos comprobantes.
 - Pasaron `npm test` (144), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
