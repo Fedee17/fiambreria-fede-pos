@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 66 — Reserva persistente del número fiscal en Caja web.
+Checkpoint 67 — Encabezado lateral del POS web en pantallas amplias.
+
+- Desde 1024 píxeles de ancho, el encabezado con la marca y los módulos queda fijo a la izquierda. En ventanas angostas, aparece arriba. La barra usa la paleta del logo y conserva su ubicación al cambiar de módulo.
+- Chrome local reprodujo el fallo a 1920 px. Con la corrección se verificaron 1920, 1366, 1093, 1024, 911, 390 y 320 px. Se comprobó que la página no requiera desplazamiento horizontal y que un ticket sintético conserve su artículo al pasar de Caja a Productos y volver.
+- Pasaron `npm test` (170), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff. El cambio se verificó localmente con datos de prueba.
+- Próximo trabajo visual: acercar catálogo, ticket, cobro y ventas recientes en Caja. El próximo trabajo fiscal sigue siendo conectar las reservas con el servidor simulado. La autorización real, la impresión y Drive siguen pendientes.
+
+### Checkpoint 66 — Reserva persistente del número fiscal en Caja web.
 
 - La migración agrega una reserva privada por operador y ticket. Solo el servidor puede reclamar el envío inicial. Si se vuelve a pedir la reserva, devuelve el número, fecha y datos originales para consulta. Otra venta de la misma serie espera mientras exista una reserva pendiente.
 - En Postgres de prueba, dos pedidos del mismo ticket recibieron un único permiso de envío. La recuperación conservó la reserva original, rechazó cambios del ticket y verificó que las cuentas web no tienen acceso directo. No se registraron venta, pago ni salida de stock. Los asesores de Supabase sobre Postgres local no reportaron observaciones.

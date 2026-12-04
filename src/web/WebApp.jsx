@@ -44,6 +44,15 @@ const catalogViews = [["products", "Productos"], ["suppliers", "Proveedores"]];
 const cashierViews = [["home", "Inicio"], ["cashier", "Caja"]];
 const managementViews = [...catalogViews, ["purchases", "Compras"], ["stock", "Stock"]];
 
+function PosIdentity() {
+  return (
+    <div className="web-header-inner">
+      <span className="web-brand">Fiambrería Fede</span>
+      <span className="web-mode">Modo de prueba</span>
+    </div>
+  );
+}
+
 function PointOfSale({ client, userId, driveEnabled, driveCallback }) {
   const [view, setView] = useState(driveCallback ? "backups" : "cashier");
   const [canManage, setCanManage] = useState(null);
@@ -66,23 +75,26 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback }) {
     ...(showBackups ? [["backups", "Respaldos"]] : [])];
 
   return (
-    <>
-      <nav className="web-nav" aria-label="Operaciones">
-        {view === "cashier" && <span className="web-brand cashier-nav-brand">Fiambrería Fede</span>}
-        {availableViews.map(([id, label]) => <button key={id} type="button"
-          aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>{label}</button>)}
-        {view === "cashier" && <span className="web-mode cashier-nav-mode">Modo de prueba</span>}
-      </nav>
-      <CashierTab client={client} userId={userId} visible={view === "cashier"} homeVisible={view === "home"}
-        canManage={canManage} onOpenCashier={() => setView("cashier")}
-        onOpenStock={() => setView("stock")} />
-      {canManage && catalogViews.map(([id]) => <Management key={id} client={client} entity={id} visible={view === id} />)}
-      {canManage && <Purchases client={client} userId={userId} visible={view === "purchases"} />}
-      {canManage && <Stock client={client} userId={userId} visible={view === "stock"} />}
-      {showBackups && <DriveBackups client={client} callback={driveCallback} visible={view === "backups"} />}
-      {view === "backups" && canManage === null && <p role="status">Comprobando permisos…</p>}
-      {view === "backups" && canManage === false && <p className="web-card" role="alert">Hace falta permiso de gestión para conectar Drive.</p>}
-    </>
+    <div className="web-layout">
+      <header className="web-header web-navigation">
+        <PosIdentity />
+        <nav className="web-nav" aria-label="Operaciones">
+          {availableViews.map(([id, label]) => <button key={id} type="button"
+            aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>{label}</button>)}
+        </nav>
+      </header>
+      <main className={view === "cashier" ? "web-main web-main-cashier" : "web-main"}>
+        <CashierTab client={client} userId={userId} visible={view === "cashier"} homeVisible={view === "home"}
+          canManage={canManage} onOpenCashier={() => setView("cashier")}
+          onOpenStock={() => setView("stock")} />
+        {canManage && catalogViews.map(([id]) => <Management key={id} client={client} entity={id} visible={view === id} />)}
+        {canManage && <Purchases client={client} userId={userId} visible={view === "purchases"} />}
+        {canManage && <Stock client={client} userId={userId} visible={view === "stock"} />}
+        {showBackups && <DriveBackups client={client} callback={driveCallback} visible={view === "backups"} />}
+        {view === "backups" && canManage === null && <p role="status">Comprobando permisos…</p>}
+        {view === "backups" && canManage === false && <p className="web-card" role="alert">Hace falta permiso de gestión para conectar Drive.</p>}
+      </main>
+    </div>
   );
 }
 
@@ -95,19 +107,19 @@ export function WebApp({ client, driveEnabled = false, driveCallback = null }) {
     return () => data.subscription.unsubscribe();
   }, [client]);
 
+  if (client && session) {
+    return <PointOfSale key={session.user.id} client={client} userId={session.user.id}
+      driveEnabled={driveEnabled} driveCallback={driveEnabled ? driveCallback : null} />;
+  }
+
   return (
     <>
       <header className="web-header">
-        <div className="web-header-inner">
-          <span className="web-brand">Fiambrería Fede</span>
-          <span className="web-mode">Modo de prueba</span>
-        </div>
+        <PosIdentity />
       </header>
       <main className="web-main">
         {!client ? <p className="web-card" role="status">Configurá la conexión de Supabase para abrir Caja.</p>
           : session === undefined ? <p role="status">Comprobando sesión…</p>
-          : session ? <PointOfSale key={session.user.id} client={client} userId={session.user.id}
-            driveEnabled={driveEnabled} driveCallback={driveEnabled ? driveCallback : null} />
           : <SignIn client={client} />}
       </main>
     </>

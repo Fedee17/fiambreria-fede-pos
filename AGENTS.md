@@ -40,6 +40,7 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - Conservá una interfaz clara y tranquila, con acentos verde bosque moderados en el escritorio.
 - En el POS web, usá siempre la paleta del logo de Fiambrería Fede. Bordó para acciones y selección, crema para fondos, marrón para texto, dorado para foco y avisos, y oliva para confirmaciones. Reutilizá los colores de `src/web/web.css` y verificá el contraste.
 - En el POS web, usá la referencia externa como guía de organización, incluida Caja. Para el rediseño de Caja, acercá catálogo, pedido y cobro, con las ventas recientes accesibles desde la misma pantalla. Construí una identidad visual propia con la paleta del logo. El relevamiento está en `docs/WEB_POS.md`.
+- En el POS web, ubicá el encabezado de navegación a la izquierda en pantallas amplias y arriba en ventanas angostas. Conservá su posición al cambiar de módulo.
 - Conservá la operación de Caja de la app propia, con escaneo directo, cambio de dueño y de ticket, ventas abiertas, atajos y guardado. Adaptá la distribución en pantallas chicas y mostrá datos de la sesión activa.
 - La pantalla principal de cobro debe priorizar búsqueda/escaneo, ticket activo, total, cobro y recuperación rápida de ventas abiertas.
 - En la Caja web, el lector debe cargar productos al ticket sin exigir foco en el buscador. La venta actual se identifica por su número y no incluye un campo de referencia.
