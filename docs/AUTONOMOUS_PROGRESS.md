@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 71 — Menú del POS web sin etiqueta de prueba.
+Checkpoint 72 — Navegación del POS web con identidad e íconos.
+
+- Se revisó la barra lateral de la referencia. El POS muestra el logo junto a la marca, un ícono por módulo, una separación entre Caja y gestión, y la sección activa en bordó. Las opciones siguen los permisos de la cuenta.
+- Se verificó el menú en Chrome local en siete tamaños con una sesión de gestión simulada. En escritorio y celular también se verificaron el acceso, la cuenta de Caja y la conservación del ticket al volver de Productos. Pasaron `npm test` (170), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
+- Próximo trabajo visual: distribución de catálogo, ticket y cobro en Caja. Continúan pendientes el circuito fiscal simulado, la facturación real, la impresión y Drive.
+
+### Checkpoint 71 — Menú del POS web sin etiqueta de prueba.
 
 - El menú de la sesión iniciada muestra el logo y los módulos. La etiqueta «Modo de prueba» queda en el acceso al piloto. El logo permanece centrado en la barra lateral de escritorio.
 - Chrome local verificó el menú con una sesión simulada en siete tamaños y la etiqueta del acceso a 390 y 1366 px. Pasaron `npm test` (170), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.

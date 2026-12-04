@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Archive, CashRegister, ClipboardText, House, Package, Stack, Truck } from "@phosphor-icons/react";
 import { CashierTab } from "./CashierTab.jsx";
 import { DriveBackups } from "./DriveBackups.jsx";
 import { Management } from "./Management.jsx";
@@ -41,16 +42,44 @@ function SignIn({ client }) {
   );
 }
 
-const catalogViews = [["products", "Productos"], ["suppliers", "Proveedores"]];
-const cashierViews = [["home", "Inicio"], ["cashier", "Caja"]];
-const managementViews = [...catalogViews, ["purchases", "Compras"], ["stock", "Stock"]];
+const catalogViews = [["products", "Productos", Package], ["suppliers", "Proveedores", Truck]];
+const cashierViews = [["home", "Inicio", House], ["cashier", "Caja", CashRegister]];
+const managementViews = [...catalogViews, ["purchases", "Compras", ClipboardText], ["stock", "Stock", Stack]];
+const backupView = ["backups", "Respaldos", Archive];
 
 function PosIdentity({ showTrialMode = false }) {
   return (
     <div className="web-header-inner">
-      <img className="web-brand-logo" src={logo} alt="Fiambrería Fede" width="150" height="150" />
+      <div className="web-brand">
+        <img className="web-brand-logo" src={logo} alt="Fiambrería Fede" width="150" height="150" />
+        <span className="web-brand-name" aria-hidden="true">Fiambrería <strong>Fede</strong></span>
+      </div>
       {showTrialMode && <span className="web-mode">Modo de prueba</span>}
     </div>
+  );
+}
+
+function PosNavigation({ view, onSelect, canManage, showBackups }) {
+  const sections = [cashierViews];
+  if (canManage) {
+    sections.push(showBackups ? [...managementViews, backupView] : managementViews);
+  }
+
+  return (
+    <nav className="web-nav" aria-label="Operaciones">
+      {sections.map((section) => (
+        <ul key={section[0][0]} className="web-nav-group">
+          {section.map(([id, label, Icon]) => (
+            <li key={id}>
+              <button type="button" aria-current={view === id ? "page" : undefined} onClick={() => onSelect(id)}>
+                <Icon size={21} aria-hidden="true" />
+                {label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      ))}
+    </nav>
   );
 }
 
@@ -72,17 +101,12 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback }) {
   }, [client]);
 
   const showBackups = driveEnabled && canManage;
-  const availableViews = [...cashierViews, ...(canManage ? managementViews : []),
-    ...(showBackups ? [["backups", "Respaldos"]] : [])];
 
   return (
     <div className="web-layout">
       <header className="web-header web-navigation">
         <PosIdentity />
-        <nav className="web-nav" aria-label="Operaciones">
-          {availableViews.map(([id, label]) => <button key={id} type="button"
-            aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>{label}</button>)}
-        </nav>
+        <PosNavigation view={view} onSelect={setView} canManage={canManage} showBackups={showBackups} />
       </header>
       <main className={view === "cashier" ? "web-main web-main-cashier" : "web-main"}>
         <CashierTab client={client} userId={userId} visible={view === "cashier"} homeVisible={view === "home"}
