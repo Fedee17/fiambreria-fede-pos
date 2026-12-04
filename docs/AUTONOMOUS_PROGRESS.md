@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 69 — Publicación de la versión web en producción.
+Checkpoint 70 — Logo integrado al fondo del POS web.
+
+- El encabezado recorta el contorno exterior del PNG original. El logo se ve sobre el fondo del menú y de inicio de sesión y conserva los detalles claros del dibujo.
+- Chrome local verificó la carga y el recorte en siete tamaños de Caja y en el inicio de sesión de escritorio y celular. Pasaron `npm test` (170), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
+- Próximo trabajo: completar el circuito fiscal simulado y la reorganización de Caja. La facturación real, la impresión y Drive siguen pendientes.
+
+### Checkpoint 69 — Publicación de la versión web en producción.
 
 - Se publicó la versión verificada `db5934291c3b` en [Caja del piloto](https://fiambreria-fede-pos-piloto.vercel.app/caja/), con el logo original, el menú lateral, Inicio y las mejoras acumuladas de la web. Vercel usa el despliegue `dpl_3Hj7zSZfjrqCrBuXue3shq799nuZ`. El despliegue anterior para recuperación es `dpl_Yty9ScbVZg5tyXH3fzykhLacKXFD`.
 - El enlace redirige a Caja, sirve el PNG original y conserva la indicación de no indexar. En el despliegue de producción se comprobó el inicio de sesión visible y, con una sesión y catálogo simulados en el navegador, el menú adaptable y la conservación del ticket al abrir Productos y volver. El despliegue conserva la sesión real de Supabase para los usuarios habilitados.
