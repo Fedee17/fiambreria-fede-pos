@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 46 — Desplegable de productos en Caja (2026-12-03).
+Checkpoint 47 — Piloto web publicado (2026-12-04).
+
+- Con autorización explícita se publicó solo la entrada web de prueba del checkpoint 46 en [Caja piloto](https://fiambreria-fede-pos-piloto.vercel.app/caja/). Se verificaron la redirección desde la raíz y la pantalla de inicio de sesión en el navegador.
+- Se reactivó el proyecto Supabase dedicado, se aplicaron las 13 migraciones con sus versiones y se cargaron tres productos sintéticos. Se comprobaron RLS del catálogo, ausencia de ventas y denegación de consultas y operaciones POS al rol anónimo. Se deshabilitó el registro público y se verificó que el inicio anónimo ya estaba desactivado.
+- Pasaron `npm test` (142), `npm run test:electron-sqlite` (1), `npm run test:sites` (4) y `npm run build`. En la nube queda pendiente que el dueño cree la cuenta piloto con su propia contraseña, que se le conceda acceso y que se verifique el recorrido con sesión.
+- Próximo trabajo: completar el acceso y verificar Caja en nube con los datos de prueba. Después, implementar Inicio. Siguen pendientes el flujo fiscal, la política de respaldo y las muestras de otros formatos de balanza.
+
+### Checkpoint 46 — Desplegable de productos en Caja (2026-12-03).
 
 - El buscador abre el catálogo al entrar y filtra mientras se escribe. La lista se cierra al elegir, con Escape o al salir del buscador, sin desplazar el ticket. Con el campo vacío, Enter agrega un producto únicamente si el operador eligió una fila con las flechas.
 - En Chrome a 1366, 1093, 911 y 390 px se verificaron apertura por clic, toque o Tab, filtrado, selección, cierre y lectura de un código exacto fuera del buscador. Se usó un catálogo sintético y un borrador.
