@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 63 — Transferencia de copias grandes a Google Drive.
+Checkpoint 64 — Proyecto de Google Cloud dedicado a los respaldos del POS.
+
+- Con autorización de Fede se creó el proyecto `fiambreria-fede-pos`, separado de los demás sistemas. La API de Drive quedó habilitada en ese proyecto. [Proyecto del POS](https://console.cloud.google.com/welcome?project=fiambreria-fede-pos) · [API de Drive](https://console.cloud.google.com/apis/api/drive.googleapis.com/metrics?project=fiambreria-fede-pos)
+- La consola confirmó que el proyecto todavía no tiene cuenta de facturación y que la sesión de Google no administra ninguna cuenta que pueda vincular. La activación de Cloud Run y Cloud Scheduler queda pendiente de ese paso. También falta completar la aplicación de Google y probar la primera restauración del piloto antes de programar las 03:00 de Buenos Aires. [Facturación del POS](https://console.cloud.google.com/billing/linkedaccount?project=fiambreria-fede-pos)
+- Se verificaron el alta del proyecto y el estado de facturación en la consola de Google Cloud. Pasaron `npm test` (168), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+
+### Checkpoint 63 — Transferencia de copias grandes a Google Drive.
 
 - El proceso abre una sesión de subida de Drive y transmite el archivo cifrado desde disco. Después de una transferencia incompleta, un reintento vuelve a enviar la copia con el identificador reservado. Si Drive ya la guardó, el proceso la recupera y comprueba el contenido descargado antes de aplicar la retención.
 - Se probó una copia sintética de 6 MB con una transferencia incompleta, el reintento y la descarga completa. También se comprobó que el proceso rechaza una dirección de transferencia fuera de Drive antes de enviar los datos. Pasaron `npm test` (168), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
