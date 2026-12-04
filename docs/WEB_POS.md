@@ -88,3 +88,9 @@ Fede eligió la [web de referencia](https://fiambreria-fede-pos-0311.tusistema.a
 | Bots | Sección beta accesible; alcance operativo sin verificar. | Evaluar automatizaciones concretas según el tiempo que ahorren en el local. |
 
 La navegación general toma como guía el menú lateral en pantallas amplias y la navegación compacta en móvil. La Caja web sigue la estructura de la app propia, con búsqueda por nombre o código encima de la venta actual y un panel de cobro separado, usando la paleta del logo. Los resultados de guardar, cobrar, ajustar y restaurar en la referencia externa quedan sin verificar.
+
+## Respaldo y restauración
+
+El ensayo automatizado toma una copia de una base Postgres local con las migraciones del POS y comprueba su restauración en una segunda base aislada. Verifica catálogo, permisos, movimientos, compras y reintentos de cobro. Los borradores de Caja y las confirmaciones pendientes se conservan en el navegador que los inició.
+
+Antes de habilitar ventas reales, acordar la frecuencia de las copias, su retención, quién revisa su ejecución y el tiempo de recuperación aceptable. Verificar una copia del servicio en un destino aislado antes de usar este procedimiento con datos del negocio. El plan gratuito no incluye copias diarias automáticas. [Opciones de respaldo de Supabase](https://supabase.com/docs/guides/platform/backups)

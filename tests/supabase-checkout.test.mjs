@@ -356,6 +356,37 @@ async function testSupplier(db) {
   return id;
 }
 
+test("restaurar una copia aislada conserva el catálogo, los movimientos y los permisos", async (t) => {
+  const db = await openDatabase(t);
+  const supplier = await testSupplier(db);
+  const saleId = crypto.randomUUID();
+  const purchaseId = crypto.randomUUID();
+  const sell = (connection) => asUser(connection, clerk, (tx) => checkout(tx, saleId));
+  const buy = (connection) => asUser(connection, manager, (tx) => confirmPurchase(tx, purchaseId, supplier));
+  const sale = await sell(db);
+  const purchase = await buy(db);
+  const before = await counts(db);
+
+  const archive = await db.dumpDataDir("gzip");
+  const restored = await PGlite.create({ loadDataDir: archive });
+  t.after(() => restored.close());
+  assert.deepEqual(await counts(restored), before);
+  assert.deepEqual(await sell(restored), sale);
+  assert.deepEqual(await buy(restored), purchase);
+  assert.deepEqual(await counts(restored), before);
+
+  const { rows: [data] } = await asUser(restored, manager, (tx) => tx.query(`
+    select public.pos_test_catalog() as catalog, public.pos_test_stock_history(null) as movements,
+      public.pos_test_suppliers_with_purchase_totals() as suppliers
+  `));
+  assert.equal(data.catalog.products.find(({ id }) => id === unit).stock_milli, before.stock);
+  assert.ok(data.movements.some(({ source_id }) => source_id === purchase.id));
+  assert.ok(data.movements.some(({ source_id }) => source_id === sale.id));
+  assert.equal(data.suppliers.find(({ id }) => id === supplier).purchase_count, 1);
+  await assert.rejects(asUser(restored, clerk, (tx) => tx.query("select public.pos_test_catalog()")), { code: "42501" });
+  await assert.rejects(asUser(restored, stranger, (tx) => tx.query("select * from public.pos_products"), "anon"), { code: "42501" });
+});
+
 test("Mostrador conserva una sola compra y dos ventas al conciliar Caja, Stock y Proveedores", async (t) => {
   const db = await openDatabase(t);
   const supplier = await testSupplier(db);

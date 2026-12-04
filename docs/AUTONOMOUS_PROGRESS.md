@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 51 — Compras y reposición verificadas en el piloto.
+Checkpoint 52 — Ensayo de restauración aislada.
+
+- Una base Postgres local con las migraciones y una compra y venta sintéticas se copió y restauró en una segunda instancia. La prueba verifica catálogo, existencia, movimientos, acumulado del proveedor y permisos. Repetir las solicitudes originales recupera los mismos comprobantes.
+- Pasaron `npm test` (144), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- El piloto de Supabase está en el plan gratuito. Para validar el respaldo operativo falta acordar frecuencia, retención, destino, responsables y tiempo de recuperación aceptable, configurar las copias y restaurar una en un entorno separado.
+- Próximo trabajo: cerrar el respaldo operativo y seguir con las simulaciones fiscales del botón 1 y la validación de equipos que correspondan.
+
+### Checkpoint 51 — Compras y reposición verificadas en el piloto.
 
 - Se editó una ficha sintética y se creó un proveedor de prueba. Compras rechazó un total declarado de $ 4.499 y registró un único remito de $ 4.500 para cinco unidades, con $ 500 de descuento.
 - Supabase confirmó un último costo efectivo de $ 900, un costo promedio de $ 644,117647 y un precio nuevo de $ 1.125 con una ganancia del 25 %. Se verificaron el acumulado del proveedor, el precio vigente en Caja y el movimiento de 29 a 34 unidades. Al quedar en el mínimo de 34, Stock mostró el aviso de reposición.
