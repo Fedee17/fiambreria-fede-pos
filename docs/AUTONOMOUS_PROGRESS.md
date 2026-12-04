@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 70 — Logo integrado al fondo del POS web.
+Checkpoint 71 — Menú del POS web sin etiqueta de prueba.
+
+- El menú de la sesión iniciada muestra el logo y los módulos. La etiqueta «Modo de prueba» queda en el acceso al piloto. El logo permanece centrado en la barra lateral de escritorio.
+- Chrome local verificó el menú con una sesión simulada en siete tamaños y la etiqueta del acceso a 390 y 1366 px. Pasaron `npm test` (170), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
+- Próximo trabajo: completar el circuito fiscal simulado y la reorganización de Caja. La facturación real, la impresión y Drive siguen pendientes.
+
+### Checkpoint 70 — Logo integrado al fondo del POS web.
 
 - El encabezado recorta el contorno exterior del PNG original. El logo se ve sobre el fondo del menú y de inicio de sesión y conserva los detalles claros del dibujo.
 - Chrome local verificó la carga y el recorte en siete tamaños de Caja y en el inicio de sesión de escritorio y celular. Pasaron `npm test` (170), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.

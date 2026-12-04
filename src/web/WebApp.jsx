@@ -45,11 +45,11 @@ const catalogViews = [["products", "Productos"], ["suppliers", "Proveedores"]];
 const cashierViews = [["home", "Inicio"], ["cashier", "Caja"]];
 const managementViews = [...catalogViews, ["purchases", "Compras"], ["stock", "Stock"]];
 
-function PosIdentity() {
+function PosIdentity({ showTrialMode = false }) {
   return (
     <div className="web-header-inner">
       <img className="web-brand-logo" src={logo} alt="Fiambrería Fede" width="150" height="150" />
-      <span className="web-mode">Modo de prueba</span>
+      {showTrialMode && <span className="web-mode">Modo de prueba</span>}
     </div>
   );
 }
@@ -116,7 +116,7 @@ export function WebApp({ client, driveEnabled = false, driveCallback = null }) {
   return (
     <>
       <header className="web-header">
-        <PosIdentity />
+        <PosIdentity showTrialMode />
       </header>
       <main className="web-main">
         {!client ? <p className="web-card" role="status">Configurá la conexión de Supabase para abrir Caja.</p>

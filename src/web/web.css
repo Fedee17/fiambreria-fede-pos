@@ -143,6 +143,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
     width: 100%;
     min-height: 0;
     display: grid;
+    justify-content: stretch;
     justify-items: center;
     padding: .25rem .375rem 1rem;
   }
