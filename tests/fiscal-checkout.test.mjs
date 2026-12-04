@@ -111,6 +111,29 @@ test("missing consultation and malformed authorization never close a sale",async
   assert.equal(f.repositories.products.get("p1").stock,10);
   assert.equal(f.db.prepare("SELECT count(*) n FROM sales").get().n,0);
 });
+
+test("a late uncertain consultation cannot undo a recovered authorization", async (t) => {
+  const f = fixture(t);
+  f.adapter.authorize = async () => ({ status: "uncertain" });
+  const { id } = f.service.prepare(f.input).document;
+  assert.equal((await f.service.authorize(id)).status, "uncertain");
+
+  const { promise, resolve } = Promise.withResolvers();
+  const slowRecovery = createFiscalCheckoutService(f.db, {
+    ...f.options,
+    adapter: { ...f.adapter, consult: () => promise },
+  });
+  const pending = slowRecovery.recover(id);
+  const recovered = await f.service.recover(id);
+  resolve({ status: "uncertain" });
+
+  assert.equal(recovered.status, "authorized");
+  assert.equal(recovered.commercialCommitted, true);
+  assert.deepEqual(await pending, recovered);
+  assert.equal(f.repositories.products.get("p1").stock, 9);
+  assert.equal(f.db.prepare("SELECT count(*) n FROM sales").get().n, 1);
+  assert.equal(f.db.prepare("SELECT count(*) n FROM sale_payments").get().n, 1);
+});
 test("uncertain sequence blocks another sale even from another service instance",async(t)=>{
   const f=fixture(t); f.adapter.authorize=async()=>({status:"uncertain"});
   const a=f.service.prepare(f.input).document;

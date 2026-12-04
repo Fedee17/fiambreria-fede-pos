@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 64 — Proyecto de Google Cloud dedicado a los respaldos del POS.
+Checkpoint 65 — Recuperación de comprobantes ante respuestas tardías.
+
+- En el motor fiscal de escritorio del botón 1, una consulta tardía ya no puede pasar a incierto un comprobante autorizado por otra consulta. El motor conserva la autorización guardada y solo la transición inicial ejecuta la confirmación comercial.
+- La reproducción con SQLite temporal y respuestas simuladas falló antes de la corrección. Después se conservó una sola venta, un solo pago y un único descuento de stock. La prueba base del botón 2 pasó.
+- Pasaron `npm test` (169), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Fede dejó Drive en pausa. El próximo paso del botón 1 es preparar la integración web conservando el número reservado ante una respuesta incierta y validarla con datos sintéticos. La habilitación fiscal real requiere la configuración y revisión contable pendientes, homologación autorizada y validación de impresión en el local.
+
+### Checkpoint 64 — Proyecto de Google Cloud dedicado a los respaldos del POS.
 
 - Con autorización de Fede se creó el proyecto `fiambreria-fede-pos`, separado de los demás sistemas. La API de Drive quedó habilitada en ese proyecto. [Proyecto del POS](https://console.cloud.google.com/welcome?project=fiambreria-fede-pos) · [API de Drive](https://console.cloud.google.com/apis/api/drive.googleapis.com/metrics?project=fiambreria-fede-pos)
 - La consola confirmó que el proyecto todavía no tiene cuenta de facturación y que la sesión de Google no administra ninguna cuenta que pueda vincular. La activación de Cloud Run y Cloud Scheduler queda pendiente de ese paso. También falta completar la aplicación de Google y probar la primera restauración del piloto antes de programar las 03:00 de Buenos Aires. [Facturación del POS](https://console.cloud.google.com/billing/linkedaccount?project=fiambreria-fede-pos)
