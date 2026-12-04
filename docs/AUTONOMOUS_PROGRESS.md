@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 55 — Restauración con PostgreSQL verificada en Windows.
+Checkpoint 56 — Diseño del respaldo web centralizado.
+
+- Fede confirmó que la PC de esta sesión no es la del local y que cada negocio debe autorizar su propia cuenta de Drive desde el POS. La programación en Windows se descarta como solución operativa de la versión web.
+- Se documentó un servicio en la nube que conserva el horario de las 03:00 de Buenos Aires y las últimas 30 copias cifradas. La autorización de Google se configura una vez para el producto y cada negocio conecta su cuenta sin intervención técnica.
+- Próximo checkpoint: probar el servicio con credenciales simuladas y una base sintética. Falta preparar una única aplicación de Google y verificar el servicio de ejecución, la primera restauración y el horario en el piloto antes de habilitar copias automáticas.
+
+### Checkpoint 55 — Restauración con PostgreSQL verificada en Windows.
 
 - Se comprobó que el piloto usa PostgreSQL 17.12. Las herramientas portátiles de PostgreSQL 17.12 y rclone 1.76.0 se verificaron con los SHA-256 de sus distribuidores.
 - Dos bases locales separadas recibieron las migraciones vigentes. El script generó la copia cifrada con `pg_dump` y `age`, y `rclone` la guardó y volvió a leer desde un destino local de prueba. El reintento reutilizó el mismo archivo. `pg_restore` restauró el contenido en una sola transacción.
