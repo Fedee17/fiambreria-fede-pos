@@ -3,6 +3,7 @@ import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { createGoogleDriveAuthorization } from "../server/backups/googleDriveAuthorization.mjs";
+import { createDriveFolderConnection } from "../server/backups/driveFolderConnection.mjs";
 import { createSupabaseDriveAuthorizationStore } from "../server/backups/supabaseDriveAuthorizationStore.mjs";
 import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
 import { checkoutRequest, inferScaleQuantity, scaleTicketQuantity, ticketItem } from "../src/web/checkoutModel.js";
@@ -117,6 +118,31 @@ test("el servidor guarda en Supabase una autorización de Drive de uso único po
   await db.query("update pos_private.staff set can_manage = false where user_id = $1", [manager]);
   await assert.rejects(authorization.complete(revoked), { code: "invalid_attempt" });
   await assert.rejects(store.credentials.savePending({ ...owner, encryptedToken: saved.encryptedToken }), { code: "forbidden" });
+  await assert.rejects(store.credentials.status(owner), { code: "forbidden" });
+  await db.query("update pos_private.staff set can_manage = true where user_id = $1", [manager]);
+
+  const accountKey = "a".repeat(43);
+  const identity = { ...owner, accountKey };
+  const reserved = await Promise.all(["TEST-FOLDER-A", "TEST-FOLDER-B"].map((candidate) =>
+    store.reservations.reserve({ ...identity, candidate })));
+  const [folderId] = reserved;
+  assert.equal(reserved[1], folderId);
+  assert.equal(await store.reservations.find(identity), folderId);
+  assert.equal(await store.reservations.find({ ...identity, shopId: "TEST-OTHER-SHOP" }), null);
+  assert.equal(await store.credentials.status(owner), "pending_folder");
+  assert.equal(await store.credentials.activate({ ...identity, folderId, encryptedToken: saved.encryptedToken }), false);
+  const connection = createDriveFolderConnection({ credentials: store.credentials, authorization,
+    folder: { async ensure({ accessToken }) {
+      assert.equal(accessToken, "TEST-ACCESS");
+      return { accountKey, folderId };
+    } },
+  });
+  assert.deepEqual(await Promise.all([connection.prepare(owner), connection.prepare(owner)]), ["ready", "ready"]);
+  assert.equal(await connection.status(owner), "ready");
+  assert.equal(await connection.prepare(owner), "ready");
+  assert.equal(await store.credentials.loadPending(owner), null);
+  const { rows: installed } = await db.query("select shop_id, account_key, encrypted_token from pos_backup_private.drive_connections");
+  assert.deepEqual(installed, [{ shop_id: owner.shopId, account_key: accountKey, encrypted_token: updated.encryptedToken }]);
 });
 
 test("la API pública de Supabase no da acceso a las autorizaciones de respaldo", async (t) => {
@@ -125,15 +151,21 @@ test("la API pública de Supabase no da acceso a las autorizaciones de respaldo"
     for (const statement of [
       "select verifier from pos_backup_private.drive_attempts",
       "select encrypted_token from pos_backup_private.drive_pending_credentials",
+      "select encrypted_token from pos_backup_private.drive_connections",
+      "select folder_id from pos_backup_private.drive_folders",
       "select public.pos_drive_start_attempt(null, null, null, null)",
       "select public.pos_drive_consume_attempt(null, null, null)",
       "select public.pos_drive_save_pending(null, null, null)",
+      "select public.pos_drive_connection_state(null, null)",
+      "select public.pos_drive_load_pending(null, null)",
+      "select public.pos_drive_reserve_folder(null, null, null, null)",
+      "select public.pos_drive_activate_folder(null, null, null, null, null)",
     ]) {
       await assert.rejects(asUser(db, manager, (tx) => tx.query(statement), role), { code: "42501" });
     }
   }
   await assert.rejects(asUser(db, manager, (tx) => tx.query(
-    "select encrypted_token from pos_backup_private.drive_pending_credentials",
+    "select encrypted_token from pos_backup_private.drive_connections",
   ), "service_role"), { code: "42501" });
 });
 

@@ -24,6 +24,16 @@ function setup() {
         if (attempt.error) throw new DriveAuthorizationError('not_granted', 'private');
       },
     },
+    folderConnection: {
+      async status(actor) {
+        calls.push(['status', actor]);
+        return 'pending_folder';
+      },
+      async prepare(actor) {
+        calls.push(['prepare', actor]);
+        return 'ready';
+      },
+    },
   });
   function post(body, overrides) {
     return handler(new Request(endpoint, {
@@ -81,4 +91,13 @@ test('denied and malformed Drive returns do not expose raw errors or store a con
   const denied = await post({ action: 'complete', state, error: 'access_denied' });
   assert.equal(denied.status, 422);
   assert.deepEqual(await denied.json(), { error: 'not_granted' });
+});
+
+test('folder preparation and status use the verified identity and return only the connection state', async () => {
+  const { post, calls } = setup();
+  const fields = { actorId: 'TEST-OVERRIDE', shopId: 'TEST-OTHER-SHOP', folderId: 'TEST-OTHER-FOLDER' };
+  assert.deepEqual(await (await post({ action: 'status', ...fields })).json(), { status: 'pending_folder' });
+  assert.deepEqual(await (await post({ action: 'prepare', ...fields })).json(), { status: 'ready' });
+  const identity = { actorId: 'TEST-MANAGER-ID', shopId: 'TEST-POS' };
+  assert.deepEqual(calls, [['status', identity], ['prepare', identity]]);
 });

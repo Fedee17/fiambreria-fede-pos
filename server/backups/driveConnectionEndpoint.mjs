@@ -6,8 +6,9 @@ const headers = {
 };
 const statuses = new Map([
   ['unauthenticated', 401], ['forbidden', 403], ['invalid_attempt', 409],
-  ['not_granted', 422], ['reconnect', 409], ['unavailable', 503],
+  ['not_granted', 422], ['reconnect', 409], ['folder_unusable', 409], ['unavailable', 503],
 ]);
+const driveActions = new Set(['start', 'complete', 'status', 'prepare']);
 
 function json(body, status = 200, extraHeaders) {
   return Response.json(body, { status, headers: { ...headers, ...extraHeaders } });
@@ -25,7 +26,7 @@ function callbackData(fields) {
   return { state, code };
 }
 
-export function createDriveConnectionEndpoint({ origin, shopId, verifyActor, authorization }) {
+export function createDriveConnectionEndpoint({ origin, shopId, verifyActor, authorization, folderConnection }) {
   return async function handleDriveConnection(request) {
     if (request.method === 'GET') {
       const query = new URL(request.url).searchParams;
@@ -44,15 +45,20 @@ export function createDriveConnectionEndpoint({ origin, shopId, verifyActor, aut
 
     try {
       const fields = await request.json().catch(() => null);
-      const returned = fields?.action === 'complete' ? callbackData(fields) : null;
-      if (fields?.action !== 'start' && !returned) return json({ error: 'invalid_attempt' }, 400);
+      const action = fields?.action;
+      const returned = action === 'complete' ? callbackData(fields) : null;
+      if (!driveActions.has(action) || (action === 'complete' && !returned)) return json({ error: 'invalid_attempt' }, 400);
       const actorId = await verifyActor(token);
       if (!actorId) return json({ error: 'unauthenticated' }, 401);
+      const identity = { shopId, actorId };
+      if (action === 'status' || action === 'prepare') {
+        return json({ status: await folderConnection[action](identity) });
+      }
       if (returned) {
-        await authorization.complete({ shopId, actorId, ...returned });
+        await authorization.complete({ ...identity, ...returned });
         return json({ status: 'pending_folder' });
       }
-      const url = await authorization.start({ shopId, actorId });
+      const url = await authorization.start(identity);
       return json({ url });
     } catch (error) {
       const status = error instanceof DriveAuthorizationError && statuses.get(error.code);

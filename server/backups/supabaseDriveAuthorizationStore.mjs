@@ -15,6 +15,14 @@ export function createSupabaseDriveAuthorizationStore(serverClient) {
   }
 
   return {
+    reservations: {
+      find: (identity) => call('pos_drive_reserve_folder', identity, {
+        p_account_key: identity.accountKey, p_candidate: null,
+      }),
+      reserve: (identity) => call('pos_drive_reserve_folder', identity, {
+        p_account_key: identity.accountKey, p_candidate: identity.candidate,
+      }),
+    },
     attempts: {
       async create(attempt) {
         await call('pos_drive_start_attempt', attempt, {
@@ -27,6 +35,11 @@ export function createSupabaseDriveAuthorizationStore(serverClient) {
       },
     },
     credentials: {
+      status: (identity) => call('pos_drive_connection_state', identity),
+      loadPending: (identity) => call('pos_drive_load_pending', identity),
+      activate: (identity) => call('pos_drive_activate_folder', identity, {
+        p_account_key: identity.accountKey, p_folder_id: identity.folderId, p_encrypted_token: identity.encryptedToken,
+      }),
       async savePending(record) {
         await call('pos_drive_save_pending', record, { p_encrypted_token: record.encryptedToken });
       },

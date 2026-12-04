@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 59 — Autorización de Google Drive desde el POS web.
+Checkpoint 60 — Carpeta privada de respaldos conectada desde el POS.
+
+- Después del permiso, el POS crea o recupera la carpeta privada y conserva el estado al recargar. Si se interrumpe la creación, el gestor puede reintentar con el permiso ya guardado. La pantalla aclara que el respaldo automático sigue pendiente.
+- Se reserva un único identificador de Drive por negocio y cuenta. Las pruebas simularon dos solicitudes simultáneas, la pérdida de respuesta después de crear, la revocación y una carpeta compartida, en papelera o ajena. La base temporal solo activó la autorización vigente, con las tablas y operaciones privadas. El asesor de Supabase sobre Postgres local no informó observaciones.
+- Chrome local verificó autorización, denegación, preparación, reintento tras recargar y acceso limitado a gestión, con Google simulado, a 1366, 1093, 911 y 390 px. Pasaron `npm test` (160), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
+- Próximo checkpoint: conectar el generador y verificador de respaldos al destino autorizado y preparar la ejecución en la nube a las 03:00 de Buenos Aires. Quedan pendientes una única aplicación de Google para todo el POS, el entorno de ejecución y una restauración del piloto. No se aplicó la migración ni se publicó una versión nueva del piloto.
+
+### Checkpoint 59 — Autorización de Google Drive desde el POS web.
 
 - La vista Respaldos usa la paleta del logo y aparece para cuentas con permiso de gestión cuando se habilita la función. El inicio usa la sesión del POS y el regreso de Google conserva el código solo hasta enviarlo al servidor. El servidor verifica la sesión, toma el negocio de su configuración y guarda el permiso cifrado mediante las operaciones del checkpoint 58.
 - Chrome local verificó el regreso autorizado, el rechazo, el envío único y el acceso por permiso a 1366, 1093, 911 y 390 px, con Google y la sesión simulados. Pasaron `npm test` (156), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
