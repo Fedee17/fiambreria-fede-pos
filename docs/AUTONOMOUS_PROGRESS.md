@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 56 — Diseño del respaldo web centralizado.
+Checkpoint 57 — Autorización de Drive y renovación en el servidor.
+
+- Se agregó el intercambio de autorización para Google Drive con acceso limitado a archivos del POS. El intento es de un solo uso, vence a los diez minutos y está ligado a la sesión de gestión y al negocio. El permiso se cifra antes de enviarlo al almacenamiento y solo se puede descifrar para el mismo negocio.
+- Se probaron con respuestas simuladas la autorización, la renovación sin navegador, el callback paralelo, la revocación, el acceso parcial y la separación entre negocios. Pasaron `npm test` (151), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
+- Próximo checkpoint: conectar el componente a un almacenamiento privado y a los permisos de gestión. Quedan pendientes la pantalla de conexión, la carpeta, la programación y la prueba en el piloto con la aplicación de Google del POS.
+
+### Checkpoint 56 — Diseño del respaldo web centralizado.
 
 - Fede confirmó que la PC de esta sesión no es la del local y que cada negocio debe autorizar su propia cuenta de Drive desde el POS. La programación en Windows se descarta como solución operativa de la versión web.
 - Se documentó un servicio en la nube que conserva el horario de las 03:00 de Buenos Aires y las últimas 30 copias cifradas. La autorización de Google se configura una vez para el producto y cada negocio conecta su cuenta sin intervención técnica.
