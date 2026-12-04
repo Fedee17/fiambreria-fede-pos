@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 67 — Encabezado lateral del POS web en pantallas amplias.
+Checkpoint 68 — Logo original de Fiambrería Fede en el POS web.
+
+- El encabezado muestra el PNG compartido por Fede en el menú y en el inicio de sesión. La compilación conserva los mismos bytes que el archivo original.
+- Chrome local verificó Caja con datos sintéticos en siete tamaños de 320 a 1920 px. También comprobó la carga del logo en el inicio de sesión a 390 y 1366 px.
+- Pasaron `npm test` (170), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
+- Próximo trabajo visual: acercar catálogo, ticket, cobro y ventas recientes en Caja. Continúan pendientes la conexión al servidor fiscal simulado, la validación fiscal real, la impresión y Drive.
+
+### Checkpoint 67 — Encabezado lateral del POS web en pantallas amplias.
 
 - Desde 1024 píxeles de ancho, el encabezado con la marca y los módulos queda fijo a la izquierda. En ventanas angostas, aparece arriba. La barra usa la paleta del logo y conserva su ubicación al cambiar de módulo.
 - Chrome local reprodujo el fallo a 1920 px. Con la corrección se verificaron 1920, 1366, 1093, 1024, 911, 390 y 320 px. Se comprobó que la página no requiera desplazamiento horizontal y que un ticket sintético conserve su artículo al pasar de Caja a Productos y volver.

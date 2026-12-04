@@ -4,6 +4,7 @@ import { DriveBackups } from "./DriveBackups.jsx";
 import { Management } from "./Management.jsx";
 import { Purchases } from "./Purchases.jsx";
 import { Stock } from "./Stock.jsx";
+import logo from "./fiambreria-fede-logo.png";
 
 function SignIn({ client }) {
   const [busy, setBusy] = useState(false);
@@ -47,7 +48,7 @@ const managementViews = [...catalogViews, ["purchases", "Compras"], ["stock", "S
 function PosIdentity() {
   return (
     <div className="web-header-inner">
-      <span className="web-brand">Fiambrería Fede</span>
+      <img className="web-brand-logo" src={logo} alt="Fiambrería Fede" width="150" height="150" />
       <span className="web-mode">Modo de prueba</span>
     </div>
   );
