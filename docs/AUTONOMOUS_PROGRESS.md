@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 60 — Carpeta privada de respaldos conectada desde el POS.
+Checkpoint 61 — Copias cifradas verificadas con el protocolo de Drive.
+
+- El generador existente conserva la herramienta local y admite el destino privado autorizado desde el POS. El nuevo destino vuelve a comprobar la privacidad y la pertenencia de la carpeta, recupera el archivo reservado para el día y calcula el SHA-256 tras descargarlo. Solo entonces manda a papelera las copias propias que exceden las últimas 30.
+- Cinco pruebas con archivos sintéticos y respuestas de Drive simuladas cubrieron paginación, respuesta perdida, ejecuciones paralelas que comparten una misma reserva, descarga corrupta y cambio de privacidad. Pasaron `npm test` (165), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
+- Próximo checkpoint: conectar la reserva persistente y el permiso activo al proceso de respaldo. Quedan pendientes una única aplicación de Google para el POS, el entorno en la nube a las 03:00 de Buenos Aires y una prueba de volumen y restauración desde Drive. El piloto sigue sin copias automáticas.
+
+### Checkpoint 60 — Carpeta privada de respaldos conectada desde el POS.
 
 - Después del permiso, el POS crea o recupera la carpeta privada y conserva el estado al recargar. Si se interrumpe la creación, el gestor puede reintentar con el permiso ya guardado. La pantalla aclara que el respaldo automático sigue pendiente.
 - Se reserva un único identificador de Drive por negocio y cuenta. Las pruebas simularon dos solicitudes simultáneas, la pérdida de respuesta después de crear, la revocación y una carpeta compartida, en papelera o ajena. La base temporal solo activó la autorización vigente, con las tablas y operaciones privadas. El asesor de Supabase sobre Postgres local no informó observaciones.

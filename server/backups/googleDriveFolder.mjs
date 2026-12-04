@@ -3,11 +3,23 @@ import { DriveAuthorizationError } from './googleDriveAuthorization.mjs';
 
 const driveApi = 'https://www.googleapis.com/drive/v3/';
 const folderType = 'application/vnd.google-apps.folder';
-const folderFields = 'id,mimeType,ownedByMe,shared,trashed,appProperties,capabilities(canAddChildren)';
-const identifier = /^[A-Za-z0-9_-]{1,200}$/;
+export const folderFields = 'id,mimeType,ownedByMe,shared,trashed,appProperties,capabilities(canAddChildren)';
+export const identifier = /^[A-Za-z0-9_-]{1,200}$/;
 
 function keyFor(...values) {
   return createHash('sha256').update(JSON.stringify(values)).digest('base64url');
+}
+
+export function driveFolderMarker(shopId, accountKey) {
+  return keyFor('pos-drive-folder-v1', shopId, accountKey);
+}
+
+export function requirePrivateFolder(folder, folderId, marker) {
+  if (folder?.id !== folderId || folder.mimeType !== folderType || folder.ownedByMe !== true ||
+      folder.shared !== false || folder.trashed !== false || folder.appProperties?.posBackup !== marker ||
+      folder.capabilities?.canAddChildren !== true) {
+    throw new DriveAuthorizationError('folder_unusable', 'La carpeta debe estar disponible, ser privada y pertenecer a la cuenta autorizada.');
+  }
 }
 
 function unavailable() {
@@ -58,7 +70,7 @@ export function createGoogleDriveFolder({ reservations, fetcher = fetch }) {
       const folderId = await reserveFolder(accessToken, { shopId, actorId, accountKey });
       if (typeof folderId !== 'string' || !identifier.test(folderId)) throw unavailable();
 
-      const marker = keyFor('pos-drive-folder-v1', shopId, accountKey);
+      const marker = driveFolderMarker(shopId, accountKey);
       const getFolder = () => request(accessToken, `files/${folderId}`, { fields: folderFields });
       let response = await getFolder();
       if (response.status === 404) {
@@ -69,12 +81,7 @@ export function createGoogleDriveFolder({ reservations, fetcher = fetch }) {
         if (response.status === 409) response = await getFolder();
       }
 
-      const folder = await read(response);
-      if (folder?.id !== folderId || folder.mimeType !== folderType || folder.ownedByMe !== true ||
-          folder.shared !== false || folder.trashed !== false || folder.appProperties?.posBackup !== marker ||
-          folder.capabilities?.canAddChildren !== true) {
-        throw new DriveAuthorizationError('folder_unusable', 'La carpeta debe estar disponible, ser privada y pertenecer a la cuenta autorizada.');
-      }
+      requirePrivateFolder(await read(response), folderId, marker);
       return { folderId, accountKey };
     },
   };

@@ -1,0 +1,137 @@
+import { strict as assert } from 'node:assert';
+import { createHash } from 'node:crypto';
+import { writeFile } from 'node:fs/promises';
+import test from 'node:test';
+import { backupWebPos } from '../scripts/backup-web-pos.mjs';
+import { createGoogleDriveBackupStorage } from '../server/backups/googleDriveBackupStorage.mjs';
+import { driveFolderMarker } from '../server/backups/googleDriveFolder.mjs';
+
+const identity = { shopId: 'TEST-shop', accountKey: 'TEST-account', folderId: 'TEST-folder' };
+const marker = driveFolderMarker(identity.shopId, identity.accountKey);
+const settings = { service: 'TEST-pos', recipient: 'age1test', now: new Date('2026-12-05T02:30:00Z') };
+const nameFor = (date, bytes) => `fiambreria-fede-pos-${date}-${createHash('sha256').update(bytes).digest('hex')}.dump.age`;
+
+function fixture({ loseResponse = false, corrupt = false, sharedFolder = false, previousCopies = 30 } = {}) {
+  const archiveMeta = {
+    parents: [identity.folderId], mimeType: 'application/octet-stream', shared: false,
+    trashed: false, ownedByMe: true, appProperties: { posBackupArchive: marker },
+  };
+  const files = new Map(Array.from({ length: previousCopies }, (_, index) => {
+    const id = `TEST-old-${index}`;
+    const bytes = Buffer.from('TEST-old');
+    const date = new Date(Date.UTC(2026, 11, 3 - index)).toISOString().slice(0, 10);
+    return [id, { ...archiveMeta, id, name: nameFor(date, bytes), bytes }];
+  }));
+  const folder = {
+    id: identity.folderId, mimeType: 'application/vnd.google-apps.folder', shared: sharedFolder, trashed: false,
+    ownedByMe: true, capabilities: { canAddChildren: true }, appProperties: { posBackup: marker },
+  };
+  const calls = [];
+  let reserved;
+  let hideNewFromListing = false;
+  let exports = 0;
+
+  async function fetcher(url, options) {
+    assert.equal(url.origin, 'https://www.googleapis.com');
+    assert.equal(options.headers.Authorization, 'Bearer TEST-access-token');
+    assert.equal(options.redirect, 'error');
+    const id = url.pathname.split('/').at(-1);
+    const file = files.get(id);
+    if (id === identity.folderId) return Response.json(folder);
+    if (id === 'generateIds') {
+      calls.push('generate');
+      return Response.json({ ids: ['TEST-new'] });
+    }
+    if (url.pathname.startsWith('/upload/')) {
+      calls.push('upload');
+      const body = await new Response(ReadableStream.from(options.body)).text();
+      assert.equal(Buffer.byteLength(body), Number(options.headers['Content-Length']));
+      assert.equal(url.searchParams.get('uploadType'), 'multipart');
+      const metadata = JSON.parse(body.split('\r\n')[3]);
+      assert.deepEqual(metadata.parents, [identity.folderId]);
+      assert.equal(metadata.appProperties.posBackupArchive, marker);
+      if (files.has(metadata.id)) return new Response(null, { status: 409 });
+      const bytes = Buffer.from(body.split('\r\n')[7]);
+      files.set(metadata.id, { ...archiveMeta, ...metadata, bytes });
+      if (loseResponse) {
+        loseResponse = false;
+        hideNewFromListing = true;
+        throw new Error('TEST respuesta perdida');
+      }
+      return Response.json(files.get(metadata.id));
+    }
+    if (id === 'files') {
+      assert.match(url.searchParams.get('q'), /TEST-folder.*posBackupArchive/);
+      const active = [...files.values()].filter((item) => !item.trashed && !(hideNewFromListing && item.id === 'TEST-new'));
+      hideNewFromListing = false;
+      return url.searchParams.has('pageToken')
+        ? Response.json({ files: active.slice(10) })
+        : Response.json({ files: active.slice(0, 10), nextPageToken: 'TEST-next' });
+    }
+    if (!file) return new Response(null, { status: 404 });
+    if (url.searchParams.get('alt') === 'media') {
+      calls.push('download');
+      return new Response(corrupt ? 'TEST-corrupt' : file.bytes);
+    }
+    if (options.method === 'PATCH') {
+      calls.push(`trash:${id}`);
+      assert.deepEqual(JSON.parse(options.body), { trashed: true });
+      file.trashed = true;
+    }
+    return Response.json(file);
+  }
+
+  function run() {
+    const storage = createGoogleDriveBackupStorage({
+      ...identity, accessToken: 'TEST-access-token', fetcher,
+      async reserveFileId(key, generate) {
+        assert.deepEqual(key, { ...identity, date: '2026-12-04' });
+        reserved ??= generate();
+        return reserved;
+      },
+    });
+    return backupWebPos(settings, {
+      storage,
+      archive: (path) => writeFile(path, `TEST-encrypted-${++exports}`),
+    });
+  }
+  return { files, calls, run };
+}
+
+test('verifica por descarga el respaldo de Drive y manda a papelera solo la copia más antigua', async () => {
+  const drive = fixture();
+  const name = nameFor('2026-12-04', 'TEST-encrypted-1');
+  assert.equal(await drive.run(), name);
+  assert.equal(await drive.run(), name);
+  assert.deepEqual(drive.calls, ['generate', 'upload', 'download', 'trash:TEST-old-29', 'download']);
+  assert.equal(drive.files.get('TEST-old-29').trashed, true);
+});
+
+test('una respuesta perdida recupera el mismo archivo sin publicar otra copia', async () => {
+  const drive = fixture({ loseResponse: true });
+  await assert.rejects(drive.run(), /No se pudo verificar/);
+  assert.equal(drive.files.size, 31);
+  assert.equal(await drive.run(), nameFor('2026-12-04', 'TEST-encrypted-1'));
+  assert.equal(drive.calls.filter((call) => call === 'upload').length, 1);
+});
+
+test('dos ejecuciones con la misma reserva conservan el archivo que llegó primero', async () => {
+  const drive = fixture({ previousCopies: 0 });
+  const [first, second] = await Promise.all([drive.run(), drive.run()]);
+  assert.equal(first, second);
+  assert.equal(drive.files.size, 1);
+  assert.equal(drive.calls.filter((call) => call === 'generate').length, 1);
+  assert.equal(drive.calls.filter((call) => call === 'upload').length, 2);
+});
+
+test('una descarga corrupta nunca activa la retención', async () => {
+  const drive = fixture({ corrupt: true });
+  await assert.rejects(drive.run(), /no coincide/);
+  assert.equal([...drive.files.values()].filter((file) => file.trashed).length, 0);
+});
+
+test('una carpeta que se volvió pública impide leer el listado y subir copias', async () => {
+  const drive = fixture({ sharedFolder: true });
+  await assert.rejects(drive.run(), { code: 'folder_unusable' });
+  assert.deepEqual(drive.calls, []);
+});
