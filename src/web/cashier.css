@@ -60,7 +60,7 @@ body:has(.web-nav + .web-cashier-view:not([hidden])) .web-header { display: none
 
 .cashier-workspace .web-cashier { padding: 1rem var(--cashier-gutter); gap: clamp(1rem, 1.65vw, 1.625rem); }
 .cashier-workspace .web-sale { gap: .75rem; }
-.cashier-search { min-width: 0; }
+.cashier-search { position: relative; min-width: 0; }
 .cashier-scan-form {
   display: flex;
   align-items: center;
@@ -93,11 +93,15 @@ body:has(.web-nav + .web-cashier-view:not([hidden])) .web-header { display: none
 }
 .cashier-scan-help { margin-top: .375rem; color: var(--muted); font-size: .875rem; }
 .cashier-results {
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 2;
   margin: .5rem 0 0;
   border: 1px solid var(--line);
   border-radius: var(--radius);
   overflow: hidden;
   background: var(--paper);
+  box-shadow: 0 .5rem 1rem rgb(54 30 17 / 14%);
 }
 .cashier-results-heading {
   display: flex;

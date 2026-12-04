@@ -24,7 +24,7 @@ function SearchResults({ matches, activeId, listRef, disabled, onSelect }) {
         {visibleProducts.map((product) => (
           <li key={product.id} role="presentation">
             <button type="button" role="option" id={`cashier-product-${product.id}`} aria-selected={product.id === activeId}
-              onClick={() => onSelect(product)} disabled={disabled} tabIndex={-1}>
+              onMouseDown={(event) => event.preventDefault()} onClick={() => onSelect(product)} disabled={disabled} tabIndex={-1}>
               <span>
                 <strong>{product.name}</strong>
                 <small>{product.code}{product.stock_milli == null ? "" : ` · Stock ${formatQuantity(product.stock_milli)}`}</small>
@@ -44,8 +44,9 @@ function SearchResults({ matches, activeId, listRef, disabled, onSelect }) {
 
 export function Catalog({ products, loading, updating, error, updateError, disabled, readerActive, onAdd, onAddScale, onAddVariable, draftId, onRefresh, searchRef }) {
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [rechecked, setRechecked] = useState(false);
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [activeIndex, setActiveIndex] = useState(-1);
   const [scale, setScale] = useState(null);
   const [variable, setVariable] = useState(null);
   const [scanError, setScanError] = useState("");
@@ -53,7 +54,9 @@ export function Catalog({ products, loading, updating, error, updateError, disab
   const resultList = useRef(null);
   const matches = matchProducts(products, query);
   const selectedIndex = Math.min(activeIndex, resultLimit - 1, matches.length - 1);
-  const activeResult = query.trim() && !loading && !error ? matches[selectedIndex] : null;
+  const canSearch = readerActive && !disabled && !loading && !error && !label && !variable;
+  const expanded = searchOpen && canSearch && matches.length > 0;
+  const activeResult = expanded ? matches[selectedIndex] : null;
   const missing = !!query.trim() && matches.length === 0 && !scanError;
   const shouldRecheck = missing && !rechecked && readerActive && !disabled && !loading && !updating && !error;
 
@@ -68,8 +71,14 @@ export function Catalog({ products, loading, updating, error, updateError, disab
 
   function clearSearch() {
     setQuery("");
-    setActiveIndex(0);
+    setSearchOpen(false);
+    setActiveIndex(-1);
     setRechecked(false);
+  }
+
+  function focusWithSearchClosed() {
+    searchRef.current?.focus();
+    setSearchOpen(false);
   }
 
   function add(product) {
@@ -77,7 +86,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
     else onAdd(product);
     clearSearch();
     setScanError("");
-    if (product.unit_type !== "variable") searchRef.current?.focus();
+    if (product.unit_type !== "variable") focusWithSearchClosed();
   }
 
   function addCode(code) {
@@ -103,64 +112,77 @@ export function Catalog({ products, loading, updating, error, updateError, disab
       }
     } catch (failure) {
       setScanError(failure.message);
+      setSearchOpen(false);
       return true;
     }
     return false;
   }
 
   useBarcodeReader({
-    enabled: readerActive && !disabled && !loading && !error && !label && !variable,
+    enabled: canSearch,
     searchRef,
     onRead: (code, { inSearch }) => {
       if (addCode(code)) return true;
       if (inSearch && !retailBarcode.test(code)) return false;
       clearSearch();
       setScanError(`El código ${code} no está en el catálogo de prueba.`);
-      searchRef.current?.focus();
+      focusWithSearchClosed();
       return true;
     },
   });
 
   function submit(event) {
     event.preventDefault();
-    if (disabled || loading || error || label || variable || addCode(query)) return;
-    const match = scanProduct(matches, query, selectedIndex);
+    if (!canSearch || !searchOpen || addCode(query)) return;
+    const match = query.trim() ? scanProduct(matches, query, selectedIndex) : activeResult;
     if (match) add(match);
   }
 
   function closeLabel() {
     setScale(null);
-    searchRef.current?.focus();
+    focusWithSearchClosed();
   }
 
   function closeVariable() {
     setVariable(null);
-    searchRef.current?.focus();
+    focusWithSearchClosed();
   }
 
   function moveSelection(event) {
-    if (!activeResult || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
+    if (event.key === "Escape" && searchOpen) {
+      event.preventDefault();
+      setSearchOpen(false);
+      return;
+    }
+    if (!canSearch || !matches.length || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
     event.preventDefault();
-    const next = Math.max(0, Math.min(selectedIndex + (event.key === "ArrowDown" ? 1 : -1), resultLimit - 1, matches.length - 1));
+    const next = expanded
+      ? Math.max(0, Math.min(selectedIndex + (event.key === "ArrowDown" ? 1 : -1), resultLimit - 1, matches.length - 1))
+      : 0;
+    setSearchOpen(true);
     setActiveIndex(next);
     resultList.current?.children[next]?.scrollIntoView({ block: "nearest" });
   }
 
   return (
-    <section className="cashier-search" aria-label="Buscar productos">
+    <section className="cashier-search" aria-label="Buscar productos" onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false);
+    }}>
       <form className="cashier-scan-form" onSubmit={submit}>
         <Barcode size={34} aria-hidden="true" />
-          <input ref={searchRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={!!activeResult}
+          <input ref={searchRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={expanded}
             aria-label="Nombre, código o código de barras" aria-describedby="cashier-scan-help"
-            aria-controls={activeResult ? "cashier-search-results" : undefined}
+            aria-controls={expanded ? "cashier-search-results" : undefined}
             aria-activedescendant={activeResult ? `cashier-product-${activeResult.id}` : undefined}
-            value={query} onKeyDown={moveSelection} onChange={(event) => {
+            value={query} onFocus={() => setSearchOpen(true)} onClick={() => setSearchOpen(true)}
+            onKeyDown={moveSelection} onChange={(event) => {
               setQuery(event.target.value);
+              setSearchOpen(true);
               if (!event.target.value.trim() || matches.length) setRechecked(false);
               setScale(null);
               setVariable(null);
               setScanError("");
-              setActiveIndex(0);
+              setActiveIndex(event.target.value.trim() ? 0 : -1);
             }}
             autoComplete="off" placeholder="Código, barras o nombre del producto" disabled={loading || disabled || !!error} />
         <kbd>Enter</kbd>
@@ -190,7 +212,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
             : updateError || "Sin coincidencias. Probá con otro nombre o código."}
         </p>
         : !matches.length && !scanError ? <p className="web-muted" role="status">No hay productos de prueba disponibles para esta cuenta.</p>
-        : activeResult && <SearchResults matches={matches} activeId={activeResult.id}
+        : expanded && <SearchResults matches={matches} activeId={activeResult?.id}
           listRef={resultList} disabled={disabled} onSelect={add} />}
     </section>
   );

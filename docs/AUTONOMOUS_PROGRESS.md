@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 45 — Lista de coincidencias en Caja (2026-12-03).
+Checkpoint 46 — Desplegable de productos en Caja (2026-12-03).
+
+- El buscador abre el catálogo al entrar y filtra mientras se escribe. La lista se cierra al elegir, con Escape o al salir del buscador, sin desplazar el ticket. Con el campo vacío, Enter agrega un producto únicamente si el operador eligió una fila con las flechas.
+- En Chrome a 1366, 1093, 911 y 390 px se verificaron apertura por clic, toque o Tab, filtrado, selección, cierre y lectura de un código exacto fuera del buscador. Se usó un catálogo sintético y un borrador.
+- Pasaron `npm test` (142), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Próximo trabajo: vista de Inicio con ventas abiertas, últimas ventas y productos a reponer según los permisos vigentes. Siguen pendientes las muestras de otros formatos de balanza, el flujo fiscal y la política de respaldo.
+
+### Checkpoint 45 — Lista de coincidencias en Caja (2026-12-03).
 
 - El buscador muestra un encabezado de Resultados con el número de coincidencias. Los productos se presentan como filas compactas con separadores, un indicador de selección y una flecha por fila. El ticket empieza debajo de la lista.
 - En Chrome a 1366, 1093, 911 y 390 px se verificaron una coincidencia por nombre parcial, varias coincidencias, clic, flechas, Enter y desplazamiento en una lista de 12 de 14 resultados. Se usó un catálogo sintético y un borrador.
