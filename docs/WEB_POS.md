@@ -95,6 +95,8 @@ El ensayo automatizado toma una copia de una base Postgres local con las migraci
 
 Fede aprobó una copia cifrada todos los días a las 03:00, hora de Buenos Aires, en una carpeta privada de Google Drive y conservar las últimas 30 copias diarias. El plan gratuito de Supabase no incluye copias diarias automáticas. [Opciones de respaldo de Supabase](https://supabase.com/docs/guides/platform/backups)
 
+En Windows se ensayó la copia con `pg_dump` y `pg_restore` 17.12, `age` 1.4.0 y `rclone` 1.76.0 con un destino local de prueba. Se comprobó que las migraciones vigentes permiten recuperar en una segunda base una identidad de Auth sintética, una compra, una venta y sus movimientos, con la numeración y los saldos originales. La verificación del acceso remoto y de la restauración de una copia del piloto queda pendiente.
+
 `node scripts/backup-web-pos.mjs` exporta en una sola operación los datos de `pos_private`, los objetos `public.pos_*` y las cuentas e identidades de Auth que necesita el POS. Usa las migraciones versionadas como fuente del esquema. La copia excluye sesiones de Auth, configuraciones del servicio, archivos de Storage y borradores que todavía estén en el navegador. La tarea cifra la exportación antes de escribirla a disco, comprueba el SHA-256 al descargarla de Drive y envía solamente las copias diarias excedentes a la papelera. Si se reintenta en el día, vuelve a verificar el mismo archivo. La fecha de la copia usa la hora de Buenos Aires.
 
 Para habilitar la tarea en una sola máquina, preparar lo siguiente:

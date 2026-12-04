@@ -2,7 +2,15 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 54 — Horario diario de respaldo configurado.
+Checkpoint 55 — Restauración con PostgreSQL verificada en Windows.
+
+- Se comprobó que el piloto usa PostgreSQL 17.12. Las herramientas portátiles de PostgreSQL 17.12 y rclone 1.76.0 se verificaron con los SHA-256 de sus distribuidores.
+- Dos bases locales separadas recibieron las migraciones vigentes. El script generó la copia cifrada con `pg_dump` y `age`, y `rclone` la guardó y volvió a leer desde un destino local de prueba. El reintento reutilizó el mismo archivo. `pg_restore` restauró el contenido en una sola transacción.
+- Con datos sintéticos se verificaron la identidad de Auth, el permiso de gestión, la compra, la venta, el pago, los movimientos, el saldo de stock y la secuencia de numeración. Reintentar el cobro restaurado devolvió el mismo comprobante y conservó los saldos.
+- Pasaron `npm test` (147), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- La tarea de las 03:00 sigue desactivada. Antes de activarla falta confirmar la PC del local, configurar en privado los accesos de Supabase y Drive y la clave de recuperación, y restaurar una copia del piloto descargada de Drive en una instancia separada. Sigue pendiente acordar quién revisa los fallos.
+
+### Checkpoint 54 — Horario diario de respaldo configurado.
 
 - Fede fijó las 03:00, hora de Buenos Aires. Se registró la tarea de Windows en la PC de esta sesión y se comprobó la frecuencia diaria y el estado desactivado. Su ejecución requiere que la cuenta de Windows tenga una sesión iniciada.
 - Para activarla falta configurar el acceso a Supabase y Drive y verificar la restauración de una copia del piloto en un entorno separado.
