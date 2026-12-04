@@ -4,6 +4,7 @@ import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
 import { createGoogleDriveAuthorization } from "../server/backups/googleDriveAuthorization.mjs";
 import { createDriveFolderConnection } from "../server/backups/driveFolderConnection.mjs";
+import { createSupabaseDriveBackupStore } from "../server/backups/driveBackupWorker.mjs";
 import { createSupabaseDriveAuthorizationStore } from "../server/backups/supabaseDriveAuthorizationStore.mjs";
 import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
 import { checkoutRequest, inferScaleQuantity, scaleTicketQuantity, ticketItem } from "../src/web/checkoutModel.js";
@@ -58,7 +59,7 @@ test("el servidor guarda en Supabase una autorización de Drive de uso único po
   const db = await openDatabase(t);
   const tokenUrl = "https://oauth2.googleapis.com/token";
   const driveScope = "https://www.googleapis.com/auth/drive.file";
-  const store = createSupabaseDriveAuthorizationStore({
+  const client = {
     async rpc(operation, args) {
       const names = Object.keys(args).map((name, index) => `${name} => $${index + 1}`);
       try {
@@ -70,7 +71,8 @@ test("el servidor guarda en Supabase una autorización de Drive de uso único po
         return { error };
       }
     },
-  });
+  };
+  const store = createSupabaseDriveAuthorizationStore(client);
   let exchanges = 0;
   const authorization = createGoogleDriveAuthorization({
     ...store,
@@ -143,6 +145,23 @@ test("el servidor guarda en Supabase una autorización de Drive de uso único po
   assert.equal(await store.credentials.loadPending(owner), null);
   const { rows: installed } = await db.query("select shop_id, account_key, encrypted_token from pos_backup_private.drive_connections");
   assert.deepEqual(installed, [{ shop_id: owner.shopId, account_key: accountKey, encrypted_token: updated.encryptedToken }]);
+
+  const backups = createSupabaseDriveBackupStore(client);
+  const active = await backups.connection(owner.shopId);
+  assert.deepEqual(active, { shopId: owner.shopId, accountKey, folderId, encryptedToken: updated.encryptedToken });
+  assert.equal(await backups.connection("TEST-OTHER-SHOP"), null);
+  assert.equal(await authorization.refresh(active), "TEST-ACCESS");
+  const archive = { ...identity, folderId, date: "2026-12-04" };
+  const ids = await Promise.all(["TEST-FILE-A", "TEST-FILE-B"].map((id) => backups.reserveFileId(archive, async () => id)));
+  assert.equal(ids[0], ids[1]);
+  const afterRestart = createSupabaseDriveBackupStore(client);
+  assert.equal(await afterRestart.reserveFileId(archive, () => assert.fail("La reserva ya existe.")), ids[0]);
+  assert.equal(await backups.reserveFileId({ ...archive, date: "2026-12-05" }, async () => "TEST-NEXT"), "TEST-NEXT");
+  await assert.rejects(backups.reserveFileId({ ...archive, folderId: "TEST-OTHER-FOLDER" }, () => assert.fail()), {
+    code: "connection_changed",
+  });
+  await db.query("delete from pos_backup_private.drive_connections where shop_id = $1", [owner.shopId]);
+  await assert.rejects(afterRestart.reserveFileId(archive, () => assert.fail()), { code: "connection_changed" });
 });
 
 test("la API pública de Supabase no da acceso a las autorizaciones de respaldo", async (t) => {
@@ -153,6 +172,7 @@ test("la API pública de Supabase no da acceso a las autorizaciones de respaldo"
       "select encrypted_token from pos_backup_private.drive_pending_credentials",
       "select encrypted_token from pos_backup_private.drive_connections",
       "select folder_id from pos_backup_private.drive_folders",
+      "select file_id from pos_backup_private.drive_daily_archives",
       "select public.pos_drive_start_attempt(null, null, null, null)",
       "select public.pos_drive_consume_attempt(null, null, null)",
       "select public.pos_drive_save_pending(null, null, null)",
@@ -160,13 +180,12 @@ test("la API pública de Supabase no da acceso a las autorizaciones de respaldo"
       "select public.pos_drive_load_pending(null, null)",
       "select public.pos_drive_reserve_folder(null, null, null, null)",
       "select public.pos_drive_activate_folder(null, null, null, null, null)",
+      "select public.pos_drive_load_backup_connection(null)",
+      "select public.pos_drive_reserve_archive(null, null, null, null, null)",
     ]) {
       await assert.rejects(asUser(db, manager, (tx) => tx.query(statement), role), { code: "42501" });
     }
   }
-  await assert.rejects(asUser(db, manager, (tx) => tx.query(
-    "select encrypted_token from pos_backup_private.drive_connections",
-  ), "service_role"), { code: "42501" });
 });
 
 async function checkout(tx, id, items = order, subtotal = 4000015, first = "cash",

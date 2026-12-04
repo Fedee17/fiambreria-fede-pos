@@ -2,8 +2,7 @@ import { strict as assert } from 'node:assert';
 import { createHash } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import test from 'node:test';
-import { backupWebPos } from '../scripts/backup-web-pos.mjs';
-import { createGoogleDriveBackupStorage } from '../server/backups/googleDriveBackupStorage.mjs';
+import { runConnectedBackup } from '../server/backups/driveBackupWorker.mjs';
 import { driveFolderMarker } from '../server/backups/googleDriveFolder.mjs';
 
 const identity = { shopId: 'TEST-shop', accountKey: 'TEST-account', folderId: 'TEST-folder' };
@@ -11,7 +10,7 @@ const marker = driveFolderMarker(identity.shopId, identity.accountKey);
 const settings = { service: 'TEST-pos', recipient: 'age1test', now: new Date('2026-12-05T02:30:00Z') };
 const nameFor = (date, bytes) => `fiambreria-fede-pos-${date}-${createHash('sha256').update(bytes).digest('hex')}.dump.age`;
 
-function fixture({ loseResponse = false, corrupt = false, sharedFolder = false, previousCopies = 30 } = {}) {
+function fixture({ loseResponse = false, corrupt = false, sharedFolder = false, previousCopies = 30, overlap = false } = {}) {
   const archiveMeta = {
     parents: [identity.folderId], mimeType: 'application/octet-stream', shared: false,
     trashed: false, ownedByMe: true, appProperties: { posBackupArchive: marker },
@@ -30,6 +29,8 @@ function fixture({ loseResponse = false, corrupt = false, sharedFolder = false, 
   let reserved;
   let hideNewFromListing = false;
   let exports = 0;
+  let concurrentLookups = 0;
+  const bothLookups = Promise.withResolvers();
 
   async function fetcher(url, options) {
     assert.equal(url.origin, 'https://www.googleapis.com');
@@ -68,7 +69,13 @@ function fixture({ loseResponse = false, corrupt = false, sharedFolder = false, 
         ? Response.json({ files: active.slice(10) })
         : Response.json({ files: active.slice(0, 10), nextPageToken: 'TEST-next' });
     }
-    if (!file) return new Response(null, { status: 404 });
+    if (!file) {
+      if (overlap && id === 'TEST-new') {
+        if (++concurrentLookups === 2) bothLookups.resolve();
+        await bothLookups.promise;
+      }
+      return new Response(null, { status: 404 });
+    }
     if (url.searchParams.get('alt') === 'media') {
       calls.push('download');
       return new Response(corrupt ? 'TEST-corrupt' : file.bytes);
@@ -82,16 +89,25 @@ function fixture({ loseResponse = false, corrupt = false, sharedFolder = false, 
   }
 
   function run() {
-    const storage = createGoogleDriveBackupStorage({
-      ...identity, accessToken: 'TEST-access-token', fetcher,
-      async reserveFileId(key, generate) {
-        assert.deepEqual(key, { ...identity, date: '2026-12-04' });
-        reserved ??= generate();
-        return reserved;
+    return runConnectedBackup({ ...settings, shopId: identity.shopId }, {
+      fetcher,
+      store: {
+        async connection(shopId) {
+          assert.equal(shopId, identity.shopId);
+          return { ...identity, encryptedToken: 'TEST-encrypted-token' };
+        },
+        async reserveFileId(key, generate) {
+          assert.deepEqual(key, { ...identity, date: '2026-12-04' });
+          reserved ??= generate();
+          return reserved;
+        },
       },
-    });
-    return backupWebPos(settings, {
-      storage,
+      authorization: {
+        async refresh(credential) {
+          assert.deepEqual(credential, { shopId: identity.shopId, encryptedToken: 'TEST-encrypted-token' });
+          return 'TEST-access-token';
+        },
+      },
       archive: (path) => writeFile(path, `TEST-encrypted-${++exports}`),
     });
   }
@@ -115,8 +131,8 @@ test('una respuesta perdida recupera el mismo archivo sin publicar otra copia', 
   assert.equal(drive.calls.filter((call) => call === 'upload').length, 1);
 });
 
-test('dos ejecuciones con la misma reserva conservan el archivo que llegó primero', async () => {
-  const drive = fixture({ previousCopies: 0 });
+test('dos ejecuciones con la misma reserva conservan el archivo que llegó primero', { timeout: 10_000 }, async () => {
+  const drive = fixture({ previousCopies: 0, overlap: true });
   const [first, second] = await Promise.all([drive.run(), drive.run()]);
   assert.equal(first, second);
   assert.equal(drive.files.size, 1);
@@ -135,3 +151,14 @@ test('una carpeta que se volvió pública impide leer el listado y subir copias'
   await assert.rejects(drive.run(), { code: 'folder_unusable' });
   assert.deepEqual(drive.calls, []);
 });
+
+test('sin una conexión del negocio el proceso no accede a Google ni exporta', async () => {
+  for (const connection of [null, { ...identity, shopId: 'TEST-another-shop' }]) {
+    await assert.rejects(runConnectedBackup({ ...settings, shopId: identity.shopId }, {
+      store: { connection: async () => connection },
+      authorization: { refresh: () => assert.fail() },
+      archive: () => assert.fail(),
+    }), { code: 'not_connected' });
+  }
+});
+

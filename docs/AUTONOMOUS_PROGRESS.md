@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 61 — Copias cifradas verificadas con el protocolo de Drive.
+Checkpoint 62 — Proceso de respaldo conectado a la autorización y la reserva persistente.
+
+- El proceso de respaldo lee del servidor la conexión activa, renueva su permiso y reutiliza el identificador de Drive guardado para el negocio, cuenta y día. La migración crea un registro privado que queda fuera del archivo del negocio. Los roles web siguen sin poder consultar credenciales, carpetas o reservas del proceso.
+- La base temporal verificó reservas simultáneas, recuperación después de reiniciar, separación de fechas y rechazo de conexiones que cambiaron. Se probó el proceso con Drive y archivos sintéticos. El asesor de Supabase sobre Postgres local no informó observaciones.
+- Pasaron `npm test` (166), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
+- Próximo trabajo: preparar el entorno de ejecución y definir cómo se registra y avisa un fallo. Quedan pendientes la aplicación de Google del producto, aprobar el entorno de nube, validar el tamaño y restaurar una copia desde el Drive del piloto antes de encender el horario de las 03:00 de Buenos Aires.
+
+### Checkpoint 61 — Copias cifradas verificadas con el protocolo de Drive.
 
 - El generador existente conserva la herramienta local y admite el destino privado autorizado desde el POS. El nuevo destino vuelve a comprobar la privacidad y la pertenencia de la carpeta, recupera el archivo reservado para el día y calcula el SHA-256 tras descargarlo. Solo entonces manda a papelera las copias propias que exceden las últimas 30.
 - Cinco pruebas con archivos sintéticos y respuestas de Drive simuladas cubrieron paginación, respuesta perdida, ejecuciones paralelas que comparten una misma reserva, descarga corrupta y cambio de privacidad. Pasaron `npm test` (165), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
