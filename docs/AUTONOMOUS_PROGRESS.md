@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 50 — Caja probada de punta a punta en el piloto.
+Checkpoint 51 — Compras y reposición verificadas en el piloto.
+
+- Se editó una ficha sintética y se creó un proveedor de prueba. Compras rechazó un total declarado de $ 4.499 y registró un único remito de $ 4.500 para cinco unidades, con $ 500 de descuento.
+- Supabase confirmó un último costo efectivo de $ 900, un costo promedio de $ 644,117647 y un precio nuevo de $ 1.125 con una ganancia del 25 %. Se verificaron el acumulado del proveedor, el precio vigente en Caja y el movimiento de 29 a 34 unidades. Al quedar en el mínimo de 34, Stock mostró el aviso de reposición.
+- Pasaron `npm test` (143), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Próximo trabajo: ensayo de respaldo y restauración en una base aislada. Quedan por acordar la frecuencia, retención y responsabilidad del respaldo operativo.
+
+### Checkpoint 50 — Caja probada de punta a punta en el piloto.
 
 - La web publicada registró dos cobros sintéticos. El primero leyó un código exacto de catálogo y cobró $ 1.200 en efectivo con $ 300 de vuelto. El segundo leyó una etiqueta de 0,500 kg, agregó un importe variable y cobró $ 6.750 combinados entre efectivo y transferencia, sin vuelto. Se verificaron los cambios entre los tres dueños de Caja y los dos recibos en el historial.
 - El doble clic registró una sola venta. Supabase devolvió los mismos recibos al repetir ambas solicitudes y rechazó solicitudes modificadas con los mismos identificadores. Conservó dos ventas, tres pagos y dos movimientos. El artículo de importe variable no movió stock.
