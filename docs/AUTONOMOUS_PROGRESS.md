@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 48 — Acceso al piloto verificado.
+Checkpoint 49 — Inicio del POS web.
+
+- Inicio muestra los borradores del navegador, las últimas cinco ventas de la cuenta y, con permiso de gestión, los productos activos que alcanzaron el mínimo de stock. Incluye acceso directo a Caja, Historial y Stock. Entrar por `/caja/` sigue abriendo Caja.
+- Chrome con datos sintéticos verificó la reapertura en un clic del ticket de Fede desde el de María, con su producto y el foco en el buscador. También se probó el detalle de una venta, el acceso al historial y a Stock, el estado vacío y la navegación de una cuenta sin permisos de gestión.
+- Se revisó Inicio a 1366, 1094, 911 y 390 px. Pasaron `npm test` (143), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Próximo trabajo: verificar el cobro de punta a punta con datos de prueba en el piloto. La facturación, la política de respaldo y las variantes de etiquetas de balanza siguen pendientes.
+
+### Checkpoint 48 — Acceso al piloto verificado.
 
 - Supabase registró el inicio de sesión de la cuenta habilitada. Se verificaron sus permisos de gestión y la lectura de las tres fichas de prueba.
 - En Chrome, con sesión en el piloto publicado, Caja mostró las tres coincidencias al abrir el buscador y solo TEST-Varios al escribir «varios». Se comprobó el cierre con Escape. La base sigue sin ventas ni productos reales.

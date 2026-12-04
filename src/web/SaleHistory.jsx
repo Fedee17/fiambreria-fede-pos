@@ -7,7 +7,7 @@ import { getTestSaleHistory } from "./supabase.js";
 
 const saleDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" });
 
-function SaleHistoryEntry({ sale }) {
+export function SaleHistoryEntry({ sale }) {
   return (
     <details>
       <summary>

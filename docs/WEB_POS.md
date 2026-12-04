@@ -19,6 +19,12 @@ La entrada web está en `/caja/`. El inicio de sesión usa Supabase Auth y el ac
 
 En Caja, las confirmaciones inciertas se guardan antes del envío y se recuperan al reabrir el mismo navegador, con el mismo perfil, dirección y cuenta. Elegí **Reintentar confirmación** para enviar la solicitud original. Si Supabase ya registró el cobro, devuelve el mismo recibo. Borrar los datos del sitio elimina esta recuperación local. Compras y Stock siguen conservando sus confirmaciones pendientes en la pestaña.
 
+## Inicio
+
+Elegí **Inicio** en la navegación para ver los borradores del navegador y las últimas cinco ventas de la cuenta. Seleccioná un borrador para retomar su ticket en Caja. Desde **Ver historial** podés consultar más ventas y buscar por número.
+
+Con permiso de gestión también ves los productos activos cuya existencia llegó al mínimo o quedó por debajo. **Ver Stock** abre las existencias y los movimientos.
+
 ## Productos y Proveedores
 
 Una cuenta sintética de gestión se da de alta con `can_manage = true` en `pos_private.staff`. Este permiso habilita el catálogo con costos y el mantenimiento de productos y proveedores de prueba. Una cuenta de Caja conserva acceso al catálogo activo para vender.
@@ -75,7 +81,7 @@ Fede eligió la [web de referencia](https://fiambreria-fede-pos-0311.tusistema.a
 
 | Pantalla | Observado en la referencia | Aplicación al POS propio |
 | --- | --- | --- |
-| Inicio | Ventas abiertas, artículos a reponer, ventas recientes y accesos a módulos. | Incorporar una vista de Inicio con datos del POS. |
+| Inicio | Ventas abiertas, artículos a reponer, ventas recientes y accesos a módulos. | Inicio consulta los datos del POS y permite retomar una venta abierta. |
 | Caja y ventas | Catálogo y pedido activo en paralelo en escritorio; búsqueda, cobro, nombre opcional del pedido, opción de guardarlo abierto y sección de ventas del mostrador. | La Caja de la app propia define el diseño y las funciones que se trasladan a la web. |
 | Productos y stock | Una sección agrupa catálogo, precio, saldo, estado, ajuste y movimientos recientes. | Acercar catálogo y movimientos en la navegación. Ambos flujos están disponibles por separado en el piloto. |
 | Compras y precios, Proveedores y Copias de seguridad | Pantallas informativas de funcionalidades futuras. | Mantener las operaciones verificadas de Compras y Proveedores. Definir respaldo y restauración antes de incorporar datos reales. |

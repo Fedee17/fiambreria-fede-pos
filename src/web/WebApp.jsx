@@ -40,7 +40,8 @@ function SignIn({ client }) {
 }
 
 const catalogViews = [["products", "Productos"], ["suppliers", "Proveedores"]];
-const views = [["cashier", "Caja"], ...catalogViews, ["purchases", "Compras"], ["stock", "Stock"]];
+const cashierViews = [["home", "Inicio"], ["cashier", "Caja"]];
+const managementViews = [...catalogViews, ["purchases", "Compras"], ["stock", "Stock"]];
 
 function PointOfSale({ client, userId }) {
   const [view, setView] = useState("cashier");
@@ -61,13 +62,15 @@ function PointOfSale({ client, userId }) {
 
   return (
     <>
-      {canManage && <nav className="web-nav" aria-label="Operaciones">
+      <nav className="web-nav" aria-label="Operaciones">
         {view === "cashier" && <span className="web-brand cashier-nav-brand">Fiambrería Fede</span>}
-        {views.map(([id, label]) => <button key={id} type="button"
+        {[...cashierViews, ...(canManage ? managementViews : [])].map(([id, label]) => <button key={id} type="button"
           aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>{label}</button>)}
         {view === "cashier" && <span className="web-mode cashier-nav-mode">Modo de prueba</span>}
-      </nav>}
-      <div className="web-cashier-view" hidden={view !== "cashier"}><CashierTab client={client} userId={userId} visible={view === "cashier"} /></div>
+      </nav>
+      <CashierTab client={client} userId={userId} visible={view === "cashier"} homeVisible={view === "home"}
+        canManage={canManage} onOpenCashier={() => setView("cashier")}
+        onOpenStock={() => setView("stock")} />
       {canManage && catalogViews.map(([id]) => <Management key={id} client={client} entity={id} visible={view === id} />)}
       {canManage && <Purchases client={client} userId={userId} visible={view === "purchases"} />}
       {canManage && <Stock client={client} userId={userId} visible={view === "stock"} />}

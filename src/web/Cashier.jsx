@@ -3,6 +3,7 @@ import { CashRegister, Clock } from "@phosphor-icons/react";
 import { OwnerSwitch } from "../OwnerSwitch.jsx";
 import { cashierOwners, ownerName } from "../data/cashierOwners.js";
 import { Catalog } from "./Catalog.jsx";
+import { Home } from "./Home.jsx";
 import { OpenSales } from "./OpenSales.jsx";
 import { SaleHistory } from "./SaleHistory.jsx";
 import { SaleTicket } from "./SaleTicket.jsx";
@@ -38,7 +39,7 @@ function StockWarning({ shortages, acknowledged, setAcknowledged }) {
   );
 }
 
-export function Cashier({ client, keys, signal, visible }) {
+export function Cashier({ client, keys, signal, visible, homeVisible, canManage, onOpenCashier, onOpenStock }) {
   const [catalog, setCatalog] = useState({ products: [], loading: true, error: "" });
   const sales = useOpenSales(keys.sales);
   const { rows, reference, ownerSlot } = sales.active;
@@ -56,13 +57,15 @@ export function Cashier({ client, keys, signal, visible }) {
   const payButton = useRef(null);
   const catalogRequest = useRef(null);
   const previousDraft = useRef(sales.active.id);
+  const focusOnReturn = useRef(false);
 
   useLayoutEffect(() => {
-    if (previousDraft.current !== sales.active.id) {
+    if (visible && (focusOnReturn.current || previousDraft.current !== sales.active.id)) {
+      focusOnReturn.current = false;
       previousDraft.current = sales.active.id;
       searchRef.current?.focus();
     }
-  }, [sales.active.id]);
+  }, [sales.active.id, visible]);
 
   const refresh = useCallback(async ({ background = false } = {}) => {
     catalogRequest.current?.abort();
@@ -135,12 +138,23 @@ export function Cashier({ client, keys, signal, visible }) {
   }
 
   function switchSale(update) {
-    if (locked || sales.error || !sales.change(update)) return;
+    if (locked || sales.error || !sales.change(update)) return false;
     setPaymentDraft(defaultPaymentDraft);
     setAcknowledged(false);
     setReceipt(null);
     setQuantityFocus(null);
     checkout.clearError();
+    return true;
+  }
+
+  function openCashier() {
+    focusOnReturn.current = true;
+    onOpenCashier();
+  }
+
+  function resumeFromHome(id) {
+    if (locked || sales.error) return;
+    if (id === sales.active.id || switchSale((state) => resumeSale(state, id))) openCashier();
   }
 
   function saveAndStart() {
@@ -254,7 +268,8 @@ export function Cashier({ client, keys, signal, visible }) {
   }
 
   return (
-    <div className="cashier-workspace">
+    <>
+    <div className="web-cashier-view cashier-workspace" hidden={!visible}>
       <header className="cashier-toolbar">
         <h1>Caja</h1>
         <div className="cashier-owner-row" role="group" aria-label="Cambiar dueño">
@@ -323,11 +338,16 @@ export function Cashier({ client, keys, signal, visible }) {
         <button type="button" className="web-remove" onClick={() => refresh()}
           disabled={locked || catalog.loading || catalog.updating}>Actualizar catálogo</button>
       </footer>
-      {historyOpen && <SaleHistory client={client} onClose={() => setHistoryOpen(false)} />}
       {paymentOpen && <div className="web-payment-layer">
         <PaymentModal subtotalInCents={subtotal} onClose={closePayment} onComplete={confirmPayment}
           draftState={paymentDraft} onDraftChange={setPaymentDraft} />
       </div>}
     </div>
+    {homeVisible && <Home client={client} drafts={drafts} activeId={sales.active.id}
+      salesError={sales.error} checkoutLocked={locked} canManage={canManage}
+      onResume={resumeFromHome} onOpenCashier={openCashier} onOpenHistory={() => setHistoryOpen(true)}
+      onOpenStock={onOpenStock} />}
+    {historyOpen && <SaleHistory client={client} onClose={() => setHistoryOpen(false)} />}
+    </>
   );
 }

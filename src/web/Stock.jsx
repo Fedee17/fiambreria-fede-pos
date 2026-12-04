@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { quantityToMilli } from "../../electron/database/valueConverters.mjs";
 import { adjustmentTypes } from "../data/inventoryStore.js";
 import { formatQuantity } from "./checkoutModel.js";
+import { isLowStock, stockAmount as amount } from "./stockModel.js";
 import { adjustTestStock, getTestCatalog, getTestStockHistory } from "./supabase.js";
 import { usePendingOperation } from "./usePendingOperation.js";
 
@@ -13,7 +14,6 @@ const messages = {
   "22023": "Revisá la cantidad y el motivo del ajuste.",
   P1201: "El producto ya no controla stock. La existencia no cambió.",
 };
-const amount = (value, unit) => `${formatQuantity(value)} ${unit === "kg" ? "kg" : "u."}`;
 
 function StockHistory({ history, loading }) {
   return (
@@ -87,6 +87,11 @@ export function Stock({ client, userId, visible }) {
   const [notice, setNotice] = useState("");
   const [formVersion, setFormVersion] = useState(0);
   const inFlight = useRef(null);
+  const heading = useRef(null);
+
+  useEffect(() => {
+    if (visible) heading.current?.focus();
+  }, [visible]);
 
   const refresh = useCallback(async () => {
     inFlight.current?.abort();
@@ -126,11 +131,11 @@ export function Stock({ client, userId, visible }) {
 
   const product = state.products.find(({ id }) => id === selectedId);
   const controlsStock = product?.stock_milli != null;
-  const lowStock = controlsStock && product.stock_min_milli != null && product.stock_milli <= product.stock_min_milli;
+  const lowStock = isLowStock(product);
   return (
     <div hidden={!visible}>
       <div className="web-page-heading">
-        <h1>Stock</h1>
+        <h1 ref={heading} tabIndex={-1}>Stock</h1>
         <button type="button" className="web-quiet" disabled={state.loading || adjustment.busy} onClick={refresh}>Actualizar</button>
       </div>
       <div className="web-stock">
