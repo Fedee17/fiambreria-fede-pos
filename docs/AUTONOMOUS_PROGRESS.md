@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 62 — Proceso de respaldo conectado a la autorización y la reserva persistente.
+Checkpoint 63 — Transferencia de copias grandes a Google Drive.
+
+- El proceso abre una sesión de subida de Drive y transmite el archivo cifrado desde disco. Después de una transferencia incompleta, un reintento vuelve a enviar la copia con el identificador reservado. Si Drive ya la guardó, el proceso la recupera y comprueba el contenido descargado antes de aplicar la retención.
+- Se probó una copia sintética de 6 MB con una transferencia incompleta, el reintento y la descarga completa. También se comprobó que el proceso rechaza una dirección de transferencia fuera de Drive antes de enviar los datos. Pasaron `npm test` (168), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
+- Próximo paso: preparar el servicio central en la nube y la primera restauración del piloto. Cloud Run Jobs y Cloud Scheduler admiten el horario requerido, con facturación asociada y sujeta a las cuotas gratuitas y al uso. Faltan confirmar el entorno y el acceso al proyecto de Google del producto. Hasta entonces las copias automáticas siguen inactivas. [Programar Cloud Run Jobs](https://docs.cloud.google.com/run/docs/execute/jobs-on-schedule) · [Precios de Cloud Run](https://cloud.google.com/run/pricing) · [Precios de Cloud Scheduler](https://cloud.google.com/scheduler/pricing)
+
+### Checkpoint 62 — Proceso de respaldo conectado a la autorización y la reserva persistente.
 
 - El proceso de respaldo lee del servidor la conexión activa, renueva su permiso y reutiliza el identificador de Drive guardado para el negocio, cuenta y día. La migración crea un registro privado que queda fuera del archivo del negocio. Los roles web siguen sin poder consultar credenciales, carpetas o reservas del proceso.
 - La base temporal verificó reservas simultáneas, recuperación después de reiniciar, separación de fechas y rechazo de conexiones que cambiaron. Se probó el proceso con Drive y archivos sintéticos. El asesor de Supabase sobre Postgres local no informó observaciones.

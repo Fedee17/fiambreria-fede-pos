@@ -1,4 +1,3 @@
-import { randomUUID } from 'node:crypto';
 import { createReadStream, createWriteStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
@@ -8,6 +7,7 @@ import { DriveAuthorizationError } from './googleDriveAuthorization.mjs';
 import { driveFolderMarker, folderFields, identifier, requirePrivateFolder } from './googleDriveFolder.mjs';
 
 const origin = 'https://www.googleapis.com';
+const uploadPath = '/upload/drive/v3/files';
 const fileFields = 'id,name,mimeType,parents,ownedByMe,shared,trashed,appProperties';
 const mimeType = 'application/octet-stream';
 
@@ -34,7 +34,7 @@ export function createGoogleDriveBackupStorage({ shopId, accountKey, folderId, a
 
   async function request(path, query, options = {}) {
     const url = new URL(path, origin);
-    url.search = new URLSearchParams(query);
+    if (query) url.search = new URLSearchParams(query);
     try {
       return await fetcher(url, {
         ...options,
@@ -66,6 +66,32 @@ export function createGoogleDriveBackupStorage({ shopId, accountKey, folderId, a
     const file = await json(await getFile(id));
     if (!ownsFile(file) || file.id !== id || file.name !== name) throw unavailable();
     return id;
+  }
+
+  async function createArchive(id, name, path) {
+    const size = String((await stat(path)).size);
+    const metadata = { id, name, mimeType, parents: [folderId], appProperties: { posBackupArchive: marker } };
+    const session = await request(uploadPath, { uploadType: 'resumable', fields: fileFields }, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json; charset=UTF-8',
+        'X-Upload-Content-Type': mimeType,
+        'X-Upload-Content-Length': size,
+      },
+      body: JSON.stringify(metadata),
+    });
+    if (session.status === 409) return getFile(id);
+    requireSuccess(session);
+    const target = URL.parse(session.headers.get('Location') ?? '');
+    if (target?.origin !== origin || target.pathname !== uploadPath || target.username || target.password ||
+        target.hash || target.searchParams.get('uploadType') !== 'resumable' || !target.searchParams.get('upload_id')) {
+      throw unavailable();
+    }
+    const response = await request(target, null, {
+      method: 'PUT', duplex: 'half', body: createReadStream(path),
+      headers: { 'Content-Type': mimeType, 'Content-Length': size },
+    });
+    return response.status === 409 ? getFile(id) : response;
   }
 
   return {
@@ -103,25 +129,8 @@ export function createGoogleDriveBackupStorage({ shopId, accountKey, folderId, a
         return candidate;
       });
       if (typeof id !== 'string' || !identifier.test(id)) throw unavailable();
-      let response = await getFile(id);
-      if (response.status === 404) {
-        const boundary = randomUUID();
-        const metadata = { id, name, mimeType, parents: [folderId], appProperties: { posBackupArchive: marker } };
-        const start = Buffer.from(`--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${JSON.stringify(metadata)}\r\n--${boundary}\r\nContent-Type: ${mimeType}\r\n\r\n`);
-        const end = Buffer.from(`\r\n--${boundary}--\r\n`);
-        const size = (await stat(path)).size;
-        async function* multipart() {
-          yield start;
-          yield* createReadStream(path);
-          yield end;
-        }
-        response = await request('/upload/drive/v3/files', { uploadType: 'multipart', fields: fileFields }, {
-          method: 'POST', duplex: 'half', body: Readable.from(multipart()),
-          headers: { 'Content-Type': `multipart/related; boundary=${boundary}`, 'Content-Length': String(start.length + size + end.length) },
-        });
-        if (response.status === 409) response = await getFile(id);
-      }
-      const file = await json(response);
+      const existing = await getFile(id);
+      const file = await json(existing.status === 404 ? await createArchive(id, name, path) : existing);
       if (!ownsFile(file) || file.id !== id || backupArchivePattern.exec(file.name)?.[1] !== date) throw unavailable();
       listed.set(file.name, id);
       return file.name;

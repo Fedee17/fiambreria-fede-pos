@@ -10,7 +10,10 @@ const marker = driveFolderMarker(identity.shopId, identity.accountKey);
 const settings = { service: 'TEST-pos', recipient: 'age1test', now: new Date('2026-12-05T02:30:00Z') };
 const nameFor = (date, bytes) => `fiambreria-fede-pos-${date}-${createHash('sha256').update(bytes).digest('hex')}.dump.age`;
 
-function fixture({ loseResponse = false, corrupt = false, sharedFolder = false, previousCopies = 30, overlap = false } = {}) {
+function fixture({
+  loseResponse = false, corrupt = false, sharedFolder = false, previousCopies = 30,
+  overlap = false, archiveBytes, interrupted = false, sessionOrigin = 'https://www.googleapis.com',
+} = {}) {
   const archiveMeta = {
     parents: [identity.folderId], mimeType: 'application/octet-stream', shared: false,
     trashed: false, ownedByMe: true, appProperties: { posBackupArchive: marker },
@@ -26,6 +29,7 @@ function fixture({ loseResponse = false, corrupt = false, sharedFolder = false, 
     ownedByMe: true, capabilities: { canAddChildren: true }, appProperties: { posBackup: marker },
   };
   const calls = [];
+  const sessions = new Map();
   let reserved;
   let hideNewFromListing = false;
   let exports = 0;
@@ -44,15 +48,29 @@ function fixture({ loseResponse = false, corrupt = false, sharedFolder = false, 
       return Response.json({ ids: ['TEST-new'] });
     }
     if (url.pathname.startsWith('/upload/')) {
+      assert.equal(url.searchParams.get('uploadType'), 'resumable');
+      if (options.method === 'POST') {
+        const metadata = JSON.parse(options.body);
+        assert.deepEqual(metadata.parents, [identity.folderId]);
+        assert.equal(metadata.appProperties.posBackupArchive, marker);
+        assert.equal(options.headers['X-Upload-Content-Type'], 'application/octet-stream');
+        const session = `TEST-session-${sessions.size}`;
+        sessions.set(session, { metadata, size: Number(options.headers['X-Upload-Content-Length']) });
+        return new Response(null, { headers: {
+          Location: `${sessionOrigin}/upload/drive/v3/files?uploadType=resumable&upload_id=${session}`,
+        } });
+      }
+      assert.equal(options.method, 'PUT');
       calls.push('upload');
-      const body = await new Response(ReadableStream.from(options.body)).text();
-      assert.equal(Buffer.byteLength(body), Number(options.headers['Content-Length']));
-      assert.equal(url.searchParams.get('uploadType'), 'multipart');
-      const metadata = JSON.parse(body.split('\r\n')[3]);
-      assert.deepEqual(metadata.parents, [identity.folderId]);
-      assert.equal(metadata.appProperties.posBackupArchive, marker);
+      const { metadata, size } = sessions.get(url.searchParams.get('upload_id'));
+      assert.equal(Number(options.headers['Content-Length']), size);
+      const bytes = Buffer.from(await new Response(ReadableStream.from(options.body)).arrayBuffer());
+      assert.equal(bytes.length, size);
+      if (interrupted) {
+        interrupted = false;
+        return new Response(null, { status: 308, headers: { Range: 'bytes=0-262143' } });
+      }
       if (files.has(metadata.id)) return new Response(null, { status: 409 });
-      const bytes = Buffer.from(body.split('\r\n')[7]);
       files.set(metadata.id, { ...archiveMeta, ...metadata, bytes });
       if (loseResponse) {
         loseResponse = false;
@@ -108,7 +126,7 @@ function fixture({ loseResponse = false, corrupt = false, sharedFolder = false, 
           return 'TEST-access-token';
         },
       },
-      archive: (path) => writeFile(path, `TEST-encrypted-${++exports}`),
+      archive: (path) => writeFile(path, archiveBytes ?? `TEST-encrypted-${++exports}`),
     });
   }
   return { files, calls, run };
@@ -162,3 +180,18 @@ test('sin una conexión del negocio el proceso no accede a Google ni exporta', a
   }
 });
 
+test('una copia de más de 5 MB se verifica después de una transferencia interrumpida', async () => {
+  const bytes = Buffer.alloc(6_000_001, 0xa4);
+  const drive = fixture({ archiveBytes: bytes, interrupted: true });
+  await assert.rejects(drive.run(), /No se pudo verificar/);
+  assert.ok(drive.calls.every((call) => !call.startsWith('trash:')));
+  assert.equal(await drive.run(), nameFor('2026-12-04', bytes));
+  assert.deepEqual(drive.files.get('TEST-new').bytes, bytes);
+  assert.deepEqual(drive.calls, ['generate', 'upload', 'upload', 'download', 'trash:TEST-old-29']);
+});
+
+test('rechaza una dirección de transferencia fuera de Drive antes de enviar el archivo', async () => {
+  const drive = fixture({ sessionOrigin: 'https://example.test' });
+  await assert.rejects(drive.run(), /No se pudo verificar/);
+  assert.deepEqual(drive.calls, ['generate']);
+});
