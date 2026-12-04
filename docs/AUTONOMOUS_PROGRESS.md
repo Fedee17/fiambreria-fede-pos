@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 47 — Piloto web publicado (2026-12-04).
+Checkpoint 48 — Acceso al piloto verificado.
+
+- Supabase registró el inicio de sesión de la cuenta habilitada. Se verificaron sus permisos de gestión y la lectura de las tres fichas de prueba.
+- En Chrome, con sesión en el piloto publicado, Caja mostró las tres coincidencias al abrir el buscador y solo TEST-Varios al escribir «varios». Se comprobó el cierre con Escape. La base sigue sin ventas ni productos reales.
+- Pasaron `npm test` (142), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Próximo trabajo: Inicio, con ventas abiertas, últimas ventas y productos a reponer. Quedan pendientes la prueba de cobro web de punta a punta en el piloto, la definición contable del flujo fiscal, la política de respaldo y las muestras de otras balanzas.
+
+### Checkpoint 47 — Piloto web publicado (2026-12-04).
 
 - Con autorización explícita se publicó solo la entrada web de prueba del checkpoint 46 en [Caja piloto](https://fiambreria-fede-pos-piloto.vercel.app/caja/). Se verificaron la redirección desde la raíz y la pantalla de inicio de sesión en el navegador.
 - Se reactivó el proyecto Supabase dedicado, se aplicaron las 13 migraciones con sus versiones y se cargaron tres productos sintéticos. Se comprobaron RLS del catálogo, ausencia de ventas y denegación de consultas y operaciones POS al rol anónimo. Se deshabilitó el registro público y se verificó que el inicio anónimo ya estaba desactivado.
