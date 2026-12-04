@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 68 — Logo original de Fiambrería Fede en el POS web.
+Checkpoint 69 — Publicación de la versión web en producción.
+
+- Se publicó la versión verificada `db5934291c3b` en [Caja del piloto](https://fiambreria-fede-pos-piloto.vercel.app/caja/), con el logo original, el menú lateral, Inicio y las mejoras acumuladas de la web. Vercel usa el despliegue `dpl_3Hj7zSZfjrqCrBuXue3shq799nuZ`. El despliegue anterior para recuperación es `dpl_Yty9ScbVZg5tyXH3fzykhLacKXFD`.
+- El enlace redirige a Caja, sirve el PNG original y conserva la indicación de no indexar. En el despliegue de producción se comprobó el inicio de sesión visible y, con una sesión y catálogo simulados en el navegador, el menú adaptable y la conservación del ticket al abrir Productos y volver. El despliegue conserva la sesión real de Supabase para los usuarios habilitados.
+- La versión base pasó 175 pruebas. Para producción se repitieron `npm run build` y `npm run test:sites` (4) con la configuración del piloto. Las 13 migraciones requeridas ya estaban aplicadas. Se verificaron los permisos de lectura del catálogo por columna y se mantuvo el piloto en modo de prueba.
+- Próximo trabajo: completar el circuito fiscal simulado y la reorganización de Caja. La activación de la facturación real, la impresión y los respaldos con Drive siguen pendientes.
+
+### Checkpoint 68 — Logo original de Fiambrería Fede en el POS web.
 
 - El encabezado muestra el PNG compartido por Fede en el menú y en el inicio de sesión. La compilación conserva los mismos bytes que el archivo original.
 - Chrome local verificó Caja con datos sintéticos en siete tamaños de 320 a 1920 px. También comprobó la carga del logo en el inicio de sesión a 390 y 1366 px.
