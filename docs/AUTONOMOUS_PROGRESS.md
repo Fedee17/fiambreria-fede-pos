@@ -2,7 +2,15 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 49 — Inicio del POS web.
+Checkpoint 50 — Caja probada de punta a punta en el piloto.
+
+- La web publicada registró dos cobros sintéticos. El primero leyó un código exacto de catálogo y cobró $ 1.200 en efectivo con $ 300 de vuelto. El segundo leyó una etiqueta de 0,500 kg, agregó un importe variable y cobró $ 6.750 combinados entre efectivo y transferencia, sin vuelto. Se verificaron los cambios entre los tres dueños de Caja y los dos recibos en el historial.
+- El doble clic registró una sola venta. Supabase devolvió los mismos recibos al repetir ambas solicitudes y rechazó solicitudes modificadas con los mismos identificadores. Conservó dos ventas, tres pagos y dos movimientos. El artículo de importe variable no movió stock.
+- En Chrome local se simuló la pérdida de la respuesta después de guardar. Caja recuperó el ticket tras recargar y reenvió la misma solicitud. La suite de Supabase en una base aislada comprobó la reversión ante un fallo posterior a la actualización de stock.
+- Pasaron `npm test` (143), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`. La prueba en línea usó códigos ingresados desde el navegador. El lector físico queda para la validación en el local.
+- Próximo trabajo: comprobar el recorrido de Productos, Proveedores, Compras y Stock en el piloto con datos sintéticos.
+
+### Checkpoint 49 — Inicio del POS web.
 
 - Inicio muestra los borradores del navegador, las últimas cinco ventas de la cuenta y, con permiso de gestión, los productos activos que alcanzaron el mínimo de stock. Incluye acceso directo a Caja, Historial y Stock. Entrar por `/caja/` sigue abriendo Caja.
 - Chrome con datos sintéticos verificó la reapertura en un clic del ticket de Fede desde el de María, con su producto y el foco en el buscador. También se probó el detalle de una venta, el acceso al historial y a Stock, el estado vacío y la navegación de una cuenta sin permisos de gestión.
