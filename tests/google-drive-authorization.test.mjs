@@ -54,7 +54,8 @@ test('pide acceso limitado y continuo y guarda la autorización bajo el negocio 
   assert.equal(requests[0].body.get('grant_type'), 'authorization_code');
   assert.equal(saved.length, 1);
   assert.equal(saved[0].shopId, owner.shopId);
-  assert.deepEqual(Object.keys(saved[0]), ['shopId', 'encryptedToken']);
+  assert.equal(saved[0].actorId, owner.actorId);
+  assert.deepEqual(Object.keys(saved[0]), ['shopId', 'actorId', 'encryptedToken']);
   assert.match(saved[0].encryptedToken, /^v1\.[\w-]+$/);
   assert.equal(saved[0].encryptedToken.includes('TEST-REFRESH'), false);
 });

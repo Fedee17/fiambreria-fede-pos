@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { createGoogleDriveAuthorization } from "../server/backups/googleDriveAuthorization.mjs";
+import { createSupabaseDriveAuthorizationStore } from "../server/backups/supabaseDriveAuthorizationStore.mjs";
 import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
 import { checkoutRequest, inferScaleQuantity, scaleTicketQuantity, ticketItem } from "../src/web/checkoutModel.js";
 import { readScaleLabel, scaleProduct } from "../src/web/scaleLabel.js";
@@ -22,6 +24,7 @@ async function openDatabase(t, beforeMigration) {
   await db.exec(`
     create role anon;
     create role authenticated;
+    create role service_role bypassrls;
     create schema auth;
     create table auth.users (id uuid primary key);
     create function auth.uid() returns uuid language sql stable as
@@ -49,6 +52,90 @@ async function asUser(db, user, fn, role = "authenticated") {
     return fn(tx);
   });
 }
+
+test("el servidor guarda en Supabase una autorización de Drive de uso único por negocio", async (t) => {
+  const db = await openDatabase(t);
+  const tokenUrl = "https://oauth2.googleapis.com/token";
+  const driveScope = "https://www.googleapis.com/auth/drive.file";
+  const store = createSupabaseDriveAuthorizationStore({
+    async rpc(operation, args) {
+      const names = Object.keys(args).map((name, index) => `${name} => $${index + 1}`);
+      try {
+        const { rows } = await asUser(db, manager, (tx) => tx.query(
+          `select public.${operation}(${names.join(", ")}) as result`, Object.values(args),
+        ), "service_role");
+        return { data: rows[0].result };
+      } catch (error) {
+        return { error };
+      }
+    },
+  });
+  let exchanges = 0;
+  const authorization = createGoogleDriveAuthorization({
+    ...store,
+    clientId: "TEST-APP", clientSecret: "TEST-SECRET", redirectUri: "https://pos.example.test/drive/callback",
+    encryptionKey: Buffer.alloc(32, 42),
+    async fetcher(url, request) {
+      assert.equal(url, tokenUrl);
+      exchanges++;
+      if (request.body.get("grant_type") === "refresh_token") {
+        assert.equal(request.body.get("refresh_token"), "TEST-REFRESH");
+      }
+      return Response.json({
+        access_token: "TEST-ACCESS", refresh_token: "TEST-REFRESH", token_type: "Bearer", scope: driveScope,
+      });
+    },
+  });
+  const owner = { shopId: "TEST-SHOP", actorId: manager };
+  const begin = async () => new URL(await authorization.start(owner)).searchParams.get("state");
+  await assert.rejects(authorization.start({ ...owner, actorId: clerk }), { code: "forbidden" });
+  const replaced = await begin();
+  const state = await begin();
+  const parameters = { ...owner, state, code: "TEST-CODE" };
+  await assert.rejects(authorization.complete({ ...parameters, state: replaced }), { code: "invalid_attempt" });
+  await assert.rejects(authorization.complete({ ...parameters, shopId: "TEST-OTHER-SHOP" }), { code: "invalid_attempt" });
+
+  const outcomes = await Promise.allSettled([authorization.complete(parameters), authorization.complete(parameters)]);
+  assert.equal(outcomes.filter(({ status }) => status === "fulfilled").length, 1);
+  assert.equal(outcomes.find(({ status }) => status === "rejected").reason.code, "invalid_attempt");
+  assert.equal(exchanges, 1);
+  const credentials = () => db.query(
+    "select shop_id as \"shopId\", encrypted_token as \"encryptedToken\" from pos_backup_private.drive_pending_credentials",
+  );
+  const { rows: [saved] } = await credentials();
+  assert.equal(saved.shopId, owner.shopId);
+  assert.match(saved.encryptedToken, /^v1\./);
+  assert.equal(await authorization.refresh(saved), "TEST-ACCESS");
+  await authorization.complete({ ...parameters, state: await begin() });
+  const { rows: [updated] } = await credentials();
+  assert.notEqual(updated.encryptedToken, saved.encryptedToken);
+
+  const expired = await begin();
+  await db.exec("update pos_backup_private.drive_attempts set expires_at = now() - interval '1 minute'");
+  await assert.rejects(authorization.complete({ ...parameters, state: expired }), { code: "invalid_attempt" });
+  const revoked = { ...parameters, state: await begin() };
+  await db.query("update pos_private.staff set can_manage = false where user_id = $1", [manager]);
+  await assert.rejects(authorization.complete(revoked), { code: "invalid_attempt" });
+  await assert.rejects(store.credentials.savePending({ ...owner, encryptedToken: saved.encryptedToken }), { code: "forbidden" });
+});
+
+test("la API pública de Supabase no da acceso a las autorizaciones de respaldo", async (t) => {
+  const db = await openDatabase(t);
+  for (const role of ["anon", "authenticated"]) {
+    for (const statement of [
+      "select verifier from pos_backup_private.drive_attempts",
+      "select encrypted_token from pos_backup_private.drive_pending_credentials",
+      "select public.pos_drive_start_attempt(null, null, null, null)",
+      "select public.pos_drive_consume_attempt(null, null, null)",
+      "select public.pos_drive_save_pending(null, null, null)",
+    ]) {
+      await assert.rejects(asUser(db, manager, (tx) => tx.query(statement), role), { code: "42501" });
+    }
+  }
+  await assert.rejects(asUser(db, manager, (tx) => tx.query(
+    "select encrypted_token from pos_backup_private.drive_pending_credentials",
+  ), "service_role"), { code: "42501" });
+});
 
 async function checkout(tx, id, items = order, subtotal = 4000015, first = "cash",
   second = null, firstBase = null, cash = null) {

@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 57 — Autorización de Drive y renovación en el servidor.
+Checkpoint 58 — Autorizaciones de Drive en un esquema privado de Supabase.
+
+- Se versionó la migración que guarda los intentos de conexión y las credenciales pendientes fuera de las tablas incluidas en el respaldo del negocio. El servidor usa los permisos de gestión existentes del POS y conserva el permiso de Google cifrado.
+- En Postgres local, dos callbacks simultáneos consumieron un solo intento. Se verificó que los intentos reemplazados, vencidos o de otro negocio se rechacen y que, si se revoca el permiso de gestión, el usuario no pueda completar ni guardar una autorización. Los roles web no pueden leer las tablas ni ejecutar las operaciones del servidor.
+- Pasaron `npm test` (153), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff. El asesor de Supabase no informó observaciones en la base temporal.
+- Próximo checkpoint: conectar el inicio y el regreso de Google a una sesión verificada del POS, y crear la carpeta del negocio. La migración y el flujo todavía no están habilitados en el piloto.
+
+### Checkpoint 57 — Autorización de Drive y renovación en el servidor.
 
 - Se agregó el intercambio de autorización para Google Drive con acceso limitado a archivos del POS. El intento es de un solo uso, vence a los diez minutos y está ligado a la sesión de gestión y al negocio. El permiso se cifra antes de enviarlo al almacenamiento y solo se puede descifrar para el mismo negocio.
 - Se probaron con respuestas simuladas la autorización, la renovación sin navegador, el callback paralelo, la revocación, el acceso parcial y la separación entre negocios. Pasaron `npm test` (151), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.

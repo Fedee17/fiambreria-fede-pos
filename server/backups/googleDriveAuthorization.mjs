@@ -116,7 +116,7 @@ export function createGoogleDriveAuthorization({
           typeof payload.refresh_token !== 'string' || !payload.refresh_token) {
         throw new DriveAuthorizationError('not_granted', 'Google no concedió acceso continuo a los archivos de respaldo.');
       }
-      await credentials.savePending({ shopId, encryptedToken: cipher.seal(shopId, payload.refresh_token) });
+      await credentials.savePending({ shopId, actorId, encryptedToken: cipher.seal(shopId, payload.refresh_token) });
     },
     async refresh({ shopId, encryptedToken }) {
       let refreshToken;
