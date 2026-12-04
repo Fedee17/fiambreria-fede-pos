@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 44 — Resultados e importes legibles en Caja (2026-12-03).
+Checkpoint 45 — Lista de coincidencias en Caja (2026-12-03).
+
+- El buscador muestra un encabezado de Resultados con el número de coincidencias. Los productos se presentan como filas compactas con separadores, un indicador de selección y una flecha por fila. El ticket empieza debajo de la lista.
+- En Chrome a 1366, 1093, 911 y 390 px se verificaron una coincidencia por nombre parcial, varias coincidencias, clic, flechas, Enter y desplazamiento en una lista de 12 de 14 resultados. Se usó un catálogo sintético y un borrador.
+- Pasaron `npm test` (142), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y `git diff --check`.
+- Próximo trabajo: vista de Inicio con ventas abiertas, últimas ventas y productos a reponer según los permisos vigentes. Siguen pendientes las muestras de otros formatos de balanza, el flujo fiscal y la política de respaldo.
+
+### Checkpoint 44 — Resultados e importes legibles en Caja (2026-12-03).
 
 - La lista aparece debajo de la ayuda del buscador y deja su espacio antes del ticket. En móvil conserva una altura acotada y permite desplazarse dentro de la lista. Los precios y subtotales del ticket mantienen el importe completo en una línea. Los productos por kilo muestran la unidad debajo del precio.
 - En Chrome a 1366, 1093, 911 y 390 px se comprobaron la separación de los bloques, la ausencia de desborde horizontal, los importes completos y la selección con flechas y Enter. Se usó un catálogo sintético y el flujo terminó en el borrador.

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Barcode } from "@phosphor-icons/react";
+import { Barcode, CaretRight } from "@phosphor-icons/react";
 import { exactScanProduct, formatMoney, formatQuantity, inferScaleQuantity, matchProducts, parseVariableAmount, scanProduct } from "./checkoutModel.js";
 import { readScaleLabel, scaleProduct } from "./scaleLabel.js";
 import { TicketInputForm } from "./TicketInputForm.jsx";
@@ -7,6 +7,40 @@ import { useBarcodeReader } from "./useBarcodeReader.js";
 
 const resultLimit = 12;
 const retailBarcode = /^(?:\d{8}|\d{12,14})$/;
+
+function SearchResults({ matches, activeId, listRef, disabled, onSelect }) {
+  const visibleProducts = matches.slice(0, resultLimit);
+  const count = matches.length;
+  const label = count === 1 ? "1 coincidencia" : `${count} coincidencias`;
+
+  return (
+    <div className="cashier-results">
+      <div className="cashier-results-heading">
+        <strong>Resultados</strong>
+        <span role="status">{count > resultLimit ? `${visibleProducts.length} de ${label}` : label}</span>
+      </div>
+      <ul className="web-products web-search-results" id="cashier-search-results" ref={listRef}
+        role="listbox" aria-label="Resultados de búsqueda">
+        {visibleProducts.map((product) => (
+          <li key={product.id} role="presentation">
+            <button type="button" role="option" id={`cashier-product-${product.id}`} aria-selected={product.id === activeId}
+              onClick={() => onSelect(product)} disabled={disabled} tabIndex={-1}>
+              <span>
+                <strong>{product.name}</strong>
+                <small>{product.code}{product.stock_milli == null ? "" : ` · Stock ${formatQuantity(product.stock_milli)}`}</small>
+              </span>
+              {product.unit_type === "variable" ? <span className="web-product-price">Importe variable</span> : <span className="web-product-price">
+                <strong>{formatMoney(product.price_cents)}</strong>
+                <small>por {product.unit_type === "kg" ? "kg" : "unidad"}</small>
+              </span>}
+              <CaretRight size={16} aria-hidden="true" />
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
 
 export function Catalog({ products, loading, updating, error, updateError, disabled, readerActive, onAdd, onAddScale, onAddVariable, draftId, onRefresh, searchRef }) {
   const [query, setQuery] = useState("");
@@ -156,27 +190,8 @@ export function Catalog({ products, loading, updating, error, updateError, disab
             : updateError || "Sin coincidencias. Probá con otro nombre o código."}
         </p>
         : !matches.length && !scanError ? <p className="web-muted" role="status">No hay productos de prueba disponibles para esta cuenta.</p>
-        : query.trim() && <ul className="web-products web-search-results" id="cashier-search-results"
-          ref={resultList} role="listbox" aria-label="Resultados de búsqueda">
-          {matches.slice(0, resultLimit).map((product) => (
-            <li key={product.id} role="presentation">
-              <button type="button" role="option" id={`cashier-product-${product.id}`} aria-selected={product.id === activeResult?.id}
-                onClick={() => add(product)} disabled={disabled} tabIndex={-1}>
-                <span>
-                  <strong>{product.name}</strong>
-                  <small>{product.code}{product.stock_milli == null ? "" : ` · Stock ${formatQuantity(product.stock_milli)}`}</small>
-                </span>
-                {product.unit_type === "variable" ? <span className="web-product-price">Importe variable</span> : <span className="web-product-price">
-                  <strong>{formatMoney(product.price_cents)}</strong>
-                  <small>por {product.unit_type === "kg" ? "kg" : "unidad"}</small>
-                </span>}
-              </button>
-            </li>
-          ))}
-        </ul>}
-      {!loading && !error && query.trim() && matches.length > resultLimit && <p className="web-muted" role="status">
-        Mostrando {resultLimit} de {matches.length}. Acotá la búsqueda para ver otros productos.
-      </p>}
+        : activeResult && <SearchResults matches={matches} activeId={activeResult.id}
+          listRef={resultList} disabled={disabled} onSelect={add} />}
     </section>
   );
 }
