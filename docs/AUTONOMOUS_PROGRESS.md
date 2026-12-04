@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 58 — Autorizaciones de Drive en un esquema privado de Supabase.
+Checkpoint 59 — Autorización de Google Drive desde el POS web.
+
+- La vista Respaldos usa la paleta del logo y aparece para cuentas con permiso de gestión cuando se habilita la función. El inicio usa la sesión del POS y el regreso de Google conserva el código solo hasta enviarlo al servidor. El servidor verifica la sesión, toma el negocio de su configuración y guarda el permiso cifrado mediante las operaciones del checkpoint 58.
+- Chrome local verificó el regreso autorizado, el rechazo, el envío único y el acceso por permiso a 1366, 1093, 911 y 390 px, con Google y la sesión simulados. Pasaron `npm test` (156), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
+- Próximo checkpoint: crear o recuperar sin duplicados la carpeta privada y mostrar su estado. Siguen pendientes el alta de la aplicación de Google para todo el POS, la ejecución en la nube a las 03:00 de Buenos Aires y la restauración desde una copia de prueba de Drive. El piloto publicado mantiene su versión actual.
+
+### Checkpoint 58 — Autorizaciones de Drive en un esquema privado de Supabase.
 
 - Se versionó la migración que guarda los intentos de conexión y las credenciales pendientes fuera de las tablas incluidas en el respaldo del negocio. El servidor usa los permisos de gestión existentes del POS y conserva el permiso de Google cifrado.
 - En Postgres local, dos callbacks simultáneos consumieron un solo intento. Se verificó que los intentos reemplazados, vencidos o de otro negocio se rechacen y que, si se revoca el permiso de gestión, el usuario no pueda completar ni guardar una autorización. Los roles web no pueden leer las tablas ni ejecutar las operaciones del servidor.

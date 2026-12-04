@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { CashierTab } from "./CashierTab.jsx";
+import { DriveBackups } from "./DriveBackups.jsx";
 import { Management } from "./Management.jsx";
 import { Purchases } from "./Purchases.jsx";
 import { Stock } from "./Stock.jsx";
@@ -43,9 +44,9 @@ const catalogViews = [["products", "Productos"], ["suppliers", "Proveedores"]];
 const cashierViews = [["home", "Inicio"], ["cashier", "Caja"]];
 const managementViews = [...catalogViews, ["purchases", "Compras"], ["stock", "Stock"]];
 
-function PointOfSale({ client, userId }) {
-  const [view, setView] = useState("cashier");
-  const [canManage, setCanManage] = useState(false);
+function PointOfSale({ client, userId, driveEnabled, driveCallback }) {
+  const [view, setView] = useState(driveCallback ? "backups" : "cashier");
+  const [canManage, setCanManage] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -60,11 +61,15 @@ function PointOfSale({ client, userId }) {
     return () => controller.abort();
   }, [client]);
 
+  const showBackups = driveEnabled && canManage;
+  const availableViews = [...cashierViews, ...(canManage ? managementViews : []),
+    ...(showBackups ? [["backups", "Respaldos"]] : [])];
+
   return (
     <>
       <nav className="web-nav" aria-label="Operaciones">
         {view === "cashier" && <span className="web-brand cashier-nav-brand">Fiambrería Fede</span>}
-        {[...cashierViews, ...(canManage ? managementViews : [])].map(([id, label]) => <button key={id} type="button"
+        {availableViews.map(([id, label]) => <button key={id} type="button"
           aria-current={view === id ? "page" : undefined} onClick={() => setView(id)}>{label}</button>)}
         {view === "cashier" && <span className="web-mode cashier-nav-mode">Modo de prueba</span>}
       </nav>
@@ -74,11 +79,14 @@ function PointOfSale({ client, userId }) {
       {canManage && catalogViews.map(([id]) => <Management key={id} client={client} entity={id} visible={view === id} />)}
       {canManage && <Purchases client={client} userId={userId} visible={view === "purchases"} />}
       {canManage && <Stock client={client} userId={userId} visible={view === "stock"} />}
+      {showBackups && <DriveBackups client={client} callback={driveCallback} visible={view === "backups"} />}
+      {view === "backups" && canManage === null && <p role="status">Comprobando permisos…</p>}
+      {view === "backups" && canManage === false && <p className="web-card" role="alert">Hace falta permiso de gestión para conectar Drive.</p>}
     </>
   );
 }
 
-export function WebApp({ client }) {
+export function WebApp({ client, driveEnabled = false, driveCallback = null }) {
   const [session, setSession] = useState(undefined);
 
   useEffect(() => {
@@ -98,7 +106,8 @@ export function WebApp({ client }) {
       <main className="web-main">
         {!client ? <p className="web-card" role="status">Configurá la conexión de Supabase para abrir Caja.</p>
           : session === undefined ? <p role="status">Comprobando sesión…</p>
-          : session ? <PointOfSale key={session.user.id} client={client} userId={session.user.id} />
+          : session ? <PointOfSale key={session.user.id} client={client} userId={session.user.id}
+            driveEnabled={driveEnabled} driveCallback={driveEnabled ? driveCallback : null} />
           : <SignIn client={client} />}
       </main>
     </>
