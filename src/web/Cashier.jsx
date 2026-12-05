@@ -10,7 +10,7 @@ import { SaleHistory } from "./SaleHistory.jsx";
 import { SaleTicket } from "./SaleTicket.jsx";
 import { defaultPaymentDraft, PaymentModal } from "../PaymentModal.jsx";
 import {
-  formatMoney, formatQuantity, scaleTicketQuantity, ticketItem, ticketSubtotal,
+  checkoutRequest, formatMoney, formatQuantity, scaleTicketQuantity, ticketItem, ticketSubtotal,
 } from "./checkoutModel.js";
 import { getProducts } from "./supabase.js";
 import { useCheckout } from "./useCheckout.js";
@@ -43,7 +43,7 @@ function StockWarning({ shortages, acknowledged, setAcknowledged }) {
 export function Cashier({ client, keys, signal, visible, homeVisible, canManage, onOpenCashier, onOpenStock }) {
   const [catalog, setCatalog] = useState({ products: [], loading: true, error: "" });
   const sales = useOpenSales(keys.sales);
-  const { rows, ownerSlot } = sales.active;
+  const { rows, reference, ownerSlot } = sales.active;
   const drafts = [sales.active, ...sales.parked];
   const [paymentDraft, setPaymentDraft] = useState(defaultPaymentDraft);
   const [historyOpen, setHistoryOpen] = useState(false);
@@ -275,6 +275,13 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     setPaymentOpen(true);
   }
 
+  function confirmInternalSale() {
+    if (!fiscalPayment || !ready || fiscalPayment.subtotalCents !== subtotal) return;
+    const request = checkoutRequest(sales.active.id, items, fiscalPayment, acknowledged, reference, ownerSlot);
+    setFiscalPayment(null);
+    void checkout.submit(request);
+  }
+
   return (
     <>
     <div className="web-cashier-view cashier-workspace" hidden={!visible}>
@@ -351,7 +358,8 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
           draftState={paymentDraft} onDraftChange={setPaymentDraft} />
       </div>}
       {fiscalPayment && <div className="web-payment-layer">
-        <FiscalPaymentDialog totalCents={fiscalPayment.totalCents} onBackToPayment={backToPayment} />
+        <FiscalPaymentDialog totalCents={fiscalPayment.totalCents} onBackToPayment={backToPayment}
+          onConfirmInternalSale={confirmInternalSale} />
       </div>}
     </div>
     {homeVisible && <Home client={client} drafts={drafts} activeId={sales.active.id}

@@ -405,11 +405,12 @@ test("Caja guarda el dueño de la venta y la cuenta que cobró en la misma confi
   await assert.rejects(confirm(clerk, 4), { code: "22023" });
   await assert.rejects(confirm(clerk, null), { code: "22023" });
   assert.equal((await counts(db)).sales, 0);
-  const receipt = await confirm(clerk, 2);
+  const [receipt, repeated] = await Promise.all([confirm(clerk, 2), confirm(clerk, 2)]);
   assert.equal(receipt.owner_slot, 2);
+  assert.deepEqual(repeated, receipt);
   assert.deepEqual(await confirm(clerk, 2), receipt);
   await assert.rejects(confirm(clerk, 1), { code: "23505" });
-  assert.equal((await counts(db)).sales, 1);
+  assert.deepEqual(await counts(db), { sales: 1, items: 2, payments: 1, movements: 1, stock: 0 });
   const { rows } = await db.query("select owner_slot, operator_id, reference from pos_private.sales where id = $1", [receipt.id]);
   assert.deepEqual(rows, [{ owner_slot: 2, operator_id: clerk, reference: "TEST-Dueño" }]);
 });

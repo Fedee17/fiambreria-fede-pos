@@ -2,7 +2,7 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Receipt, X } from "@phosphor-icons/react";
 import { formatMoney } from "./checkoutModel.js";
 
-export function FiscalPaymentDialog({ totalCents, onBackToPayment }) {
+export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInternalSale }) {
   const dialog = useRef(null);
   const heading = useRef(null);
   const titleId = useId();
@@ -45,7 +45,7 @@ export function FiscalPaymentDialog({ totalCents, onBackToPayment }) {
           <button type="button" className="confirm-payment" onClick={() => setInvoiceOpen(true)}>
             <Receipt size={22} aria-hidden="true" /> Facturar
           </button>
-          <button type="button" disabled>Botón 2</button>
+          <button type="button" onClick={onConfirmInternalSale}>Botón 2</button>
         </div>
       )}
     </dialog>

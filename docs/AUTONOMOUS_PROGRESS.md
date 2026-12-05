@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 75 — Elección de facturación después de cobrar en Caja web.
+Checkpoint 76 — Venta interna desde el Botón 2 de Caja web.
+
+- El Botón 2 usa la confirmación transaccional de prueba existente. Guarda la venta y sus pagos, descuenta solo el stock controlado y vuelve al mostrador de Caja con un ticket nuevo. Ante una respuesta incierta conserva la confirmación para reintentar con el mismo identificador.
+- En Postgres temporal, el mismo pedido por duplicado devolvió una única venta, un pago y un movimiento de stock. La prueba de fallo intermedio confirmó que se revierten los registros comerciales y la existencia antes de reintentar. Chrome local verificó a 320 y 1366 px el doble clic, el descuento del catálogo de ejemplo, el ticket vacío y la recarga.
+- Pasaron `npm test` (173), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff. La vista previa usa datos sintéticos y el cambio queda en la rama de revisión, sin despliegue.
+- Próximo trabajo: conectar el Botón 1 al cierre transaccional de prueba tras la aprobación simulada. Facturación real e impresión siguen pendientes. Drive sigue en pausa.
+
+### Checkpoint 75 — Elección de facturación después de cobrar en Caja web.
 
 - Se revisó el flujo de escritorio. En la web, un pago válido abre «Elegí cómo facturar» con el total. «Facturar» lleva a la selección de Factura A o B. El Botón 2 queda deshabilitado y sin acción, reservado para Fede.
 - Volver conserva el medio de pago y los importes ingresados. La elección y la selección de tipo no confirman la venta, registran pagos ni mueven stock. Sigue disponible la recuperación de confirmaciones pendientes de versiones previas.
