@@ -103,30 +103,31 @@ test("Caja conserva el número fiscal reservado después de perder la respuesta"
   assert.deepEqual(counts, { reservations: 1, sales: 0, payments: 0, stock: 1000 });
 });
 
-test("el simulador consulta la misma reserva tras un doble clic y una respuesta perdida", async (t) => {
+test("el simulador recupera A y B y cierra el ticket reservado una sola vez tras un fallo", async (t) => {
   const db = await openDatabase(t);
   const serverClient = {
-    async rpc(operation, args) {
+    async rpc(operation, args, role = "service_role") {
       const parameters = Object.keys(args).map((name, index) => `${name} => $${index + 1}`);
       return asUser(db, clerk, async (tx) => {
         const { rows: [row] } = await tx.query(
           `select public.${operation}(${parameters.join(", ")}) as result`, Object.values(args),
         );
         return { data: row.result };
-      }, "service_role");
+      }, role);
     },
   };
   const sent = Promise.withResolvers();
   const response = Promise.withResolvers();
   const authorizationCalls = [];
   const consultations = [];
-  let numberReads = 0;
+  let lastNumber = 16;
   let approved = null;
   const simulator = {
-    async lastNumber() { numberReads++; return 16; },
+    async lastNumber() { return lastNumber; },
     async authorize(document) {
       authorizationCalls.push(document);
       if (document.pointOfSale === 4) return { status: "rejected", document };
+      if (document.type === 1) return { status: "authorized", document };
       sent.resolve(document);
       await response.promise;
       approved = { status: "authorized", document };
@@ -138,43 +139,92 @@ test("el simulador consulta la misma reserva tras un doble clic y una respuesta 
   const submit = checkout("2026-12-04");
   const ticket = {
     operatorId: clerk,
-    requestId: "00000000-0000-4000-8000-000000000023",
     pointOfSale: 3,
     type: 6,
-    snapshot: { ticket: "TEST-FACTURA", totalCents: 12100 },
+    checkout: {
+      p_request_id: "00000000-0000-4000-8000-000000000023",
+      p_items: order, p_subtotal_cents: 4000015, p_first_method: "cash", p_second_method: null,
+      p_first_base_cents: null, p_cash_received_cents: 4100000, p_reference: "TEST-FACTURA", p_owner_slot: 2,
+    },
   };
+  const identity = { p_operator_id: clerk, p_request_id: ticket.checkout.p_request_id };
+  const commercialState = async () => (await db.query(`select
+    (select count(*)::int from pos_private.sales) as sales,
+    (select count(*)::int from pos_private.sale_items) as items,
+    (select count(*)::int from pos_private.sale_payments) as payments,
+    (select count(*)::int from pos_private.stock_movements) as movements,
+    (select count(*)::int from pos_private.fiscal_reservations where outcome = 'authorized') as authorized,
+    (select stock_milli::int from public.pos_products where id = $1) as stock`, [unit])).rows[0];
+  const openState = { sales: 0, items: 0, payments: 0, movements: 0, authorized: 0, stock: 1000 };
 
-  await assert.rejects(submit({ ...ticket, snapshot: { ...ticket.snapshot, ticket: "SIN-MARCA" } }), /ticket de prueba/);
-  assert.equal(numberReads, 0);
+  await assert.rejects(submit({ ...ticket, operatorId: stranger }), { code: "42501" });
+  await assert.rejects(submit({ ...ticket, checkout: { ...ticket.checkout, p_subtotal_cents: 1 } }), { code: "P1101" });
+  await assert.rejects(submit({ ...ticket, checkout: { ...ticket.checkout, p_cash_received_cents: 1 } }), { code: "P1101" });
+  assert.deepEqual(authorizationCalls, []);
   const first = submit(ticket);
   const document = await Promise.race([sent.promise, first]);
   try {
-    assert.deepEqual(document, { pointOfSale: 3, type: 6, number: 17, date: "2026-12-04", totalCents: 12100 });
+    assert.deepEqual(document, { pointOfSale: 3, type: 6, number: 17, date: "2026-12-04", totalCents: 3600013 });
     assert.deepEqual(await submit(ticket), { status: "uncertain", document });
-    await assert.rejects(submit({ ...ticket, snapshot: { ...ticket.snapshot, totalCents: 12200 } }), { code: "22023" });
+    await assert.rejects(submit({ ...ticket, type: 1 }), { code: "22023" });
+    await assert.rejects(serverClient.rpc("pos_checkout_test_sale_for_owner", ticket.checkout, "authenticated"), { code: "55000" });
+    for (const role of ["anon", "authenticated"]) {
+      await assert.rejects(serverClient.rpc("pos_settle_fiscal_test_sale",
+        { ...identity, p_document: document, p_status: "authorized" }, role), { code: "42501" });
+    }
+    await assert.rejects(serverClient.rpc("pos_settle_fiscal_test_sale",
+      { ...identity, p_document: { ...document, number: 18 }, p_status: "authorized" }), { code: "22023" });
+    assert.deepEqual(await commercialState(), openState);
   } finally {
     response.resolve();
   }
   assert.deepEqual(await first, { status: "uncertain", document });
 
   const afterRestart = checkout("2026-12-05");
-  assert.deepEqual(await afterRestart(ticket), { status: "authorized", document });
+  await db.exec(`update public.pos_products set price_cents = 5000000, stock_milli = 0 where id = '${unit}'`);
+  await assert.rejects(afterRestart(ticket), { code: "P1002" });
+  assert.deepEqual(await commercialState(), { ...openState, stock: 0 });
+  await db.exec(`
+    update public.pos_products set stock_milli = 1000 where id = '${unit}';
+    create function pos_private.fail_fiscal_save() returns trigger language plpgsql as
+    $$ begin raise exception 'TEST-Fallo después de escribir stock y pagos'; end; $$;
+    create trigger fail_fiscal_save before update on pos_private.fiscal_reservations
+    for each row when (new.outcome = 'authorized') execute function pos_private.fail_fiscal_save();
+  `);
+  await assert.rejects(afterRestart(ticket), /TEST-Fallo/);
+  assert.deepEqual(await commercialState(), openState);
+  await db.exec("drop trigger fail_fiscal_save on pos_private.fiscal_reservations");
   approved = { status: "authorized", document: { ...document, number: 18 } };
   assert.deepEqual(await afterRestart(ticket), { status: "uncertain", document });
+  approved = { status: "authorized", document };
+  const [settled, duplicate] = await Promise.all([afterRestart(ticket), afterRestart(ticket)]);
+  assert.deepEqual(duplicate, settled);
+  assert.equal(settled.status, "authorized");
+  assert.deepEqual(settled.document, document);
+  assert.deepEqual({ ...settled.sale, id: "SAVED", sale_number: "SAVED" }, {
+    id: "SAVED", sale_number: "SAVED", owner_slot: 2, reference: "TEST-FACTURA", total_cents: 3600013, change_cents: 499987,
+  });
+  approved = null;
+  assert.deepEqual(await afterRestart(ticket), settled);
   assert.deepEqual(authorizationCalls, [document]);
-  assert.deepEqual(consultations, [document, document, document]);
-  assert.equal(numberReads, 1);
-
-  const rejected = await afterRestart({ ...ticket, pointOfSale: 4, requestId: "00000000-0000-4000-8000-000000000024" });
+  assert.ok(consultations.length >= 4 && consultations.every((consulted) => consulted.date === document.date && consulted.number === document.number));
+  assert.deepEqual(await commercialState(), { sales: 1, items: 2, payments: 1, movements: 1, authorized: 1, stock: 0 });
+  const next = {
+    ...ticket,
+    checkout: { ...ticket.checkout, p_items: [order[1]], p_subtotal_cents: 10, p_cash_received_cents: 10,
+      p_request_id: "00000000-0000-4000-8000-000000000024" },
+  };
+  const rejected = await afterRestart({ ...next, pointOfSale: 4 });
   assert.equal(rejected.status, "rejected");
   assert.equal(rejected.document.date, "2026-12-05");
-  const { rows: [counts] } = await db.query(`select
-    (select count(*)::int from pos_private.fiscal_reservations) as reservations,
-    (select count(*)::int from pos_private.sales) as sales,
-    (select count(*)::int from pos_private.sale_payments) as payments,
-    (select count(*)::int from pos_private.stock_movements) as movements,
-    (select stock_milli::int from public.pos_products where id = $1) as stock`, [unit]);
-  assert.deepEqual(counts, { reservations: 2, sales: 0, payments: 0, movements: 0, stock: 1000 });
+  assert.deepEqual(await commercialState(), { sales: 1, items: 2, payments: 1, movements: 1, authorized: 1, stock: 0 });
+  lastNumber = 17;
+  const invoiceA = await afterRestart({ ...next, type: 1, checkout: {
+    ...next.checkout, p_request_id: "00000000-0000-4000-8000-000000000025",
+  } });
+  assert.equal(invoiceA.document.type, 1);
+  assert.equal(invoiceA.status, "authorized");
+  assert.deepEqual(await commercialState(), { sales: 2, items: 3, payments: 2, movements: 1, authorized: 2, stock: 0 });
 });
 
 test("el servidor guarda en Supabase una autorización de Drive de uso único por negocio", async (t) => {

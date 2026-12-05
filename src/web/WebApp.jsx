@@ -83,7 +83,7 @@ function PosNavigation({ view, onSelect, canManage, showBackups }) {
   );
 }
 
-function PointOfSale({ client, userId, driveEnabled, driveCallback }) {
+function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFiscalSale }) {
   const [view, setView] = useState(driveCallback ? "backups" : "cashier");
   const [canManage, setCanManage] = useState(null);
 
@@ -110,7 +110,7 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback }) {
       </header>
       <main className={view === "cashier" ? "web-main web-main-cashier" : "web-main"}>
         <CashierTab client={client} userId={userId} visible={view === "cashier"} homeVisible={view === "home"}
-          canManage={canManage} onOpenCashier={() => setView("cashier")}
+          canManage={canManage} simulateFiscalSale={simulateFiscalSale} onOpenCashier={() => setView("cashier")}
           onOpenStock={() => setView("stock")} />
         {canManage && catalogViews.map(([id]) => <Management key={id} client={client} entity={id} visible={view === id} />)}
         {canManage && <Purchases client={client} userId={userId} visible={view === "purchases"} />}
@@ -123,7 +123,7 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback }) {
   );
 }
 
-export function WebApp({ client, driveEnabled = false, driveCallback = null }) {
+export function WebApp({ client, driveEnabled = false, driveCallback = null, simulateFiscalSale }) {
   const [session, setSession] = useState(undefined);
 
   useEffect(() => {
@@ -134,7 +134,8 @@ export function WebApp({ client, driveEnabled = false, driveCallback = null }) {
 
   if (client && session) {
     return <PointOfSale key={session.user.id} client={client} userId={session.user.id}
-      driveEnabled={driveEnabled} driveCallback={driveEnabled ? driveCallback : null} />;
+      driveEnabled={driveEnabled} driveCallback={driveEnabled ? driveCallback : null}
+      simulateFiscalSale={simulateFiscalSale} />;
   }
 
   return (

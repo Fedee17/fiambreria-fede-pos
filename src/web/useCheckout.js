@@ -6,15 +6,23 @@ const messages = {
   P1002: "Cambió la existencia. Revisá el stock y confirmalo de nuevo.",
   "23505": "La venta ya tiene otro cobro asociado. Revisá el ticket guardado.",
   "22023": "El servidor rechazó el ticket. Revisá las cantidades y los importes.",
+  P1101: "El ticket cambió antes de la simulación. Revisá los productos y el pago.",
+  FISCAL_REJECTED: "La factura de prueba fue rechazada. La venta sigue abierta.",
 };
 
-export function useCheckout(client, { key, signal, beforeClear, onSuccess, onRejected }) {
+export function useCheckout(client, { key, signal, beforeClear, onSuccess, onRejected, simulateFiscalSale }) {
   return usePendingOperation({
     key,
     signal,
     storage: () => localStorage,
     beforeClear,
-    send: ({ printTicket, ...request }) => confirmTestSale(client, request),
+    async send({ printTicket, fiscalType, ...request }) {
+      if (fiscalType == null) return confirmTestSale(client, request);
+      if (!simulateFiscalSale) throw new Error();
+      const result = await simulateFiscalSale(fiscalType, request, signal);
+      if (result.status === "authorized") return { data: { ...result.sale, invoice: result.document } };
+      return { error: { code: result.status === "rejected" ? "FISCAL_REJECTED" : result.code } };
+    },
     messages,
     uncertainMessage: "No se pudo verificar el cobro. Reintentá la misma confirmación.",
     onSuccess,

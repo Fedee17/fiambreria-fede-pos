@@ -41,7 +41,7 @@ function StockWarning({ shortages, acknowledged, setAcknowledged }) {
   );
 }
 
-export function Cashier({ client, keys, signal, visible, homeVisible, canManage, onOpenCashier, onOpenStock }) {
+export function Cashier({ client, keys, signal, visible, homeVisible, canManage, onOpenCashier, onOpenStock, simulateFiscalSale }) {
   const [catalog, setCatalog] = useState({ products: [], loading: true, error: "" });
   const sales = useOpenSales(keys.sales);
   const { rows, reference, ownerSlot } = sales.active;
@@ -102,6 +102,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const checkout = useCheckout(client, {
     key: keys.checkout,
     signal,
+    simulateFiscalSale,
     beforeClear: (request) => {
       if (!drafts.some(({ id }) => id === request.p_request_id)) return;
       const saved = sales.change((state) => finishSale(
@@ -278,11 +279,11 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     setPaymentOpen(true);
   }
 
-  function confirmInternalSale(printTicket) {
+  function submitPayment(options) {
     if (!fiscalPayment || !ready || fiscalPayment.subtotalCents !== subtotal) return;
     const request = checkoutRequest(sales.active.id, items, fiscalPayment, acknowledged, reference, ownerSlot);
     setFiscalPayment(null);
-    void checkout.submit({ ...request, printTicket });
+    void checkout.submit({ ...request, ...options });
   }
 
   return (
@@ -315,14 +316,18 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
           </p>}
           {checkout.error && <p className="web-error" role="alert">{checkout.error}</p>}
           {receipt && <div className="web-success" role="status">
-            <strong>Venta de prueba registrada</strong>
+            <strong>{receipt.invoice
+              ? `Factura ${receipt.invoice.type === 1 ? "A" : "B"} simulada · N.º ${receipt.invoice.number}`
+              : "Venta de prueba registrada"}</strong>
             <span>Total {formatMoney(receipt.total_cents)}{receipt.change_cents != null
               ? ` · Vuelto ${formatMoney(receipt.change_cents)}` : ""}</span>
             {receipt.owner_slot && <small>Dueño: {ownerName(receipt.owner_slot)}</small>}
             <small>{receipt.sale_number ? `Venta ${saleNumber({ number: receipt.sale_number })}` : `Operación ${receipt.id}`}</small>
           </div>}
           {checkout.pending ? <div className="web-pending">
-            <p>Hay una confirmación pendiente. Podés verificarla con el mismo ticket.</p>
+            <p>{checkout.pending.fiscalType
+              ? "Hay una factura de prueba pendiente. Reintentá para verificar el mismo comprobante."
+              : "Hay una confirmación pendiente. Podés verificarla con el mismo ticket."}</p>
             <button type="button" className="web-primary" disabled={checkout.busy || checkout.storageError}
               onClick={() => checkout.submit(checkout.pending)}>
               {checkout.busy ? "Confirmando…" : "Reintentar confirmación"}
@@ -362,7 +367,8 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       </div>}
       {fiscalPayment && <div className="web-payment-layer">
         <FiscalPaymentDialog totalCents={fiscalPayment.totalCents} onBackToPayment={backToPayment}
-          onConfirmInternalSale={confirmInternalSale} />
+          onConfirmInternalSale={(printTicket) => submitPayment({ printTicket })}
+          onSimulateInvoice={simulateFiscalSale ? (fiscalType) => submitPayment({ fiscalType }) : undefined} />
       </div>}
     </div>
     {homeVisible && <Home client={client} drafts={drafts} activeId={sales.active.id}

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Cashier } from "./Cashier.jsx";
 import { cashierKeys, restoreCashierStorage } from "./cashierStorage.js";
 
-export function CashierTab({ client, userId, visible, homeVisible, canManage, onOpenCashier, onOpenStock }) {
+export function CashierTab({ client, userId, visible, homeVisible, canManage, onOpenCashier, onOpenStock, simulateFiscalSale }) {
   const [status, setStatus] = useState({ message: "Abriendo Caja…" });
 
   useEffect(() => {
@@ -35,7 +35,8 @@ export function CashierTab({ client, userId, visible, homeVisible, canManage, on
 
   if (status.keys && !status.signal.aborted) {
     return <Cashier client={client} visible={visible} keys={status.keys} signal={status.signal}
-      homeVisible={homeVisible} canManage={canManage} onOpenCashier={onOpenCashier} onOpenStock={onOpenStock} />;
+      homeVisible={homeVisible} canManage={canManage} onOpenCashier={onOpenCashier} onOpenStock={onOpenStock}
+      simulateFiscalSale={simulateFiscalSale} />;
   }
   return <div className={visible ? "web-cashier-view" : undefined} hidden={!visible && !homeVisible}>
     <p className="web-card" role={status.error ? "alert" : "status"}>{status.error ?? status.message}</p>

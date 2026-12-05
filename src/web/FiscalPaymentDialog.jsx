@@ -2,14 +2,15 @@ import { useId, useLayoutEffect, useRef, useState } from "react";
 import { Printer, Receipt, X } from "@phosphor-icons/react";
 import { formatMoney } from "./checkoutModel.js";
 
-export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInternalSale }) {
+export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInternalSale, onSimulateInvoice }) {
   const dialog = useRef(null);
   const heading = useRef(null);
   const titleId = useId();
   const [step, setStep] = useState("choice");
+  const [invoiceType, setInvoiceType] = useState("");
   const titles = {
     choice: "Elegí cómo facturar",
-    invoice: "Factura electrónica A o B",
+    invoice: onSimulateInvoice ? "Factura de prueba" : "Factura electrónica A o B",
     internal: "¿Querés un ticket en papel?",
   };
 
@@ -37,13 +38,16 @@ export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInte
       {step === "invoice" ? (
         <div className="fiscal-invoice-draft">
           <label>Tipo de comprobante
-            <select defaultValue="">
+            <select value={invoiceType} onChange={(event) => setInvoiceType(event.target.value)}>
               <option value="" disabled>Elegí A o B</option>
               <option value="A">Factura A</option>
               <option value="B">Factura B</option>
             </select>
           </label>
-          <p className="web-warning">La emisión web está pendiente de habilitación. La venta sigue abierta.</p>
+          {onSimulateInvoice
+            ? <button type="button" className="confirm-payment" disabled={!invoiceType}
+                onClick={() => onSimulateInvoice(invoiceType === "A" ? 1 : 6)}>Simular factura</button>
+            : <p className="web-warning">La emisión web está pendiente de habilitación. La venta sigue abierta.</p>}
         </div>
       ) : step === "internal" ? (
         <div className="fiscal-payment-actions">

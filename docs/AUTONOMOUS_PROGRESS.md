@@ -2,7 +2,15 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 77 — Ticket común opcional desde el Botón 2 de Caja web.
+Checkpoint 78 — Factura A y B simuladas con cierre de Caja.
+
+- El Botón 1 de la vista previa local permite simular Factura A o B. Postgres valida catálogo de prueba, cantidades, precios, descuentos, recargos, pagos y dueño antes del envío. La reserva guarda ese cálculo con el número y la fecha.
+- Tras la aprobación simulada, la misma transacción guarda el resultado fiscal, la venta, los pagos y los movimientos de stock. Si falta stock al volver, la reserva original sigue pendiente. Se conserva el precio calculado en la reserva aunque haya cambiado el precio del catálogo. Un resultado incierto solo se consulta por el número original. Un rechazo confirmado mantiene abierta la venta.
+- Postgres temporal verificó permisos, doble clic, rechazo, respuesta incorrecta, respuesta perdida, stock cambiado y un fallo después de aplicar stock y pagos. Chrome local verificó A a 320 px y B a 1366 px, incluido perder la respuesta y recuperar el mismo comprobante después de recargar.
+- Pasaron `npm test` (173), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff. La migración se probó en Postgres temporal. La vista previa usa datos sintéticos separados por sesión y se reinicia con su servidor.
+- Quedan pendientes la configuración y revisión contable para facturación real y la prueba del ticket común en la impresora del local. Drive sigue en pausa. Sin despliegue, fusión, migración remota ni contacto con ARCA.
+
+### Checkpoint 77 — Ticket común opcional desde el Botón 2 de Caja web.
 
 - El Botón 2 abre «Volver a Caja» e «Imprimir ticket». Ambas acciones usan la misma confirmación idempotente de venta, pagos y stock. Abrir el menú o volver atrás conserva el ticket abierto.
 - Para imprimir se consulta la venta confirmada por su identificador y se prepara un ticket no fiscal de prueba con los productos, importes, pagos y vuelto aplicable. El navegador maneja la selección de impresora. Reabrir la impresión vuelve a usar el mismo ticket.
