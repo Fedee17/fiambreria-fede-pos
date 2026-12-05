@@ -44,6 +44,7 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - Mostrá el logo original de Fiambrería Fede en el encabezado del POS web, incluida la pantalla de inicio de sesión.
 - Conservá la operación de Caja de la app propia, con escaneo directo, cambio de dueño y de ticket, ventas abiertas, atajos y guardado. Adaptá la distribución en pantallas chicas y mostrá datos de la sesión activa.
 - La pantalla principal de cobro debe priorizar búsqueda/escaneo, ticket activo, total, cobro y recuperación rápida de ventas abiertas.
+- En el modal de cobro web, mostrá el total una sola vez. En efectivo simple, precargá el importe exacto y alineá el dinero recibido editable con el vuelto.
 - En la Caja web, el lector debe cargar productos al ticket sin exigir foco en el buscador. La venta actual se identifica por su número y no incluye un campo de referencia.
 - En la Caja web, el buscador despliega el catálogo al recibir foco y filtra mientras se escribe. El desplegable se cierra al elegir un producto, pulsar Escape o salir del buscador, sin mover el ticket.
 - En Productos web, Rubro se elige de un desplegable con opciones iniciales y rubros del catálogo. El código interno lo elige el operador y conserva los ceros a la izquierda. En el piloto, la base identifica los productos de prueba por separado.

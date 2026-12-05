@@ -58,3 +58,11 @@ test("operational success messages are announced without overriding controls", a
   for (const tag of statusTags) assert.match(tag, /role="status"/);
   assert.match(source, /<button className="toast" type="button" aria-live="polite"/);
 });
+
+test("cash checkout associates its validation and live change with visible labels", async () => {
+  const source = await readFile(new URL("../src/PaymentModal.jsx", import.meta.url), "utf8");
+  assert.match(source, /aria-describedby=\{error \? "cash-amount-error"/);
+  assert.match(source, /id="cash-amount-error"[^>]*role="alert"/);
+  assert.match(source, /id="cash-change-label">Vuelto</);
+  assert.match(source, /<output aria-labelledby="cash-change-label">/);
+});

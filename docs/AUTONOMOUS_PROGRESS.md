@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 72 — Navegación del POS web con identidad e íconos.
+Checkpoint 73 — Cobro compacto en Caja web.
+
+- Se integró el diseño aprobado en el mockup. Efectivo muestra el total una vez, precarga el importe exacto y alinea el dinero recibido editable con el vuelto. En combinado se deriva el importe restante y se muestran los ajustes aplicables.
+- Se reutilizó el cálculo de pagos del POS. Chrome verificó efectivo exacto, importe insuficiente, vuelto, crédito y combinado con datos sintéticos. A 320, 390, 874 y 1366 px se verificaron la alineación y el acceso al botón de cobro.
+- Pasaron `npm test` (171), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff. El checkpoint queda en la rama de revisión.
+- Próximo trabajo: conectar la reserva fiscal al servidor simulado y probar autorizaciones y reintentos con datos sintéticos. Facturación real e impresión siguen pendientes de validación y autorización. Drive sigue en pausa.
+
+### Checkpoint 72 — Navegación del POS web con identidad e íconos.
 
 - Se revisó la barra lateral de la referencia. El POS muestra el logo junto a la marca, un ícono por módulo, una separación entre Caja y gestión, y la sección activa en bordó. Las opciones siguen los permisos de la cuenta.
 - Se verificó el menú en Chrome local en siete tamaños con una sesión de gestión simulada. En escritorio y celular también se verificaron el acceso, la cuenta de Caja y la conservación del ticket al volver de Productos. Pasaron `npm test` (170), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.

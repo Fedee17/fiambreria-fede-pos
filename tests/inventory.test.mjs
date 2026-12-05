@@ -188,9 +188,10 @@ test("confirmed combined payment rule does not require cash received or change",
 
 test("payment modal source hides cash received and change from combined payments", async () => {
   const source = await readFile(new URL("../src/PaymentModal.jsx", import.meta.url), "utf8");
-  const combinedBlock = source.slice(source.indexOf('{mode === "combined"'), source.indexOf("function PaymentSummary"));
+  const combinedBlock = source.match(/\{mode === "combined" && \([\s\S]*?<\/form>/)?.[0];
+  assert.ok(combinedBlock, "The combined payment form must exist");
   assert.match(source, /const includesCash = mode === "single" && selectedMethod === "cash"/);
-  assert.doesNotMatch(combinedBlock, /Dinero recibido/);
+  assert.doesNotMatch(combinedBlock, /CashFields|Dinero recibido|Vuelto/);
   assert.match(source, /cashPayment\?\.receivedAmountCents != null/);
   assert.match(source, /cashPayment\?\.changeCents != null/);
 });

@@ -339,7 +339,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
           disabled={locked || catalog.loading || catalog.updating}>Actualizar catálogo</button>
       </footer>
       {paymentOpen && <div className="web-payment-layer">
-        <PaymentModal subtotalInCents={subtotal} onClose={closePayment} onComplete={confirmPayment}
+        <PaymentModal compact subtotalInCents={subtotal} onClose={closePayment} onComplete={confirmPayment}
           draftState={paymentDraft} onDraftChange={setPaymentDraft} />
       </div>}
     </div>

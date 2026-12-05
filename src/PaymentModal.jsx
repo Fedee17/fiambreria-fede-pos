@@ -16,7 +16,7 @@ function methodName(method) {
   return paymentMethods.find((item) => item.key === method)?.label ?? method;
 }
 
-export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, draftState, onDraftChange }) {
+export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, draftState, onDraftChange, compact = false }) {
   const modalRef = useRef(null);
   const firstButtonRef = useRef(null);
   const [mode, setMode] = useState(draftState?.mode ?? "method");
@@ -53,6 +53,9 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
   }, [cashReceivedCents, firstAmount, firstMethod, mode, secondMethod, selectedMethod, subtotalCents]);
 
   const plan = paymentState.plan;
+  const displayPlan = compact && includesCash && !plan
+    ? buildSinglePaymentPlan({ subtotalCents, method: selectedMethod })
+    : plan;
   const firstAmountCents = useMemo(() => {
     try {
       return optionalMoneyToCents(firstAmount, "primer importe");
@@ -95,7 +98,9 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
   const chooseMethod = (key) => {
     setSelectedMethod(key);
     setMode("single");
-    setCashReceived("");
+    setCashReceived(compact && key === "cash"
+      ? String(centsToMoney(buildSinglePaymentPlan({ subtotalCents, method: key }).totalCents))
+      : "");
   };
 
   const startCombined = () => {
@@ -121,13 +126,29 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
     );
   };
 
+  const changeMethod = () => {
+    setMode("method");
+    setSelectedMethod(null);
+  };
+  const heading = compact && mode !== "method"
+    ? mode === "combined" ? "Pago combinado" : "Cobrar venta"
+    : "Elegí cómo paga el cliente";
+  const paymentAction = (
+    <div className="payment-modal-footer">
+      {!compact && <PaymentSummary plan={plan} cashPayment={cashPayment} />}
+      <button className="confirm-payment" disabled={!plan || Boolean(cashError)} type="submit">
+        <CheckCircle size={23} weight="fill" aria-hidden="true" /> Cobrar{!compact && ` ${centsLabel(plan?.totalCents ?? subtotalCents)}`}
+      </button>
+    </div>
+  );
+
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <section ref={modalRef} className="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-title" onMouseDown={(event) => event.stopPropagation()}>
+      <section ref={modalRef} className={compact ? "payment-modal compact-payment-dialog" : "payment-modal"} role="dialog" aria-modal="true" aria-labelledby="payment-title" onMouseDown={(event) => event.stopPropagation()}>
         <div className="modal-header">
           <div>
-            <span className="eyebrow">Finalizar venta</span>
-            <h2 id="payment-title">Elegí cómo paga el cliente</h2>
+            {!compact && <span className="eyebrow">Finalizar venta</span>}
+            <h2 id="payment-title">{heading}</h2>
           </div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Cerrar"><X size={22} /></button>
         </div>
@@ -148,26 +169,31 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
         {mode === "single" && selectedMethod && (
           <form className="payment-flow" onSubmit={submitPayment}>
             <div className="payment-flow-body">
-              <div className="method-panel">
-                <button className="back-link" type="button" onClick={() => { setMode("method"); setSelectedMethod(null); }}>Cambiar método</button>
-                <strong>{methodName(selectedMethod)}</strong>
-              </div>
-              {plan?.payments.map(renderPaymentCard)}
-              {selectedMethod === "cash" && (
-                <label className="payment-field">
-                  <span>Dinero recibido</span>
-                  <div className="amount-input"><span>$</span><input autoFocus inputMode="decimal" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} /></div>
-                  {cashError && <small className="field-error" role="alert">{cashError}</small>}
-                </label>
-              )}
-              {paymentState.error && <p className="allocation-warning" role="alert">{paymentState.error}</p>}
+              {compact ? <>
+                <div className="compact-payment-method">
+                  <strong>{methodName(selectedMethod)}</strong>
+                  <button className="back-link" type="button" onClick={changeMethod}>Cambiar método</button>
+                </div>
+                <CompactPaymentSummary plan={displayPlan} />
+                {includesCash && <CashFields received={cashReceived} onChange={setCashReceived} payment={cashError ? null : cashPayment}
+                  error={cashError || paymentState.error} />}
+              </> : <>
+                <div className="method-panel">
+                  <button className="back-link" type="button" onClick={changeMethod}>Cambiar método</button>
+                  <strong>{methodName(selectedMethod)}</strong>
+                </div>
+                {plan?.payments.map(renderPaymentCard)}
+                {includesCash && (
+                  <label className="payment-field">
+                    <span>Dinero recibido</span>
+                    <div className="amount-input"><span>$</span><input autoFocus inputMode="decimal" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} /></div>
+                    {cashError && <small className="field-error" role="alert">{cashError}</small>}
+                  </label>
+                )}
+                {paymentState.error && <p className="allocation-warning" role="alert">{paymentState.error}</p>}
+              </>}
             </div>
-            <div className="payment-modal-footer">
-              <PaymentSummary plan={plan} cashPayment={cashPayment} />
-              <button className="confirm-payment" disabled={!plan || Boolean(cashError)} type="submit">
-                <CheckCircle size={23} weight="fill" /> Cobrar {plan ? centsLabel(plan.totalCents) : centsLabel(subtotalCents)}
-              </button>
-            </div>
+            {paymentAction}
           </form>
         )}
 
@@ -189,27 +215,66 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
                   </select>
                 </label>
                 <label>
-                  <span>Parte de la compra del primer medio</span>
+                  <span>{compact ? "Importe del primer medio" : "Parte de la compra del primer medio"}</span>
                   <div className="amount-input"><span>$</span><input autoFocus inputMode="decimal" value={firstAmount} onChange={(event) => setFirstAmount(event.target.value)} /></div>
                 </label>
                 <label>
-                  <span>Parte de la compra del segundo medio</span>
+                  <span>{compact ? "Resto para el segundo medio" : "Parte de la compra del segundo medio"}</span>
                   <div className="amount-input"><span>$</span><input readOnly value={secondAmountCents != null && secondAmountCents > 0 ? centsToMoney(secondAmountCents).toFixed(2) : ""} /></div>
                 </label>
               </div>
-              {plan?.payments.map(renderPaymentCard)}
+              {compact ? <CompactPaymentSummary plan={plan} combined /> : plan?.payments.map(renderPaymentCard)}
               {paymentState.error && <p className="allocation-warning" role="alert">{paymentState.error}</p>}
             </div>
-            <div className="payment-modal-footer">
-              <PaymentSummary plan={plan} cashPayment={cashPayment} />
-              <button className="confirm-payment" disabled={!plan || Boolean(cashError)} type="submit">
-                <CheckCircle size={23} weight="fill" /> Cobrar {plan ? centsLabel(plan.totalCents) : centsLabel(subtotalCents)}
-              </button>
-            </div>
+            {paymentAction}
           </form>
         )}
       </section>
     </div>
+  );
+}
+
+function CashFields({ received, onChange, payment, error }) {
+  return <>
+    <div className="compact-cash">
+      <label className="payment-field">
+        <span>Dinero recibido</span>
+        <span className="amount-input">
+          <span aria-hidden="true">$</span>
+          <input autoFocus inputMode="decimal" value={received}
+            onFocus={(event) => event.target.select()} onChange={(event) => onChange(event.target.value)}
+            aria-invalid={Boolean(error)} aria-describedby={error ? "cash-amount-error" : undefined} />
+        </span>
+      </label>
+      <div className="compact-change">
+        <span id="cash-change-label">Vuelto</span>
+        <output aria-labelledby="cash-change-label">{payment ? centsLabel(payment.changeCents) : "—"}</output>
+      </div>
+    </div>
+    {error && <p id="cash-amount-error" className="allocation-warning" role="alert">{error}</p>}
+  </>;
+}
+
+function CompactPaymentSummary({ plan, combined = false }) {
+  if (!plan) return null;
+  return (
+    <dl className="compact-payment-summary">
+      {(plan.discountCents > 0 || plan.surchargeCents > 0) && <div><dt>Subtotal</dt><dd>{centsLabel(plan.subtotalCents)}</dd></div>}
+      {combined ? plan.payments.filter(({ adjustmentCents }) => adjustmentCents !== 0).map((payment) => (
+        <div key={payment.method}>
+          <dt>{payment.label}
+            <small className={payment.adjustmentCents < 0 ? "discount-row" : "surcharge-row"}>
+              {payment.adjustmentCents < 0 ? "Descuento −" : "Recargo +"} {centsLabel(Math.abs(payment.adjustmentCents))}
+            </small>
+          </dt>
+          <dd>{centsLabel(payment.payableAmountCents)}</dd>
+        </div>
+      )) : <>
+        {plan.discountCents > 0 && <div className="discount-row"><dt>Descuento</dt><dd>− {centsLabel(plan.discountCents)}</dd></div>}
+        {plan.surchargeCents > 0 && <div className="surcharge-row"><dt>Recargo</dt><dd>+ {centsLabel(plan.surchargeCents)}</dd></div>}
+      </>}
+      <div className="compact-payment-total"><dt>Total a cobrar</dt><dd>{centsLabel(plan.totalCents)}</dd></div>
+    </dl>
   );
 }
 
