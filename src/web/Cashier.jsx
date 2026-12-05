@@ -3,13 +3,14 @@ import { CashRegister, Clock } from "@phosphor-icons/react";
 import { OwnerSwitch } from "../OwnerSwitch.jsx";
 import { cashierOwners, ownerName } from "../data/cashierOwners.js";
 import { Catalog } from "./Catalog.jsx";
+import { FiscalPaymentDialog } from "./FiscalPaymentDialog.jsx";
 import { Home } from "./Home.jsx";
 import { OpenSales } from "./OpenSales.jsx";
 import { SaleHistory } from "./SaleHistory.jsx";
 import { SaleTicket } from "./SaleTicket.jsx";
 import { defaultPaymentDraft, PaymentModal } from "../PaymentModal.jsx";
 import {
-  checkoutRequest, formatMoney, formatQuantity, scaleTicketQuantity, ticketItem, ticketSubtotal,
+  formatMoney, formatQuantity, scaleTicketQuantity, ticketItem, ticketSubtotal,
 } from "./checkoutModel.js";
 import { getProducts } from "./supabase.js";
 import { useCheckout } from "./useCheckout.js";
@@ -42,11 +43,13 @@ function StockWarning({ shortages, acknowledged, setAcknowledged }) {
 export function Cashier({ client, keys, signal, visible, homeVisible, canManage, onOpenCashier, onOpenStock }) {
   const [catalog, setCatalog] = useState({ products: [], loading: true, error: "" });
   const sales = useOpenSales(keys.sales);
-  const { rows, reference, ownerSlot } = sales.active;
+  const { rows, ownerSlot } = sales.active;
   const drafts = [sales.active, ...sales.parked];
   const [paymentDraft, setPaymentDraft] = useState(defaultPaymentDraft);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [fiscalPayment, setFiscalPayment] = useState(null);
+  const checkoutDialogOpen = paymentOpen || fiscalPayment !== null;
   const [acknowledged, setAcknowledged] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [quantityFocus, setQuantityFocus] = useState(null);
@@ -184,7 +187,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   useEffect(() => {
     if (!visible) return;
     function handleShortcut(event) {
-      if (paymentOpen || historyOpen || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (checkoutDialogOpen || historyOpen || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key === "F2" && !locked && !sales.error) {
         event.preventDefault();
         saveAndStart();
@@ -263,8 +266,13 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
 
   function confirmPayment(plan) {
     if (!ready || plan.subtotalCents !== subtotal) return;
-    closePayment();
-    void checkout.submit(checkoutRequest(sales.active.id, items, plan, acknowledged, reference, ownerSlot));
+    setPaymentOpen(false);
+    setFiscalPayment(plan);
+  }
+
+  function backToPayment() {
+    setFiscalPayment(null);
+    setPaymentOpen(true);
   }
 
   return (
@@ -284,7 +292,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       {authError && <p className="web-error" role="alert">{authError}</p>}
       <div className="web-cashier">
         <div className="web-sale">
-          <Catalog key={sales.active.id} {...catalog} disabled={locked || sales.error} readerActive={visible && !paymentOpen && !historyOpen}
+          <Catalog key={sales.active.id} {...catalog} disabled={locked || sales.error} readerActive={visible && !checkoutDialogOpen && !historyOpen}
             onAdd={add} onAddScale={addScale} onAddVariable={addVariable} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} />
           <SaleTicket sale={sales.active} lines={lines} quantityFocus={quantityFocus} disabled={locked || sales.error} storageError={sales.error}
             update={(id, quantity) => { setQuantityFocus(null); editTicket(rows.map((row) => row.id === id ? { ...row, quantity } : row)); }}
@@ -341,6 +349,9 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       {paymentOpen && <div className="web-payment-layer">
         <PaymentModal compact subtotalInCents={subtotal} onClose={closePayment} onComplete={confirmPayment}
           draftState={paymentDraft} onDraftChange={setPaymentDraft} />
+      </div>}
+      {fiscalPayment && <div className="web-payment-layer">
+        <FiscalPaymentDialog totalCents={fiscalPayment.totalCents} onBackToPayment={backToPayment} />
       </div>}
     </div>
     {homeVisible && <Home client={client} drafts={drafts} activeId={sales.active.id}

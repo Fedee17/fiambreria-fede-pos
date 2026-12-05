@@ -167,3 +167,24 @@
 @media (max-width: 25rem) {
   .web-payment-layer .compact-payment-dialog .combined-builder { grid-template-columns: 1fr; }
 }
+
+.web-payment-layer .fiscal-payment-dialog {
+  gap: .875rem;
+  margin: auto;
+  max-width: calc(100% - 1.5rem);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  overflow: auto;
+}
+.fiscal-payment-dialog::backdrop { background: rgb(48 32 21 / .53); }
+.web-payment-layer .fiscal-payment-dialog .modal-header { margin: 0; }
+.fiscal-payment-dialog h2:focus { outline: none; }
+.fiscal-payment-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: .625rem;
+}
+.fiscal-payment-actions button { min-height: 3rem; }
+.web-payment-layer .fiscal-payment-actions button:disabled { border-color: var(--line); color: var(--muted); }
+.fiscal-invoice-draft, .fiscal-invoice-draft label { display: grid; gap: .5rem; }
+.fiscal-invoice-draft .web-warning { margin: 0; }

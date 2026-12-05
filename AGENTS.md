@@ -151,6 +151,7 @@ Después de calcular el pago, la elección entre los dos botones de facturación
 ### Botón 2
 
 - Pertenece al usuario y está fuera del alcance normal de Codex.
+- En Caja web se muestra como «Botón 2», deshabilitado y sin acción hasta que Fede lo programe.
 - No modificar su callback, comportamiento, texto, destino ni pruebas baseline.
 - Si un cambio compartido pudiera afectarlo, demostrá mediante diff y tests que permanece idéntico.
 - Solo tocarlo cuando el usuario lo pida expresamente.

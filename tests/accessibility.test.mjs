@@ -66,3 +66,11 @@ test("cash checkout associates its validation and live change with visible label
   assert.match(source, /id="cash-change-label">Vuelto</);
   assert.match(source, /<output aria-labelledby="cash-change-label">/);
 });
+
+test("web fiscal choice is modal and reserves the second button without an action", async () => {
+  const source = await readFile(new URL("../src/web/FiscalPaymentDialog.jsx", import.meta.url), "utf8");
+  assert.match(source, /<dialog ref=\{dialog\}[^>]*aria-labelledby=\{titleId\}[^>]*onCancel=/s);
+  assert.match(source, /element\.showModal\(\)/);
+  assert.match(source, /<h2 id=\{titleId\}/);
+  assert.match(source, /<button type="button" disabled>Botón 2<\/button>/);
+});

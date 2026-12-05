@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 74 — Recuperación del comprobante con el simulador fiscal.
+Checkpoint 75 — Elección de facturación después de cobrar en Caja web.
+
+- Se revisó el flujo de escritorio. En la web, un pago válido abre «Elegí cómo facturar» con el total. «Facturar» lleva a la selección de Factura A o B. El Botón 2 queda deshabilitado y sin acción, reservado para Fede.
+- Volver conserva el medio de pago y los importes ingresados. La elección y la selección de tipo no confirman la venta, registran pagos ni mueven stock. Sigue disponible la recuperación de confirmaciones pendientes de versiones previas.
+- Con datos sintéticos, Chrome verificó efectivo, combinado, ambos botones, retorno por teclado y conservación del ticket a 320, 874 y 1366 px. Pasaron `npm test` (173), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff. El cambio queda para revisión, sin despliegue.
+- Próximo trabajo: conectar el primer botón al cierre transaccional de prueba tras la aprobación simulada. La emisión real sigue pendiente de configuración y autorización. Drive sigue en pausa.
+
+### Checkpoint 74 — Recuperación del comprobante con el simulador fiscal.
 
 - El servicio de servidor usa la reserva privada de Postgres. El primer pedido puede enviar al simulador. El doble clic y los reintentos consultan con el mismo número, fecha e importe, incluso al iniciar otra instancia del servicio. Una respuesta de otro comprobante queda incierta.
 - La prueba con Postgres temporal simuló la aprobación con respuesta perdida, la recuperación, el rechazo y una consulta con número incorrecto. Hubo un solo envío para el ticket recuperado, sin escrituras comerciales durante la simulación.
