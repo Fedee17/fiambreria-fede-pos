@@ -72,5 +72,7 @@ test("web fiscal choice is modal and gives the internal sale a separate button",
   assert.match(source, /<dialog ref=\{dialog\}[^>]*aria-labelledby=\{titleId\}[^>]*onCancel=/s);
   assert.match(source, /element\.showModal\(\)/);
   assert.match(source, /<h2 id=\{titleId\}/);
-  assert.match(source, /<button type="button" onClick=\{onConfirmInternalSale\}>Botón 2<\/button>/);
+  assert.match(source, /<button type="button" onClick=\{\(\) => setStep\("internal"\)\}>Botón 2<\/button>/);
+  assert.match(source, /onConfirmInternalSale\(false\)\}>Volver a Caja/);
+  assert.match(source, /onConfirmInternalSale\(true\)\}>[^]*Imprimir ticket/);
 });

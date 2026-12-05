@@ -1,12 +1,17 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
-import { Receipt, X } from "@phosphor-icons/react";
+import { Printer, Receipt, X } from "@phosphor-icons/react";
 import { formatMoney } from "./checkoutModel.js";
 
 export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInternalSale }) {
   const dialog = useRef(null);
   const heading = useRef(null);
   const titleId = useId();
-  const [invoiceOpen, setInvoiceOpen] = useState(false);
+  const [step, setStep] = useState("choice");
+  const titles = {
+    choice: "Elegí cómo facturar",
+    invoice: "Factura electrónica A o B",
+    internal: "¿Querés un ticket en papel?",
+  };
 
   useLayoutEffect(() => {
     const element = dialog.current;
@@ -14,22 +19,22 @@ export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInte
     return () => element.close();
   }, []);
 
-  useLayoutEffect(() => heading.current?.focus(), [invoiceOpen]);
+  useLayoutEffect(() => heading.current?.focus(), [step]);
 
-  const back = invoiceOpen ? () => setInvoiceOpen(false) : onBackToPayment;
-  const backLabel = invoiceOpen ? "Volver a elegir cómo facturar" : "Volver al pago";
+  const back = step === "choice" ? onBackToPayment : () => setStep("choice");
+  const backLabel = step === "choice" ? "Volver al pago" : "Volver a elegir cómo facturar";
 
   return (
     <dialog ref={dialog} className="payment-modal compact-payment-dialog fiscal-payment-dialog"
       aria-labelledby={titleId} onCancel={(event) => { event.preventDefault(); back(); }}>
       <header className="modal-header">
-        <h2 id={titleId} ref={heading} tabIndex={-1}>{invoiceOpen ? "Factura electrónica A o B" : "Elegí cómo facturar"}</h2>
+        <h2 id={titleId} ref={heading} tabIndex={-1}>{titles[step]}</h2>
         <button type="button" className="icon-button" aria-label={backLabel} onClick={back}><X size={22} aria-hidden="true" /></button>
       </header>
       <dl className="compact-payment-summary">
         <div className="compact-payment-total"><dt>Total a cobrar</dt><dd>{formatMoney(totalCents)}</dd></div>
       </dl>
-      {invoiceOpen ? (
+      {step === "invoice" ? (
         <div className="fiscal-invoice-draft">
           <label>Tipo de comprobante
             <select defaultValue="">
@@ -40,12 +45,19 @@ export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInte
           </label>
           <p className="web-warning">La emisión web está pendiente de habilitación. La venta sigue abierta.</p>
         </div>
+      ) : step === "internal" ? (
+        <div className="fiscal-payment-actions">
+          <button type="button" onClick={() => onConfirmInternalSale(false)}>Volver a Caja</button>
+          <button type="button" className="confirm-payment" onClick={() => onConfirmInternalSale(true)}>
+            <Printer size={22} aria-hidden="true" /> Imprimir ticket
+          </button>
+        </div>
       ) : (
         <div className="fiscal-payment-actions">
-          <button type="button" className="confirm-payment" onClick={() => setInvoiceOpen(true)}>
+          <button type="button" className="confirm-payment" onClick={() => setStep("invoice")}>
             <Receipt size={22} aria-hidden="true" /> Facturar
           </button>
-          <button type="button" onClick={onConfirmInternalSale}>Botón 2</button>
+          <button type="button" onClick={() => setStep("internal")}>Botón 2</button>
         </div>
       )}
     </dialog>

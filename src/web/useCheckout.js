@@ -14,7 +14,7 @@ export function useCheckout(client, { key, signal, beforeClear, onSuccess, onRej
     signal,
     storage: () => localStorage,
     beforeClear,
-    send: (request) => confirmTestSale(client, request),
+    send: ({ printTicket, ...request }) => confirmTestSale(client, request),
     messages,
     uncertainMessage: "No se pudo verificar el cobro. Reintentá la misma confirmación.",
     onSuccess,

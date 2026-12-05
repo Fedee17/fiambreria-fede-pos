@@ -1,0 +1,40 @@
+.receipt-print-dialog {
+  box-sizing: border-box;
+  width: min(23rem, calc(100% - 1.5rem));
+  max-height: calc(100% - 1.5rem);
+  padding: 1rem;
+  overflow: auto;
+  color: var(--ink);
+}
+.receipt-print-dialog::backdrop { background: rgb(48 32 21 / .53); }
+.receipt-print-dialog h2 { margin: 0 0 .75rem; }
+.paper-ticket { padding: .75rem; background: white; color: #231b15; font-size: .875rem; }
+.paper-ticket header { text-align: center; }
+.paper-ticket p { margin: .25em 0; }
+.paper-ticket ul, .paper-ticket dl { margin: .65em 0 0; padding: .45em 0 0; border-top: 1px dashed; }
+.paper-ticket li, .paper-ticket dl div { display: flex; justify-content: space-between; gap: .5em; padding: .18em 0; }
+.paper-ticket dd { margin: 0; }
+.paper-ticket li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.paper-ticket li > span:last-child, .paper-ticket dd { white-space: nowrap; }
+.paper-ticket small { display: block; }
+.paper-ticket-total { font-weight: 700; }
+.receipt-print-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: .75rem; }
+
+@media print {
+  body:has(.receipt-print-dialog[open] .paper-ticket) > :not(.receipt-print-dialog),
+  .receipt-print-dialog > :not(.paper-ticket),
+  .receipt-print-dialog::backdrop { display: none !important; }
+  .receipt-print-dialog[open] {
+    position: static;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    overflow: visible;
+  }
+  .receipt-print-dialog .paper-ticket { padding: 0; max-width: 70mm; font: 9pt Arial, sans-serif; color: black; }
+  .paper-ticket li, .paper-ticket dl div { break-inside: avoid; }
+}

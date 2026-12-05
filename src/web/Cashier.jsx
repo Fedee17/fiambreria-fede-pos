@@ -7,6 +7,7 @@ import { FiscalPaymentDialog } from "./FiscalPaymentDialog.jsx";
 import { Home } from "./Home.jsx";
 import { OpenSales } from "./OpenSales.jsx";
 import { SaleHistory } from "./SaleHistory.jsx";
+import { ReceiptPrintDialog } from "./ReceiptPrintDialog.jsx";
 import { SaleTicket } from "./SaleTicket.jsx";
 import { defaultPaymentDraft, PaymentModal } from "../PaymentModal.jsx";
 import {
@@ -49,7 +50,8 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const [historyOpen, setHistoryOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [fiscalPayment, setFiscalPayment] = useState(null);
-  const checkoutDialogOpen = paymentOpen || fiscalPayment !== null;
+  const [ticketToPrint, setTicketToPrint] = useState(null);
+  const checkoutDialogOpen = paymentOpen || fiscalPayment !== null || ticketToPrint !== null;
   const [acknowledged, setAcknowledged] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [quantityFocus, setQuantityFocus] = useState(null);
@@ -107,8 +109,9 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       ));
       if (!saved) throw new Error();
     },
-    onSuccess: (result) => {
+    onSuccess: (result, request) => {
       setReceipt(result);
+      if (request.printTicket === true) setTicketToPrint(result);
       setPaymentDraft(defaultPaymentDraft);
       setQuantityFocus(null);
       void refresh();
@@ -275,11 +278,11 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     setPaymentOpen(true);
   }
 
-  function confirmInternalSale() {
+  function confirmInternalSale(printTicket) {
     if (!fiscalPayment || !ready || fiscalPayment.subtotalCents !== subtotal) return;
     const request = checkoutRequest(sales.active.id, items, fiscalPayment, acknowledged, reference, ownerSlot);
     setFiscalPayment(null);
-    void checkout.submit(request);
+    void checkout.submit({ ...request, printTicket });
   }
 
   return (
@@ -367,6 +370,10 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       onResume={resumeFromHome} onOpenCashier={openCashier} onOpenHistory={() => setHistoryOpen(true)}
       onOpenStock={onOpenStock} />}
     {historyOpen && <SaleHistory client={client} onClose={() => setHistoryOpen(false)} />}
+    {ticketToPrint && <ReceiptPrintDialog client={client} receipt={ticketToPrint} onClose={() => {
+      setTicketToPrint(null);
+      searchRef.current?.focus();
+    }} />}
     </>
   );
 }

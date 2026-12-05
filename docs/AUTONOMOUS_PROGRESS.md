@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 76 — Venta interna desde el Botón 2 de Caja web.
+Checkpoint 77 — Ticket común opcional desde el Botón 2 de Caja web.
+
+- El Botón 2 abre «Volver a Caja» e «Imprimir ticket». Ambas acciones usan la misma confirmación idempotente de venta, pagos y stock. Abrir el menú o volver atrás conserva el ticket abierto.
+- Para imprimir se consulta la venta confirmada por su identificador y se prepara un ticket no fiscal de prueba con los productos, importes, pagos y vuelto aplicable. El navegador maneja la selección de impresora. Reabrir la impresión vuelve a usar el mismo ticket.
+- Con datos sintéticos, Chrome verificó ambas opciones a 320 y 1366 px, doble clic con un solo descuento, regreso a Caja y un PDF de una página. Pasaron `npm test` (173), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
+- Queda pendiente validar ancho, márgenes y salida física en la impresora del local. Próximo trabajo fiscal: conectar el Botón 1 al cierre transaccional de prueba tras la aprobación simulada. Sin despliegue. Drive sigue en pausa.
+
+### Checkpoint 76 — Venta interna desde el Botón 2 de Caja web.
 
 - El Botón 2 usa la confirmación transaccional de prueba existente. Guarda la venta y sus pagos, descuenta solo el stock controlado y vuelve al mostrador de Caja con un ticket nuevo. Ante una respuesta incierta conserva la confirmación para reintentar con el mismo identificador.
 - En Postgres temporal, el mismo pedido por duplicado devolvió una única venta, un pago y un movimiento de stock. La prueba de fallo intermedio confirmó que se revierten los registros comerciales y la existencia antes de reintentar. Chrome local verificó a 320 y 1366 px el doble clic, el descuento del catálogo de ejemplo, el ticket vacío y la recarga.
