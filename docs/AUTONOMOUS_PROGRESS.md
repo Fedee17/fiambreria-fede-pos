@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 73 — Cobro compacto en Caja web.
+Checkpoint 74 — Recuperación del comprobante con el simulador fiscal.
+
+- El servicio de servidor usa la reserva privada de Postgres. El primer pedido puede enviar al simulador. El doble clic y los reintentos consultan con el mismo número, fecha e importe, incluso al iniciar otra instancia del servicio. Una respuesta de otro comprobante queda incierta.
+- La prueba con Postgres temporal simuló la aprobación con respuesta perdida, la recuperación, el rechazo y una consulta con número incorrecto. Hubo un solo envío para el ticket recuperado, sin escrituras comerciales durante la simulación.
+- Pasaron `npm test` (172), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff.
+- Próximo trabajo: validar el ticket comercial antes del envío y guardar el resultado fiscal aprobado junto con una única venta, sus pagos y movimientos de stock en una transacción. El servicio se ejecuta en pruebas locales. La facturación real y la impresión siguen pendientes de validación y autorización. Drive sigue en pausa.
+
+### Checkpoint 73 — Cobro compacto en Caja web.
 
 - Se integró el diseño aprobado en el mockup. Efectivo muestra el total una vez, precarga el importe exacto y alinea el dinero recibido editable con el vuelto. En combinado se deriva el importe restante y se muestran los ajustes aplicables.
 - Se reutilizó el cálculo de pagos del POS. Chrome verificó efectivo exacto, importe insuficiente, vuelto, crédito y combinado con datos sintéticos. A 320, 390, 874 y 1366 px se verificaron la alineación y el acceso al botón de cobro.

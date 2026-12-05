@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { createSimulatedFiscalCheckout } from "../server/fiscal/simulatedCheckout.mjs";
 import { createGoogleDriveAuthorization } from "../server/backups/googleDriveAuthorization.mjs";
 import { createDriveFolderConnection } from "../server/backups/driveFolderConnection.mjs";
 import { createSupabaseDriveBackupStore } from "../server/backups/driveBackupWorker.mjs";
@@ -100,6 +101,80 @@ test("Caja conserva el número fiscal reservado después de perder la respuesta"
     (select count(*)::int from pos_private.sale_payments) as payments,
     (select stock_milli::int from public.pos_products where id = $1) as stock`, [unit]);
   assert.deepEqual(counts, { reservations: 1, sales: 0, payments: 0, stock: 1000 });
+});
+
+test("el simulador consulta la misma reserva tras un doble clic y una respuesta perdida", async (t) => {
+  const db = await openDatabase(t);
+  const serverClient = {
+    async rpc(operation, args) {
+      const parameters = Object.keys(args).map((name, index) => `${name} => $${index + 1}`);
+      return asUser(db, clerk, async (tx) => {
+        const { rows: [row] } = await tx.query(
+          `select public.${operation}(${parameters.join(", ")}) as result`, Object.values(args),
+        );
+        return { data: row.result };
+      }, "service_role");
+    },
+  };
+  const sent = Promise.withResolvers();
+  const response = Promise.withResolvers();
+  const authorizationCalls = [];
+  const consultations = [];
+  let numberReads = 0;
+  let approved = null;
+  const simulator = {
+    async lastNumber() { numberReads++; return 16; },
+    async authorize(document) {
+      authorizationCalls.push(document);
+      if (document.pointOfSale === 4) return { status: "rejected", document };
+      sent.resolve(document);
+      await response.promise;
+      approved = { status: "authorized", document };
+      throw new Error("TEST-Respuesta perdida");
+    },
+    async consult(document) { consultations.push(document); return approved; },
+  };
+  const checkout = (date) => createSimulatedFiscalCheckout({ serverClient, simulator, today: () => date });
+  const submit = checkout("2026-12-04");
+  const ticket = {
+    operatorId: clerk,
+    requestId: "00000000-0000-4000-8000-000000000023",
+    pointOfSale: 3,
+    type: 6,
+    snapshot: { ticket: "TEST-FACTURA", totalCents: 12100 },
+  };
+
+  await assert.rejects(submit({ ...ticket, snapshot: { ...ticket.snapshot, ticket: "SIN-MARCA" } }), /ticket de prueba/);
+  assert.equal(numberReads, 0);
+  const first = submit(ticket);
+  const document = await Promise.race([sent.promise, first]);
+  try {
+    assert.deepEqual(document, { pointOfSale: 3, type: 6, number: 17, date: "2026-12-04", totalCents: 12100 });
+    assert.deepEqual(await submit(ticket), { status: "uncertain", document });
+    await assert.rejects(submit({ ...ticket, snapshot: { ...ticket.snapshot, totalCents: 12200 } }), { code: "22023" });
+  } finally {
+    response.resolve();
+  }
+  assert.deepEqual(await first, { status: "uncertain", document });
+
+  const afterRestart = checkout("2026-12-05");
+  assert.deepEqual(await afterRestart(ticket), { status: "authorized", document });
+  approved = { status: "authorized", document: { ...document, number: 18 } };
+  assert.deepEqual(await afterRestart(ticket), { status: "uncertain", document });
+  assert.deepEqual(authorizationCalls, [document]);
+  assert.deepEqual(consultations, [document, document, document]);
+  assert.equal(numberReads, 1);
+
+  const rejected = await afterRestart({ ...ticket, pointOfSale: 4, requestId: "00000000-0000-4000-8000-000000000024" });
+  assert.equal(rejected.status, "rejected");
+  assert.equal(rejected.document.date, "2026-12-05");
+  const { rows: [counts] } = await db.query(`select
+    (select count(*)::int from pos_private.fiscal_reservations) as reservations,
+    (select count(*)::int from pos_private.sales) as sales,
+    (select count(*)::int from pos_private.sale_payments) as payments,
+    (select count(*)::int from pos_private.stock_movements) as movements,
+    (select stock_milli::int from public.pos_products where id = $1) as stock`, [unit]);
+  assert.deepEqual(counts, { reservations: 2, sales: 0, payments: 0, movements: 0, stock: 1000 });
 });
 
 test("el servidor guarda en Supabase una autorización de Drive de uso único por negocio", async (t) => {
