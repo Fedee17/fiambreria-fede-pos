@@ -3,7 +3,7 @@ import { ArrowRight } from "@phosphor-icons/react";
 import { ownerName } from "../data/cashierOwners.js";
 import { saleNumber, saleTime } from "./openSales.js";
 import { SaleHistoryEntry } from "./SaleHistory.jsx";
-import { isLowStock, stockAmount } from "./stockModel.js";
+import { productsToRestock, stockAmount } from "./stockModel.js";
 import { getTestCatalog, getTestSaleHistory } from "./supabase.js";
 
 const homeLimit = 5;
@@ -14,7 +14,7 @@ async function loadRecentSales(client, signal) {
 
 async function loadRestock(client, signal) {
   const { products } = await getTestCatalog(client, signal);
-  return products.filter((product) => product.active && isLowStock(product));
+  return productsToRestock(products);
 }
 
 function useHomeList(client, load, enabled = true) {
@@ -82,15 +82,19 @@ export function Home({
         {canManage && <section className="web-card" aria-labelledby="home-restock-title">
           <div className="web-home-card-heading">
             <h2 id="home-restock-title">Productos a reponer</h2>
-            <button className="web-quiet" type="button" onClick={onOpenStock}>Ver Stock</button>
+            <button className="web-quiet" type="button" onClick={() => onOpenStock()}>Ver Stock</button>
           </div>
           <HomeList {...restock} emptyMessage="No hay productos en el mínimo o por debajo."
             errorMessage="No se pudo consultar qué productos hay que reponer.">
             {(products) => products.map((product) => (
-              <li className="web-home-stock" key={product.id}>
-                <div><strong>{product.name}</strong><small>{product.code}</small></div>
-                <div><strong>{stockAmount(product.stock_milli, product.unit_type)}</strong>
-                  <small>Mínimo {stockAmount(product.stock_min_milli, product.unit_type)}</small></div>
+              <li key={product.id}>
+                <button type="button" className="web-home-sale web-home-stock"
+                  onClick={() => onOpenStock(product.id)}>
+                  <span><strong>{product.name}</strong><small>{product.code}</small></span>
+                  <span><strong>{stockAmount(product.stock_milli, product.unit_type)}</strong>
+                    <small>Mínimo {stockAmount(product.stock_min_milli, product.unit_type)}</small></span>
+                  <ArrowRight size={18} aria-hidden="true" />
+                </button>
               </li>
             ))}
           </HomeList>

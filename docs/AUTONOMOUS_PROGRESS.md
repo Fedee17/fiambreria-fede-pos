@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 78 — Factura A y B simuladas con cierre de Caja.
+Checkpoint 79 — Acceso desde Inicio al stock de un producto a reponer.
+
+- Cada fila de «Productos a reponer» abre Stock con ese producto seleccionado y su historial filtrado. Inicio reutiliza el filtro de existencia controlada con mínimo inclusivo. Si hay un ajuste pendiente, Stock conserva seleccionado su producto hasta resolverlo.
+- Chrome local con datos sintéticos verificó la navegación por teclado, el foco, el historial del producto, el cambio de filtro y volver a abrir el mismo artículo a 320 y 1366 px. También se probó la navegación con un ajuste pendiente y se revisó el diseño en ambos tamaños.
+- Pasaron `npm test` (174), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff. Sin despliegue ni cambios en Supabase.
+- Próximo trabajo de gestión: repetir el circuito completo de compra, costo, venta y reposición desde la interfaz con un catálogo sintético. Queda pendiente confirmar el tipo de punto de venta en ARCA para la facturación real y verificar el ticket común en la impresora del local. Drive sigue en pausa.
+
+### Checkpoint 78 — Factura A y B simuladas con cierre de Caja.
 
 - El Botón 1 de la vista previa local permite simular Factura A o B. Postgres valida catálogo de prueba, cantidades, precios, descuentos, recargos, pagos y dueño antes del envío. La reserva guarda ese cálculo con el número y la fecha.
 - Tras la aprobación simulada, la misma transacción guarda el resultado fiscal, la venta, los pagos y los movimientos de stock. Si falta stock al volver, la reserva original sigue pendiente. Se conserva el precio calculado en la reserva aunque haya cambiado el precio del catálogo. Un resultado incierto solo se consulta por el número original. Un rechazo confirmado mantiene abierta la venta.

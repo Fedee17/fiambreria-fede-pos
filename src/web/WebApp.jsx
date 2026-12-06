@@ -86,6 +86,12 @@ function PosNavigation({ view, onSelect, canManage, showBackups }) {
 function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFiscalSale }) {
   const [view, setView] = useState(driveCallback ? "backups" : "cashier");
   const [canManage, setCanManage] = useState(null);
+  const [stockTarget, setStockTarget] = useState(null);
+
+  function openStock(id) {
+    if (id) setStockTarget({ id });
+    setView("stock");
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -111,10 +117,10 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
       <main className={view === "cashier" ? "web-main web-main-cashier" : "web-main"}>
         <CashierTab client={client} userId={userId} visible={view === "cashier"} homeVisible={view === "home"}
           canManage={canManage} simulateFiscalSale={simulateFiscalSale} onOpenCashier={() => setView("cashier")}
-          onOpenStock={() => setView("stock")} />
+          onOpenStock={openStock} />
         {canManage && catalogViews.map(([id]) => <Management key={id} client={client} entity={id} visible={view === id} />)}
         {canManage && <Purchases client={client} userId={userId} visible={view === "purchases"} />}
-        {canManage && <Stock client={client} userId={userId} visible={view === "stock"} />}
+        {canManage && <Stock client={client} userId={userId} target={stockTarget} visible={view === "stock"} />}
         {showBackups && <DriveBackups client={client} callback={driveCallback} visible={view === "backups"} />}
         {view === "backups" && canManage === null && <p role="status">Comprobando permisos…</p>}
         {view === "backups" && canManage === false && <p className="web-card" role="alert">Hace falta permiso de gestión para conectar Drive.</p>}

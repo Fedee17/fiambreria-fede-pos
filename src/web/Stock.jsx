@@ -81,11 +81,12 @@ function AdjustmentForm({ product, disabled, onSubmit }) {
   );
 }
 
-export function Stock({ client, userId, visible }) {
-  const [selectedId, setSelectedId] = useState("");
+export function Stock({ client, userId, target = null, visible }) {
+  const [selection, setSelection] = useState({ target: null, id: "" });
   const [state, setState] = useState({ products: [], history: [], loading: true, error: "" });
-  const [notice, setNotice] = useState("");
+  const [adjustedId, setAdjustedId] = useState(null);
   const [formVersion, setFormVersion] = useState(0);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const inFlight = useRef(null);
   const heading = useRef(null);
 
@@ -93,6 +94,23 @@ export function Stock({ client, userId, visible }) {
     if (visible) heading.current?.focus();
   }, [visible]);
 
+  const adjustment = usePendingOperation({
+    key: `pos-test-stock:${client.supabaseUrl}:${userId}`,
+    send: (request) => adjustTestStock(client, request),
+    messages,
+    uncertainMessage: "No se pudo verificar el ajuste. Reintentá la misma confirmación.",
+    onSuccess: (_, request) => {
+      setAdjustedId(request.p_product_id);
+      setFormVersion((previous) => previous + 1);
+      setRefreshVersion((previous) => previous + 1);
+    },
+    onRejected: (code) => {
+      if (code === "P1201") setRefreshVersion((previous) => previous + 1);
+    },
+  });
+
+  const requestedId = selection.target === target ? selection.id : target.id;
+  const selectedId = adjustment.pending?.p_product_id ?? requestedId;
   const refresh = useCallback(async () => {
     inFlight.current?.abort();
     const controller = new AbortController();
@@ -102,10 +120,10 @@ export function Stock({ client, userId, visible }) {
       const [{ products }, history] = await Promise.all([
         getTestCatalog(client, controller.signal), getTestStockHistory(client, selectedId || null, controller.signal),
       ]);
-      if (!controller.signal.aborted) setState({ products, history, loading: false, error: "" });
+      if (!controller.signal.aborted) setState({ products, history, selectedId, loading: false, error: "" });
     } catch {
       if (!controller.signal.aborted) setState((previous) => ({
-        ...previous, loading: false, error: "No se pudo actualizar el stock y sus movimientos.",
+        ...previous, selectedId, loading: false, error: "No se pudo actualizar el stock y sus movimientos.",
       }));
     }
   }, [client, selectedId]);
@@ -114,29 +132,17 @@ export function Stock({ client, userId, visible }) {
     if (!visible) return;
     void refresh();
     return () => inFlight.current?.abort();
-  }, [refresh, visible]);
-
-  const adjustment = usePendingOperation({
-    key: `pos-test-stock:${client.supabaseUrl}:${userId}`,
-    send: (request) => adjustTestStock(client, request),
-    messages,
-    uncertainMessage: "No se pudo verificar el ajuste. Reintentá la misma confirmación.",
-    onSuccess: () => {
-      setNotice("Ajuste de prueba registrado.");
-      setFormVersion((previous) => previous + 1);
-      void refresh();
-    },
-    onRejected: (code) => { if (code === "P1201") void refresh(); },
-  });
+  }, [refresh, refreshVersion, visible]);
 
   const product = state.products.find(({ id }) => id === selectedId);
+  const loading = state.loading || state.selectedId !== selectedId;
   const controlsStock = product?.stock_milli != null;
   const lowStock = isLowStock(product);
   return (
     <div hidden={!visible}>
       <div className="web-page-heading">
         <h1 ref={heading} tabIndex={-1}>Stock</h1>
-        <button type="button" className="web-quiet" disabled={state.loading || adjustment.busy} onClick={refresh}>Actualizar</button>
+        <button type="button" className="web-quiet" disabled={loading || adjustment.busy} onClick={refresh}>Actualizar</button>
       </div>
       <div className="web-stock">
         <section className="web-card" aria-labelledby="stock-adjust-title">
@@ -144,14 +150,17 @@ export function Stock({ client, userId, visible }) {
           {state.error && <p className="web-error" role="alert">{state.error}</p>}
           {adjustment.error && <p className="web-error" role="alert">{adjustment.error}</p>}
           {adjustment.storageError && <p className="web-error" role="alert">No se puede recuperar el ajuste en este navegador.</p>}
-          {notice && <p className="web-success" role="status">{notice}</p>}
+          {adjustedId && adjustedId === selectedId && <p className="web-success" role="status">Ajuste de prueba registrado.</p>}
           <label className="web-stock-select">Producto
             <select value={selectedId} onChange={(event) => {
-              setNotice("");
+              setAdjustedId(null);
               adjustment.clearError();
-              setSelectedId(event.target.value);
-            }} disabled={state.loading || !!adjustment.pending}>
+              setSelection({ target, id: event.target.value });
+            }} disabled={loading || !!adjustment.pending}>
               <option value="">Todos los productos</option>
+              {selectedId && !product && <option value={selectedId}>
+                {loading ? "Cargando producto…" : "Producto no disponible"}
+              </option>}
               {state.products.map((item) => <option key={item.id} value={item.id}>
                 {item.name} · {item.code}{item.active ? "" : " (inactivo)"}
               </option>)}
@@ -168,15 +177,15 @@ export function Stock({ client, userId, visible }) {
               onClick={() => adjustment.submit(adjustment.pending)}>{adjustment.busy ? "Confirmando…" : "Reintentar confirmación"}</button>
           </div>}
           {controlsStock && <div hidden={!!adjustment.pending}><AdjustmentForm key={`${product.id}:${formVersion}`} product={product}
-            disabled={state.loading || !!state.error || adjustment.storageError} onSubmit={(request) => {
-              setNotice("");
+            disabled={loading || !!state.error || adjustment.storageError} onSubmit={(request) => {
+              setAdjustedId(null);
               void adjustment.submit(request);
             }} /></div>}
           {!controlsStock && !adjustment.pending && <p className="web-muted">
               {product ? "Este producto no genera movimientos nuevos." : "Elegí un producto para consultar su existencia o registrar un ajuste."}
             </p>}
         </section>
-        <StockHistory history={state.error ? [] : state.history} loading={state.loading} />
+        <StockHistory history={state.error ? [] : state.history} loading={loading} />
       </div>
     </div>
   );
