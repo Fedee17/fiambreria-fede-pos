@@ -2,7 +2,16 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 79 — Acceso desde Inicio al stock de un producto a reponer.
+Checkpoint 80 — Verificación en navegador del circuito de compras, costos, Caja y reposición.
+
+- Chrome local a 1366 y 390 px usó las pantallas del POS y las migraciones vigentes en Postgres temporal, con un proveedor y productos `TEST-*`. La sesión de la vista previa usa una identidad simulada y una base aislada.
+- Se ingresó un remito de dos unidades a $ 1.000 cada una y un descuento de $ 200 en el ítem. Se guardó una compra por $ 1.800, con costo efectivo de $ 900, costo promedio de $ 642,857143 y precio de venta de $ 1.125 por unidad con ganancia del 25 % sobre costo.
+- Caja tomó el precio actualizado al volver de Compras y cobró $ 2.250 por dos unidades. Stock pasó de 12 a 14 y volvió a 12. El aviso desapareció tras la compra y reapareció al alcanzar el mínimo. El acceso desde Inicio abrió el producto correcto con una entrada y una salida. El proveedor quedó con una única compra por $ 1.800.
+- Se probó doble clic en compra y venta. Tras perder la respuesta de compra después de guardar, se recargó la página y el reintento conservó la misma solicitud y una sola compra. Se registró una única venta.
+- Pasaron `npm test` (174), `npm run test:electron-sqlite` (1), `npm run test:sites` (4), `npm run build` y la revisión del diff. El checkpoint documenta la verificación y la vista previa queda en local. Sin despliegue, impresión, contacto con ARCA ni cambios en Supabase remoto.
+- Próxima verificación de gestión: recorrer la carga por peso desde Compras y su venta en Caja. Facturación real, validación física de impresión y Drive mantienen sus pendientes.
+
+### Checkpoint 79 — Acceso desde Inicio al stock de un producto a reponer.
 
 - Cada fila de «Productos a reponer» abre Stock con ese producto seleccionado y su historial filtrado. Inicio reutiliza el filtro de existencia controlada con mínimo inclusivo. Si hay un ajuste pendiente, Stock conserva seleccionado su producto hasta resolverlo.
 - Chrome local con datos sintéticos verificó la navegación por teclado, el foco, el historial del producto, el cambio de filtro y volver a abrir el mismo artículo a 320 y 1366 px. También se probó la navegación con un ajuste pendiente y se revisó el diseño en ambos tamaños.
