@@ -41,7 +41,7 @@ function DocumentFields({ draft, update, suppliers }) {
 }
 
 const lineInputs = [
-  ["quantity", "Cantidad"], ["cost", "Costo de factura por unidad"],
+  ["quantity", "Cantidad", "Peso (kg)"], ["cost", "Costo de factura por unidad", "Costo de factura por kg"],
   ["discount", "Descuento del ítem"], ["gain", "Ganancia sobre costo (%)"],
 ];
 
@@ -61,8 +61,8 @@ function PurchaseLine({ line, products, selectedIds, update, remove }) {
           ))}
         </select>
       </label>
-      {lineInputs.map(([key, label]) => (
-        <label key={key}>{key === "quantity" && selected?.unit_type === "kg" ? "Peso (kg)" : label}
+      {lineInputs.map(([key, label, weightLabel = label]) => (
+        <label key={key}>{selected?.unit_type === "kg" ? weightLabel : label}
           <input inputMode="decimal" value={line[key]} disabled={!selected}
             onChange={(event) => update({ [key]: event.target.value })} />
         </label>

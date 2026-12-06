@@ -2,7 +2,15 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 80 — Verificación en navegador del circuito de compras, costos, Caja y reposición.
+Checkpoint 81 — Compras por kilo, lectura de etiqueta y salida de stock exacta.
+
+- Compras identifica el campo de costo como «Costo de factura por kg» para artículos por peso y conserva «Costo de factura por unidad» para los demás.
+- En Chrome local a 1366 y 390 px, una compra sintética de 2,125 kg a $ 1.000/kg totalizó $ 2.125. Con 20 % de ganancia sobre costo, el catálogo temporal quedó a $ 1.200/kg y Caja tomó el precio al volver de Compras.
+- Se emuló la secuencia de un lector con una etiqueta sintética de balanza asociada al PLU de un producto `TEST-*`. Con el foco fuera del buscador, Caja agregó 0,300 kg al ticket y respetó los $ 360 de la etiqueta. Un doble clic al cerrar guardó una sola venta. El historial y Postgres temporal coincidieron en los movimientos 0 → 2,125 → 1,825 kg.
+- Pasaron `npm test` (174), `npm run test:electron-sqlite` (1), `npm run test:sites` (4) y `npm run build`. Se comprobó visualmente el flujo y se verificó el formulario por unidad en los mismos tamaños. Las pruebas de navegador usaron una base temporal y datos sintéticos, sin lector físico, impresión, contacto con ARCA, cambios en Supabase remoto ni despliegue.
+- Próxima verificación operativa: probar en Caja el aviso de stock insuficiente y su resolución cuando cambia la existencia desde Stock. Facturación real, validación física de impresión y Drive mantienen sus pendientes.
+
+### Checkpoint 80 — Verificación en navegador del circuito de compras, costos, Caja y reposición.
 
 - Chrome local a 1366 y 390 px usó las pantallas del POS y las migraciones vigentes en Postgres temporal, con un proveedor y productos `TEST-*`. La sesión de la vista previa usa una identidad simulada y una base aislada.
 - Se ingresó un remito de dos unidades a $ 1.000 cada una y un descuento de $ 200 en el ítem. Se guardó una compra por $ 1.800, con costo efectivo de $ 900, costo promedio de $ 642,857143 y precio de venta de $ 1.125 por unidad con ganancia del 25 % sobre costo.
