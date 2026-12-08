@@ -2,7 +2,16 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 82 — Cambio de stock con una venta abierta en Caja.
+Checkpoint 83 — Pruebas finales locales de operación, recuperación, comprobantes y respaldo.
+
+- Chrome con Postgres temporal verificó el alta de un producto y un proveedor TEST-*, la compra de 4 unidades por $ 3.600 y el precio recalculado de $ 1.125 con costo efectivo de $ 900 y ganancia del 25 %. Caja cobró una venta en efectivo con $ 375 de vuelto y otra combinada con $ 500 en efectivo y $ 625 por transferencia, sin vuelto. Proveedor, catálogo e historial de stock coincidieron en una compra, dos salidas y 2 unidades finales.
+- El navegador recuperó el ticket abierto tras recargar. Se perdió deliberadamente la respuesta del primer cobro después de guardarlo. Al recargar y reintentar se mantuvo el mismo pedido y una sola venta con su salida de stock. Las pruebas de permisos en Postgres confirmaron que una cuenta ajena al POS no puede consultar ni cobrar.
+- La compra por kilo y la lectura simulada de la etiqueta conservaron el precio de $ 1.200/kg, la salida de 0,300 kg y el saldo de 1,825 kg a 1366 y 390 px. La simulación fiscal completó A y B, incluida la recuperación de B con el número original tras perder la respuesta.
+- El ticket común de prueba salió en PDF de una página a 80 mm, con artículos, cantidades, total, efectivo, recibido y vuelto legibles. Repetir la impresión desde el mismo diálogo no duplicó la venta en la vista previa. El historial permite consultar el cobro y todavía no ofrece reimpresión.
+- Se restauró una copia de Postgres en una instancia temporal separada y se cotejaron ventas, pagos, catálogo, compras, stock, movimientos y permisos. Drive sigue en pausa.
+- Pasaron `npm test` (174), `npm run test:electron-sqlite` (1), `npm run build` y `npm run test:sites` (4). Solo se actualizó el registro de progreso. Queda la prueba física en la PC del local, la configuración fiscal real y la publicación de la versión aprobada. Las pruebas usaron datos sintéticos, sin despliegue ni acceso operativo al piloto.
+
+### Checkpoint 82 — Cambio de stock con una venta abierta en Caja.
 
 - En Chrome local a 1366 y 390 px, un ticket pidió 13 unidades de un producto sintético con 12 disponibles. Caja mostró el faltante y exigió confirmación. Tras ajustar a 10 desde Stock y volver a Caja, conservó el ticket y pidió confirmar el nuevo saldo.
 - Con el pago abierto, otro ajuste bajó la existencia de 10 a 9. Postgres rechazó el cobro con la confirmación anterior. Caja mostró el saldo vigente, conservó el ticket y deshabilitó Cobrar hasta confirmar de nuevo. El intento rechazado dejó cero ventas y solo los dos movimientos manuales.
