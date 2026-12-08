@@ -2,7 +2,15 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 81 — Compras por kilo, lectura de etiqueta y salida de stock exacta.
+Checkpoint 82 — Cambio de stock con una venta abierta en Caja.
+
+- En Chrome local a 1366 y 390 px, un ticket pidió 13 unidades de un producto sintético con 12 disponibles. Caja mostró el faltante y exigió confirmación. Tras ajustar a 10 desde Stock y volver a Caja, conservó el ticket y pidió confirmar el nuevo saldo.
+- Con el pago abierto, otro ajuste bajó la existencia de 10 a 9. Postgres rechazó el cobro con la confirmación anterior. Caja mostró el saldo vigente, conservó el ticket y deshabilitó Cobrar hasta confirmar de nuevo. El intento rechazado dejó cero ventas y solo los dos movimientos manuales.
+- Al confirmar las 9 disponibles y hacer doble clic, quedó una venta, un único movimiento de salida por 13 unidades y una existencia final de −4. Ambos intentos conservaron el mismo identificador de venta.
+- Pasaron `npm test` (174), `npm run test:electron-sqlite` (1), `npm run test:sites` (4) y `npm run build`. Se revisó visualmente el aviso en ambas pantallas. La prueba usó Postgres temporal y datos `TEST-*`, sin despliegue ni escrituras en el piloto.
+- Queda validar la impresión del ticket común en la Hasar del local. Para la facturación real A y B ya se consultó que el punto 0004 figura como «RECE para aplicativo y web services». Sigue pendiente acordar la continuidad del punto y la numeración con el contador y configurar la integración. Drive sigue en pausa.
+
+### Checkpoint 81 — Compras por kilo, lectura de etiqueta y salida de stock exacta.
 
 - Compras identifica el campo de costo como «Costo de factura por kg» para artículos por peso y conserva «Costo de factura por unidad» para los demás.
 - En Chrome local a 1366 y 390 px, una compra sintética de 2,125 kg a $ 1.000/kg totalizó $ 2.125. Con 20 % de ganancia sobre costo, el catálogo temporal quedó a $ 1.200/kg y Caja tomó el precio al volver de Compras.
