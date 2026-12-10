@@ -168,8 +168,9 @@ export function Catalog({ products, loading, updating, error, updateError, disab
     <section className="cashier-search" aria-label="Buscar productos" onBlur={(event) => {
       if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false);
     }}>
-      <form className="cashier-scan-form" onSubmit={submit}>
-        <Barcode size={34} aria-hidden="true" />
+      <div className="cashier-search-control">
+        <form className="cashier-scan-form" onSubmit={submit}>
+          <Barcode size={34} aria-hidden="true" />
           <input ref={searchRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={expanded}
             aria-label="Nombre, código o código de barras" aria-describedby="cashier-scan-help"
             aria-controls={expanded ? "cashier-search-results" : undefined}
@@ -185,8 +186,11 @@ export function Catalog({ products, loading, updating, error, updateError, disab
               setActiveIndex(event.target.value.trim() ? 0 : -1);
             }}
             autoComplete="off" placeholder="Código, barras o nombre del producto" disabled={loading || disabled || !!error} />
-        <kbd>Enter</kbd>
-      </form>
+          <kbd>Enter</kbd>
+        </form>
+        {expanded && <SearchResults matches={matches} activeId={activeResult?.id}
+          listRef={resultList} disabled={disabled} onSelect={add} />}
+      </div>
       <p className="cashier-scan-help" id="cashier-scan-help">Escaneá directo al ticket o buscá por código o nombre.</p>
       {scanError && <p className="web-error" role="alert">{scanError}</p>}
       {variable && <TicketInputForm product={variable} label="Importe en pesos" title="Ingresar importe"
@@ -211,9 +215,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
           {shouldRecheck || updating ? "Buscando productos…"
             : updateError || "Sin coincidencias. Probá con otro nombre o código."}
         </p>
-        : !matches.length && !scanError ? <p className="web-muted" role="status">No hay productos de prueba disponibles para esta cuenta.</p>
-        : expanded && <SearchResults matches={matches} activeId={activeResult?.id}
-          listRef={resultList} disabled={disabled} onSelect={add} />}
+        : !matches.length && !scanError && <p className="web-muted" role="status">No hay productos de prueba disponibles para esta cuenta.</p>}
     </section>
   );
 }

@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 83 — Pruebas finales locales de operación, recuperación, comprobantes y respaldo.
+Checkpoint 84 — Desplegable unido a la barra de búsqueda de Caja.
+
+- Los resultados comparten el ancho de la barra y arrancan en su borde inferior. La ayuda vuelve a verse al cerrar la lista y el ticket conserva su posición.
+- Chrome local con datos sintéticos verificó la unión visual y el ancho a 874×678, 1366×768 y 390×844. También se verificaron el filtrado, la selección con teclado y clic y el cierre con Escape o al salir del buscador.
+- Pasaron `npm test` (174), `npm run test:electron-sqlite` (1), `npm run build` y `npm run test:sites` (4). Sin cambios en datos reales ni despliegue. Siguen pendientes las pruebas físicas de lector e impresora en el local y la configuración fiscal real. Drive sigue en pausa.
+
+### Checkpoint 83 — Pruebas finales locales de operación, recuperación, comprobantes y respaldo.
 
 - Chrome con Postgres temporal verificó el alta de un producto y un proveedor TEST-*, la compra de 4 unidades por $ 3.600 y el precio recalculado de $ 1.125 con costo efectivo de $ 900 y ganancia del 25 %. Caja cobró una venta en efectivo con $ 375 de vuelto y otra combinada con $ 500 en efectivo y $ 625 por transferencia, sin vuelto. Proveedor, catálogo e historial de stock coincidieron en una compra, dos salidas y 2 unidades finales.
 - El navegador recuperó el ticket abierto tras recargar. Se perdió deliberadamente la respuesta del primer cobro después de guardarlo. Al recargar y reintentar se mantuvo el mismo pedido y una sola venta con su salida de stock. Las pruebas de permisos en Postgres confirmaron que una cuenta ajena al POS no puede consultar ni cobrar.
