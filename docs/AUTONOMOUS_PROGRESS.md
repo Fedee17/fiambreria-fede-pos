@@ -2,7 +2,13 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 85 — Edición y cobro del catálogo real.
+Checkpoint 86 — Compatibilidad del catálogo con el piloto publicado.
+
+- El piloto permite que Productos lea las fichas importadas mediante `pos_test_catalog`. La nueva versión filtra esa respuesta en la gestión de prueba, de modo que Productos, Inicio, Compras y Stock de prueba solo vean artículos con `is_test`. El catálogo real usa sus propias consultas. La versión publicada conserva el acceso actual a las fichas.
+- Supabase confirmó que los artículos importados siguen inactivos y que Caja publicada sigue usando el catálogo de prueba. Antes de publicar el cliente, queda aplicar las migraciones de Caja real y sus prerrequisitos de reserva y liquidación fiscal simulada. Después de publicar, verificar el catálogo real sin registrar ventas de prueba en la base operativa.
+- Pasaron `npm test` (176), `npm run test:electron-sqlite` (1), `npm run build` y `npm run test:sites` (4). La regresión reproduce la respuesta mixta del piloto y verifica que se preserve un código personalizado en una ficha marcada como prueba. La corrección del precio informado queda en pausa. Sin cambios en la base ni despliegue.
+
+### Checkpoint 85 — Edición y cobro del catálogo real.
 
 - Productos permite buscar fichas importadas por nombre, código o código de barras, cargar el precio y activar el artículo. El guardado verifica permisos y revisión. No modifica costos, existencias ni otros datos de la ficha.
 - Caja separa el catálogo real del de prueba, ofrece únicamente artículos reales activos con precio positivo y valida de nuevo el precio, el estado y el catálogo al cobrar. El cierre reutiliza la misma transacción de venta, pagos y stock. Las ventas reales tienen su propio historial en Caja y el ticket común se identifica como no fiscal. Facturación A/B real, Compras y Stock del catálogo real siguen pendientes.

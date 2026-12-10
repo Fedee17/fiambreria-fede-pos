@@ -7,9 +7,29 @@ import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/pa
 import { catalogDraft, catalogPayload, productCategoryOptions } from "../src/web/catalogModel.js";
 import { calculatePurchaseLine, purchaseRequest } from "../src/web/purchaseModel.js";
 import { createDraft, finishSale, restoreSaleNumbers, resumeSale, saleNumber, startNextSale, switchSaleOwner } from "../src/web/openSales.js";
+import { getTestCatalog } from "../src/web/supabase.js";
 
 const unit = { id: "TEST-UNIT", code: "TEST-UNIT", barcode: "TEST-BAR-01", name: "TEST-Jamón", unit_type: "unit", price_cents: 4000005, stock_milli: 1000 };
 const weight = { id: "TEST-KG", code: "TEST-KG", barcode: null, name: "TEST-Salame", unit_type: "kg", price_cents: 19, stock_milli: null };
+
+test("gestión de prueba separa los productos del catálogo que devuelve el piloto publicado", async () => {
+  const testProduct = { ...unit, code: "0007", is_test: true };
+  const realProduct = { ...weight, active: true, is_test: false };
+  const suppliers = [{ id: "TEST-SUPPLIER" }];
+  const signal = new AbortController().signal;
+  const client = {
+    rpc(name) {
+      assert.equal(name, "pos_test_catalog");
+      return {
+        async abortSignal(actual) {
+          assert.equal(actual, signal);
+          return { data: { products: [testProduct, realProduct], suppliers } };
+        },
+      };
+    },
+  };
+  assert.deepEqual(await getTestCatalog(client, signal), { products: [testProduct], suppliers });
+});
 
 test("importe variable se ingresa una sola vez y se conserva en centavos sin cantidad editable", () => {
   const product = { ...unit, unit_type: "variable", price_cents: 0, stock_milli: null };

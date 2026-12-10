@@ -40,7 +40,7 @@ export function confirmRealSale(client, request) {
 export async function getTestCatalog(client, signal) {
   const { data, error } = await client.rpc("pos_test_catalog").abortSignal(signal);
   if (error) throw error;
-  return data;
+  return { ...data, products: data.products.filter((product) => product.is_test === true) };
 }
 
 export async function getRealProducts(client, query, offset, signal) {
