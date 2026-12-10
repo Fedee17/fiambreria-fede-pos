@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 86 — Compatibilidad del catálogo con el piloto publicado.
+Checkpoint 87 — Catálogo real publicado en Caja.
+
+- Vercel sirve la Caja del checkpoint 86 (`86fc443`) en el dominio del POS. Despliegue de producción `dpl_ALupA2neNBSEXaEAeYnnD2tJfZEv`, estado `READY`.
+- Supabase aplicó `pos_fiscal_reservation`, `pos_fiscal_test_settlement`, `pos_real_product_management` y `pos_real_checkout` en ese orden. El conector registró las versiones `20261210134754`, `20261210134808`, `20261210134817` y `20261210134825`, respectivamente. Para el próximo despliegue, cotejar el historial por nombre y contenido antes de aplicar versiones del repositorio.
+- La consulta real con permisos de operador devolvió cero productos elegibles. Hay productos con precio que siguen inactivos. Chrome sobre el dominio publicado verificó el acceso y, con respuestas sintéticas, que el artículo real aparece en la búsqueda, se mantiene separado del catálogo de prueba y entra al ticket en pantalla chica. Sin cambiar fichas reales ni registrar ventas de prueba en producción.
+- Pasaron `npm test` (176), `npm run test:electron-sqlite` (1), `npm run build` y `npm run test:sites` (4). Las activaciones quedan a cargo de quien gestione Productos. Siguen pendientes la verificación fiscal real y la prueba física en el local. Drive y el cálculo de precio informado siguen en pausa.
+
+### Checkpoint 86 — Compatibilidad del catálogo con el piloto publicado.
 
 - El piloto permite que Productos lea las fichas importadas mediante `pos_test_catalog`. La nueva versión filtra esa respuesta en la gestión de prueba, de modo que Productos, Inicio, Compras y Stock de prueba solo vean artículos con `is_test`. El catálogo real usa sus propias consultas. La versión publicada conserva el acceso actual a las fichas.
 - Supabase confirmó que los artículos importados siguen inactivos y que Caja publicada sigue usando el catálogo de prueba. Antes de publicar el cliente, queda aplicar las migraciones de Caja real y sus prerrequisitos de reserva y liquidación fiscal simulada. Después de publicar, verificar el catálogo real sin registrar ventas de prueba en la base operativa.
