@@ -43,6 +43,7 @@ function StockWarning({ shortages, acknowledged, setAcknowledged }) {
 
 export function Cashier({ client, keys, signal, visible, homeVisible, canManage, onOpenCashier, onOpenStock, simulateFiscalSale }) {
   const [catalog, setCatalog] = useState({ products: [], loading: true, error: "" });
+  const [catalogChoice, setCatalogChoice] = useState(null);
   const sales = useOpenSales(keys.sales);
   const { rows, reference, ownerSlot } = sales.active;
   const drafts = [sales.active, ...sales.parked];
@@ -122,6 +123,9 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const locked = !!checkout.pending || checkout.busy;
 
   const products = new Map(catalog.products.map((product) => [product.id, product]));
+  const hasRealProducts = catalog.products.some(({ real }) => real);
+  const realCatalog = rows.length ? rows[0].real === true : catalogChoice ?? hasRealProducts;
+  const searchProducts = catalog.products.filter(({ real }) => (real === true) === realCatalog);
   const lines = rows.map((row) => describeItem(row, products));
   const items = lines.flatMap(({ item }) => item ? [item] : []);
   const shortages = items.filter((item) => item.insufficient);
@@ -223,6 +227,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       }
       return [...previous, {
         id: product.id, name: product.name, unitType: product.unit_type, quantity: scaleQuantity ?? (isWeight ? "" : "1"),
+        ...(product.real && { real: true }),
       }];
     });
   }
@@ -252,7 +257,8 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     }
   }
 
-  const ready = subtotal > 0 && (!shortages.length || acknowledged) && !catalog.loading
+  const ready = subtotal > 0 && items.every(({ product }) => (product.real === true) === realCatalog)
+    && (!shortages.length || acknowledged) && !catalog.loading
     && !catalog.error && !checkout.storageError && !sales.error && !locked;
 
   function requestPayment() {
@@ -280,10 +286,10 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   }
 
   function submitPayment(options) {
-    if (!fiscalPayment || !ready || fiscalPayment.subtotalCents !== subtotal) return;
+    if (!fiscalPayment || !ready || fiscalPayment.subtotalCents !== subtotal || (realCatalog && options.fiscalType != null)) return;
     const request = checkoutRequest(sales.active.id, items, fiscalPayment, acknowledged, reference, ownerSlot);
     setFiscalPayment(null);
-    void checkout.submit({ ...request, ...options });
+    void checkout.submit({ ...request, ...options, ...(realCatalog && { realSale: true }) });
   }
 
   return (
@@ -303,7 +309,14 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       {authError && <p className="web-error" role="alert">{authError}</p>}
       <div className="web-cashier">
         <div className="web-sale">
-          <Catalog key={sales.active.id} {...catalog} disabled={locked || sales.error} readerActive={visible && !checkoutDialogOpen && !historyOpen}
+          <div className="cashier-catalog-choice" role="group" aria-label="Catálogo de Caja">
+            <button type="button" className="web-quiet" aria-pressed={realCatalog}
+              disabled={locked || !!rows.length} onClick={() => setCatalogChoice(true)}>Catálogo real</button>
+            <button type="button" className="web-quiet" aria-pressed={!realCatalog}
+              disabled={locked || !!rows.length} onClick={() => setCatalogChoice(false)}>Catálogo de prueba</button>
+          </div>
+          <Catalog key={`${sales.active.id}:${realCatalog}`} {...catalog} products={searchProducts} realCatalog={realCatalog}
+            disabled={locked || sales.error} readerActive={visible && !checkoutDialogOpen && !historyOpen}
             onAdd={add} onAddScale={addScale} onAddVariable={addVariable} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} />
           <SaleTicket sale={sales.active} lines={lines} quantityFocus={quantityFocus} disabled={locked || sales.error} storageError={sales.error}
             update={(id, quantity) => { setQuantityFocus(null); editTicket(rows.map((row) => row.id === id ? { ...row, quantity } : row)); }}
@@ -318,7 +331,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
           {receipt && <div className="web-success" role="status">
             <strong>{receipt.invoice
               ? `Factura ${receipt.invoice.type === 1 ? "A" : "B"} simulada · N.º ${receipt.invoice.number}`
-              : "Venta de prueba registrada"}</strong>
+              : receipt.real_sale ? "Venta registrada" : "Venta de prueba registrada"}</strong>
             <span>Total {formatMoney(receipt.total_cents)}{receipt.change_cents != null
               ? ` · Vuelto ${formatMoney(receipt.change_cents)}` : ""}</span>
             {receipt.owner_slot && <small>Dueño: {ownerName(receipt.owner_slot)}</small>}
@@ -356,7 +369,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
         <span><i aria-hidden="true" /> Caja activa</span>
         <button type="button" className="web-quiet" onClick={() => setHistoryOpen(true)}>Historial de ventas</button>
         <span>Dueño activo: {ownerName(ownerSlot)}</span>
-        {!catalog.loading && !catalog.error && <span>Productos: {catalog.products.length}</span>}
+        {!catalog.loading && !catalog.error && <span>Productos: {searchProducts.length}</span>}
         {!sales.error && <span>Guardado automático activo</span>}
         <button type="button" className="web-remove" onClick={() => refresh()}
           disabled={locked || catalog.loading || catalog.updating}>Actualizar catálogo</button>
@@ -368,14 +381,14 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       {fiscalPayment && <div className="web-payment-layer">
         <FiscalPaymentDialog totalCents={fiscalPayment.totalCents} onBackToPayment={backToPayment}
           onConfirmInternalSale={(printTicket) => submitPayment({ printTicket })}
-          onSimulateInvoice={simulateFiscalSale ? (fiscalType) => submitPayment({ fiscalType }) : undefined} />
+          onSimulateInvoice={!realCatalog && simulateFiscalSale ? (fiscalType) => submitPayment({ fiscalType }) : undefined} />
       </div>}
     </div>
     {homeVisible && <Home client={client} drafts={drafts} activeId={sales.active.id}
       salesError={sales.error} checkoutLocked={locked} canManage={canManage}
       onResume={resumeFromHome} onOpenCashier={openCashier} onOpenHistory={() => setHistoryOpen(true)}
       onOpenStock={onOpenStock} />}
-    {historyOpen && <SaleHistory client={client} onClose={() => setHistoryOpen(false)} />}
+    {historyOpen && <SaleHistory client={client} realCatalog={realCatalog} onClose={() => setHistoryOpen(false)} />}
     {ticketToPrint && <ReceiptPrintDialog client={client} receipt={ticketToPrint} onClose={() => {
       setTicketToPrint(null);
       searchRef.current?.focus();

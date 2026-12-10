@@ -56,6 +56,64 @@ async function asUser(db, user, fn, role = "authenticated") {
   });
 }
 
+test("Productos habilita un artículo real con precio y Caja registra su venta una sola vez", async (t) => {
+  const db = await openDatabase(t);
+  await db.exec("update public.pos_products set active = false where not is_test");
+  const real = "00000000-0000-4000-8000-000000000019";
+  await db.query(`insert into public.pos_products
+    (id, code, name, barcode, unit_type, price_cents, stock_milli, is_test, active)
+    values ($1, 'TEST-REAL-001', 'TEST-Importado', '7790000000013', 'unit', 0, 2000, false, false)`, [real]);
+  const call = (user, sql, params = [], role) => asUser(db, user, (tx) => tx.query(sql, params), role);
+  const list = (user) => call(user, "select * from public.pos_cashier_real_products(0)");
+  const find = (user) => call(user, "select public.pos_real_products('7790000000013', 0) as page");
+  const save = (user, id, revision, cents, active) => call(user,
+    "select public.pos_save_real_product_price($1, $2, $3, $4) as product", [id, revision, cents, active]);
+  const requestId = "00000000-0000-4000-8000-000000000029";
+  const sell = (user, rows, subtotal = 2200, rpc = "pos_checkout_real_sale", id = requestId) => call(user,
+    `select public.${rpc}($1, $2, $3, 'cash', null, null, 2500, null, 1::smallint) as receipt`,
+    [id, JSON.stringify(rows), subtotal]);
+
+  assert.deepEqual((await list(clerk)).rows, []);
+  await assert.rejects(list(stranger), { code: "42501" });
+  await assert.rejects(find(clerk), { code: "42501" });
+  await assert.rejects(save(clerk, real, 1, 2200, true), { code: "42501" });
+  const { rows: [{ page }] } = await find(manager);
+  assert.equal(page.products.length, 1);
+  assert.equal(page.products[0].id, real);
+  assert.equal(page.products[0].price_cents, 0);
+  const { revision } = page.products[0];
+  await assert.rejects(save(manager, real, revision, 0, true), { code: "22023" });
+  await assert.rejects(save(manager, unit, revision, 2200, true), { code: "P1003" });
+  await save(manager, real, revision, 2200, false);
+  assert.deepEqual((await list(clerk)).rows, []);
+  await assert.rejects(sell(clerk, [item(real, 1000, 2200)]), { code: "22023" });
+  await assert.rejects(save(manager, real, revision, 2200, true), { code: "P1003" });
+  await save(manager, real, revision + 1, 2200, true);
+  assert.equal((await list(clerk)).rows[0].id, real);
+  assert.equal((await call(clerk, "select id from public.pos_products where id = $1", [real])).rows.length, 0);
+  await assert.rejects(sell(stranger, [item(real, 1000, 2200)]), { code: "42501" });
+  await assert.rejects(sell(clerk, [item(real, 1000, 2199)]), { code: "P1001" });
+  await assert.rejects(sell(clerk, [item(real, 1000, 2200), item(weight, 1000, 19)], 2219), { code: "22023" });
+  await assert.rejects(sell(clerk, [item(real, 1000, 2200)], 2200, "pos_checkout_test_sale_for_owner"), { code: "22023" });
+  const [first, second] = await Promise.all([
+    sell(clerk, [item(real, 1000, 2200)]),
+    sell(clerk, [item(real, 1000, 2200)]),
+  ]);
+  const { receipt } = first.rows[0];
+  assert.deepEqual(receipt, second.rows[0].receipt);
+  assert.equal(receipt.real_sale, true);
+  assert.equal(receipt.total_cents, 2200);
+  assert.equal(receipt.change_cents, 300);
+  assert.equal(receipt.owner_slot, 1);
+  assert.equal((await list(clerk)).rows[0].stock_milli, 1000);
+  const history = (await call(clerk, "select public.pos_real_sale_history('') as sales")).rows[0].sales;
+  assert.equal(history.length, 1);
+  assert.equal(history[0].items[0].code, "TEST-REAL-001");
+  assert.equal(history[0].payments[0].payable_cents, 2200);
+  assert.deepEqual((await call(clerk, "select public.pos_test_sale_history('') as sales")).rows[0].sales, []);
+  assert.equal((await db.query("select count(*)::int as count from pos_private.stock_movements where product_id = $1", [real])).rows[0].count, 1);
+});
+
 test("Caja conserva el número fiscal reservado después de perder la respuesta", async (t) => {
   const db = await openDatabase(t);
   const requestId = "00000000-0000-4000-8000-000000000021";

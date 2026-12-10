@@ -3,7 +3,7 @@ import { PAYMENT_METHOD_LABELS } from "../data/paymentLogic.js";
 import { ownerName } from "../data/cashierOwners.js";
 import { formatMoney, formatQuantity } from "./checkoutModel.js";
 import { saleNumber } from "./openSales.js";
-import { getTestSaleHistory } from "./supabase.js";
+import { getRealSaleHistory, getTestSaleHistory } from "./supabase.js";
 
 const saleDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" });
 
@@ -31,7 +31,7 @@ export function SaleHistoryEntry({ sale }) {
   );
 }
 
-export function SaleHistory({ client, onClose }) {
+export function SaleHistory({ client, onClose, realCatalog }) {
   const dialog = useRef(null);
   const searchInput = useRef(null);
   const [query, setQuery] = useState("");
@@ -46,29 +46,30 @@ export function SaleHistory({ client, onClose }) {
 
   useEffect(() => {
     const controller = new AbortController();
-    getTestSaleHistory(client, search.value, controller.signal).then(
+    const load = realCatalog ? getRealSaleHistory : getTestSaleHistory;
+    load(client, search.value, controller.signal).then(
       (sales) => { if (!controller.signal.aborted) setResult({ search, sales }); },
       () => { if (!controller.signal.aborted) setResult({ search, error: true }); },
     );
     return () => controller.abort();
-  }, [client, search]);
+  }, [client, search, realCatalog]);
 
   return (
     <dialog className="web-card cashier-history-dialog" ref={dialog} onClose={onClose} aria-labelledby="sale-history-title">
       <header>
-        <h2 id="sale-history-title">Historial de ventas de prueba</h2>
+        <h2 id="sale-history-title">{realCatalog ? "Historial de ventas" : "Historial de ventas de prueba"}</h2>
         <button className="web-quiet" type="button" onClick={() => dialog.current.close()}>Cerrar</button>
       </header>
       <form onSubmit={(event) => { event.preventDefault(); setSearch({ value: query.trim() }); }}>
         <label>Número de venta o referencia
           <input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={36}
-            placeholder="#0001 o TEST-PEDIDO" ref={searchInput} />
+            placeholder={realCatalog ? "#0001" : "#0001 o TEST-PEDIDO"} ref={searchInput} />
         </label>
         <button className="web-primary" type="submit">Buscar</button>
       </form>
       {!currentResult ? <p role="status">Buscando ventas…</p>
         : currentResult.error ? <p className="web-error" role="alert">No se pudo consultar el historial. Volvé a buscar.</p>
-        : !currentResult.sales.length ? <p role="status">{search.value ? "No se encontraron ventas." : "Todavía no hay ventas de prueba."}</p>
+        : !currentResult.sales.length ? <p role="status">{search.value || realCatalog ? "No se encontraron ventas." : "Todavía no hay ventas de prueba."}</p>
         : <ul className="web-history">{currentResult.sales.map((sale) => <li key={sale.id}>
           <SaleHistoryEntry sale={sale} />
         </li>)}</ul>}

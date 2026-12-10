@@ -3,17 +3,17 @@ import { createPortal } from "react-dom";
 import { PAYMENT_METHOD_LABELS } from "../data/paymentLogic.js";
 import { formatMoney, formatQuantity } from "./checkoutModel.js";
 import { saleNumber } from "./openSales.js";
-import { getTestSaleHistory } from "./supabase.js";
+import { getRealSaleHistory, getTestSaleHistory } from "./supabase.js";
 import "./receiptPrint.css";
 
 const saleDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" });
 
-function PrintedReceipt({ sale }) {
+function PrintedReceipt({ sale, realSale }) {
   return (
     <article className="paper-ticket">
       <header>
         <strong>Fiambrería Fede</strong>
-        <p>Ticket no fiscal de prueba</p>
+        <p>{realSale ? "Ticket no fiscal" : "Ticket no fiscal de prueba"}</p>
         <p>{saleNumber({ number: sale.sale_number })} · {saleDate.format(new Date(sale.created_at))}</p>
       </header>
       <ul>
@@ -58,7 +58,8 @@ export function ReceiptPrintDialog({ client, receipt, onClose }) {
     const controller = new AbortController();
     async function load() {
       try {
-        const sales = await getTestSaleHistory(client, receipt.id, controller.signal);
+        const loadHistory = receipt.real_sale ? getRealSaleHistory : getTestSaleHistory;
+        const sales = await loadHistory(client, receipt.id, controller.signal);
         const confirmedSale = sales.find(({ id }) => id === receipt.id);
         if (!confirmedSale) throw new Error();
         if (!controller.signal.aborted) setSale(confirmedSale);
@@ -68,7 +69,7 @@ export function ReceiptPrintDialog({ client, receipt, onClose }) {
     }
     void load();
     return () => controller.abort();
-  }, [attempt, client, receipt.id]);
+  }, [attempt, client, receipt.id, receipt.real_sale]);
 
   useEffect(() => {
     if (!sale || autoPrint.current) return;
@@ -88,7 +89,7 @@ export function ReceiptPrintDialog({ client, receipt, onClose }) {
     <dialog ref={dialog} className="web-card receipt-print-dialog" aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); close(); }}>
       <h2 id={titleId}>Ticket común</h2>
-      {sale ? <PrintedReceipt sale={sale} />
+      {sale ? <PrintedReceipt sale={sale} realSale={receipt.real_sale} />
         : error ? <p role="alert">La venta se registró. No se pudo cargar el ticket.</p>
           : <p role="status">Preparando ticket…</p>}
       <div className="receipt-print-actions">

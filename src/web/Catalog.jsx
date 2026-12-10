@@ -42,7 +42,7 @@ function SearchResults({ matches, activeId, listRef, disabled, onSelect }) {
   );
 }
 
-export function Catalog({ products, loading, updating, error, updateError, disabled, readerActive, onAdd, onAddScale, onAddVariable, draftId, onRefresh, searchRef }) {
+export function Catalog({ products, loading, updating, error, updateError, disabled, readerActive, onAdd, onAddScale, onAddVariable, draftId, onRefresh, searchRef, realCatalog }) {
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [rechecked, setRechecked] = useState(false);
@@ -125,7 +125,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
       if (addCode(code)) return true;
       if (inSearch && !retailBarcode.test(code)) return false;
       clearSearch();
-      setScanError(`El código ${code} no está en el catálogo de prueba.`);
+      setScanError(`El código ${code} no está en el catálogo ${realCatalog ? "real" : "de prueba"}.`);
       focusWithSearchClosed();
       return true;
     },
@@ -215,7 +215,9 @@ export function Catalog({ products, loading, updating, error, updateError, disab
           {shouldRecheck || updating ? "Buscando productos…"
             : updateError || "Sin coincidencias. Probá con otro nombre o código."}
         </p>
-        : !matches.length && !scanError && <p className="web-muted" role="status">No hay productos de prueba disponibles para esta cuenta.</p>}
+        : !matches.length && !scanError && <p className="web-muted" role="status">{realCatalog
+          ? "No hay productos activos con precio de venta."
+          : "No hay productos de prueba disponibles para esta cuenta."}</p>}
     </section>
   );
 }

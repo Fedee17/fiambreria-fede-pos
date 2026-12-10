@@ -44,6 +44,13 @@
 
 .cashier-workspace .web-cashier { padding: 1rem var(--cashier-gutter); gap: clamp(1rem, 1.65vw, 1.625rem); }
 .cashier-workspace .web-sale { gap: .75rem; }
+.cashier-catalog-choice { display: flex; flex-wrap: wrap; gap: .5rem; }
+.web-page-heading.web-catalog-choice { justify-content: flex-start; gap: .5rem; }
+.cashier-catalog-choice button[aria-pressed="true"], .web-catalog-choice button[aria-pressed="true"] {
+  color: var(--accent-strong);
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
 .cashier-search { min-width: 0; }
 .cashier-search-control { position: relative; }
 .cashier-scan-form {

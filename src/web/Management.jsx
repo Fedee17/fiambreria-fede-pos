@@ -4,6 +4,7 @@ import {
   catalogDraft, catalogPayload, productCategoryOptions, productFields, productPriceFromDraft, supplierFields, unclassifiedCategory,
 } from "./catalogModel.js";
 import { getTestCatalog, getTestSuppliersWithPurchaseTotals, saveTestRecord } from "./supabase.js";
+import { RealProducts } from "./RealProducts.jsx";
 
 const operationErrors = {
   "42501": "Tu cuenta no tiene acceso a la gestión.",
@@ -105,6 +106,21 @@ function CatalogEditor({ entity, editor, categoryOptions, onClose, onSaved, clie
 }
 
 export function Management({ client, entity, visible }) {
+  const [showReal, setShowReal] = useState(true);
+  if (entity !== "products") return <TestManagement client={client} entity={entity} visible={visible} />;
+  return (
+    <div hidden={!visible}>
+      <div className="web-page-heading web-catalog-choice" role="group" aria-label="Tipo de catálogo">
+        <button className="web-quiet" type="button" aria-pressed={showReal} onClick={() => setShowReal(true)}>Catálogo real</button>
+        <button className="web-quiet" type="button" aria-pressed={!showReal} onClick={() => setShowReal(false)}>Catálogo de prueba</button>
+      </div>
+      {showReal ? <RealProducts client={client} visible={visible} />
+        : <TestManagement client={client} entity={entity} visible={visible} />}
+    </div>
+  );
+}
+
+function TestManagement({ client, entity, visible }) {
   const product = entity === "products";
   const label = product ? "Productos" : "Proveedores";
   const [catalog, setCatalog] = useState([]);

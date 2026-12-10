@@ -2,7 +2,14 @@
 
 ## Último checkpoint terminado
 
-Checkpoint 84 — Desplegable unido a la barra de búsqueda de Caja.
+Checkpoint 85 — Edición y cobro del catálogo real.
+
+- Productos permite buscar fichas importadas por nombre, código o código de barras, cargar el precio y activar el artículo. El guardado verifica permisos y revisión. No modifica costos, existencias ni otros datos de la ficha.
+- Caja separa el catálogo real del de prueba, ofrece únicamente artículos reales activos con precio positivo y valida de nuevo el precio, el estado y el catálogo al cobrar. El cierre reutiliza la misma transacción de venta, pagos y stock. Las ventas reales tienen su propio historial en Caja y el ticket común se identifica como no fiscal. Facturación A/B real, Compras y Stock del catálogo real siguen pendientes.
+- Chrome local con datos sintéticos a 1366×768 y 390×844 verificó el alta de precio, la activación, la búsqueda, el cobro interno y la consulta del historial. Se perdió deliberadamente la respuesta después de guardar y el reintento del mismo cobro conservó una sola venta. Postgres temporal verificó permisos, rechazo de precio cambiado y de tickets mezclados, ausencia del cobro real en el historial de prueba y un único movimiento.
+- Pasaron `npm test` (175), `npm run test:electron-sqlite` (1), `npm run build` y `npm run test:sites` (4). Siguiente paso de salida: aplicar las dos migraciones al proyecto del POS y publicar la versión validada cuando se autorice esa etapa. Sin despliegue, cambios en datos reales ni activación masiva.
+
+### Checkpoint 84 — Desplegable unido a la barra de búsqueda de Caja.
 
 - Los resultados comparten el ancho de la barra y arrancan en su borde inferior. La ayuda vuelve a verse al cerrar la lista y el ticket conserva su posición.
 - Chrome local con datos sintéticos verificó la unión visual y el ancho a 874×678, 1366×768 y 390×844. También se verificaron el filtrado, la selección con teclado y clic y el cierre con Escape o al salir del buscador.

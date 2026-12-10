@@ -1,4 +1,4 @@
-import { confirmTestSale } from "./supabase.js";
+import { confirmRealSale, confirmTestSale } from "./supabase.js";
 import { usePendingOperation } from "./usePendingOperation.js";
 
 const messages = {
@@ -16,7 +16,8 @@ export function useCheckout(client, { key, signal, beforeClear, onSuccess, onRej
     signal,
     storage: () => localStorage,
     beforeClear,
-    async send({ printTicket, fiscalType, ...request }) {
+    async send({ printTicket, fiscalType, realSale, ...request }) {
+      if (realSale) return confirmRealSale(client, request);
       if (fiscalType == null) return confirmTestSale(client, request);
       if (!simulateFiscalSale) throw new Error();
       const result = await simulateFiscalSale(fiscalType, request, signal);

@@ -7,16 +7,24 @@ export function connectSupabase({ VITE_POS_SUPABASE_URL: url, VITE_POS_SUPABASE_
   return createClient(url, key);
 }
 
-export async function getProducts(client, signal) {
+async function collectProducts(loadPage) {
   const pageSize = 200;
   const products = [];
   for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await client.from("pos_products").select(columns)
-      .order("id").range(offset, offset + pageSize - 1).abortSignal(signal);
+    const { data, error } = await loadPage(offset, pageSize);
     if (error) throw error;
     products.push(...data);
     if (data.length < pageSize) return products.sort((a, b) => a.name.localeCompare(b.name, "es-AR"));
   }
+}
+
+export async function getProducts(client, signal) {
+  const [test, real] = await Promise.all([
+    collectProducts((offset, size) => client.from("pos_products").select(columns)
+      .order("id").range(offset, offset + size - 1).abortSignal(signal)),
+    collectProducts((offset) => client.rpc("pos_cashier_real_products", { p_offset: offset }).abortSignal(signal)),
+  ]);
+  return [...test, ...real.map((product) => ({ ...product, real: true }))];
 }
 
 export function confirmTestSale(client, request) {
@@ -25,10 +33,26 @@ export function confirmTestSale(client, request) {
   return client.rpc(rpc, request);
 }
 
+export function confirmRealSale(client, request) {
+  return client.rpc("pos_checkout_real_sale", request);
+}
+
 export async function getTestCatalog(client, signal) {
   const { data, error } = await client.rpc("pos_test_catalog").abortSignal(signal);
   if (error) throw error;
   return data;
+}
+
+export async function getRealProducts(client, query, offset, signal) {
+  const { data, error } = await client.rpc("pos_real_products", { p_query: query, p_offset: offset }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export function saveRealProductPrice(client, { id, revision }, price, active) {
+  return client.rpc("pos_save_real_product_price", {
+    p_id: id, p_revision: revision, p_price_cents: price, p_active: active,
+  });
 }
 
 export async function getTestSuppliersWithPurchaseTotals(client, signal) {
@@ -75,6 +99,12 @@ export async function getTestStockHistory(client, productId, signal) {
 
 export async function getTestSaleHistory(client, query, signal) {
   const { data, error } = await client.rpc("pos_test_sale_history", { p_query: query }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export async function getRealSaleHistory(client, query, signal) {
+  const { data, error } = await client.rpc("pos_real_sale_history", { p_query: query }).abortSignal(signal);
   if (error) throw error;
   return data;
 }
