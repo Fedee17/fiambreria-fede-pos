@@ -106,18 +106,8 @@ function CatalogEditor({ entity, editor, categoryOptions, onClose, onSaved, clie
 }
 
 export function Management({ client, entity, visible }) {
-  const [showReal, setShowReal] = useState(true);
-  if (entity !== "products") return <TestManagement client={client} entity={entity} visible={visible} />;
-  return (
-    <div hidden={!visible}>
-      <div className="web-page-heading web-catalog-choice" role="group" aria-label="Tipo de catálogo">
-        <button className="web-quiet" type="button" aria-pressed={showReal} onClick={() => setShowReal(true)}>Catálogo real</button>
-        <button className="web-quiet" type="button" aria-pressed={!showReal} onClick={() => setShowReal(false)}>Catálogo de prueba</button>
-      </div>
-      {showReal ? <RealProducts client={client} visible={visible} />
-        : <TestManagement client={client} entity={entity} visible={visible} />}
-    </div>
-  );
+  if (entity === "products") return <RealProducts client={client} visible={visible} />;
+  return <TestManagement client={client} entity={entity} visible={visible} />;
 }
 
 function TestManagement({ client, entity, visible }) {

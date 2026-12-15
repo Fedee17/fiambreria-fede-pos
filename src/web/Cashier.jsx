@@ -43,7 +43,6 @@ function StockWarning({ shortages, acknowledged, setAcknowledged }) {
 
 export function Cashier({ client, keys, signal, visible, homeVisible, canManage, onOpenCashier, onOpenStock, simulateFiscalSale }) {
   const [catalog, setCatalog] = useState({ products: [], loading: true, error: "" });
-  const [catalogChoice, setCatalogChoice] = useState(null);
   const sales = useOpenSales(keys.sales);
   const { rows, reference, ownerSlot } = sales.active;
   const drafts = [sales.active, ...sales.parked];
@@ -123,8 +122,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const locked = !!checkout.pending || checkout.busy;
 
   const products = new Map(catalog.products.map((product) => [product.id, product]));
-  const hasRealProducts = catalog.products.some(({ real }) => real);
-  const realCatalog = rows.length ? rows[0].real === true : catalogChoice ?? hasRealProducts;
+  const realCatalog = true;
   const searchProducts = catalog.products.filter(({ real }) => (real === true) === realCatalog);
   const lines = rows.map((row) => describeItem(row, products));
   const items = lines.flatMap(({ item }) => item ? [item] : []);
@@ -309,12 +307,6 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       {authError && <p className="web-error" role="alert">{authError}</p>}
       <div className="web-cashier">
         <div className="web-sale">
-          <div className="cashier-catalog-choice" role="group" aria-label="Catálogo de Caja">
-            <button type="button" className="web-quiet" aria-pressed={realCatalog}
-              disabled={locked || !!rows.length} onClick={() => setCatalogChoice(true)}>Catálogo real</button>
-            <button type="button" className="web-quiet" aria-pressed={!realCatalog}
-              disabled={locked || !!rows.length} onClick={() => setCatalogChoice(false)}>Catálogo de prueba</button>
-          </div>
           <Catalog key={`${sales.active.id}:${realCatalog}`} {...catalog} products={searchProducts} realCatalog={realCatalog}
             disabled={locked || sales.error} readerActive={visible && !checkoutDialogOpen && !historyOpen}
             onAdd={add} onAddScale={addScale} onAddVariable={addVariable} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} />

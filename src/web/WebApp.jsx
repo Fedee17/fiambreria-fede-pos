@@ -147,7 +147,7 @@ export function WebApp({ client, driveEnabled = false, driveCallback = null, sim
   return (
     <>
       <header className="web-header">
-        <PosIdentity showTrialMode />
+        <PosIdentity />
       </header>
       <main className="web-main">
         {!client ? <p className="web-card" role="status">Configurá la conexión de Supabase para abrir Caja.</p>
