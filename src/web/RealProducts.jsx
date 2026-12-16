@@ -1,39 +1,61 @@
 import { useEffect, useRef, useState } from "react";
-import { moneyToCents } from "../../electron/database/valueConverters.mjs";
-import { scaledText } from "./catalogModel.js";
+import { costToMicros } from "../../electron/database/valueConverters.mjs";
+import { catalogDraft, catalogPayload, productCategoryOptions, productFields, scaledText } from "./catalogModel.js";
 import { formatMoney } from "./checkoutModel.js";
-import { getRealProducts, saveRealProductPrice } from "./supabase.js";
+import { getRealProducts, saveRealProduct } from "./supabase.js";
 
 const pageSize = 50;
 
-function ProductPriceEditor({ client, product, onClose, onSaved }) {
-  const [price, setPrice] = useState(scaledText(product.price_cents || null, 100, 2));
-  const [active, setActive] = useState(product.active);
+function ProductEditor({ client, product, categories, onClose, onSaved }) {
+  const [draft, setDraft] = useState(() => ({
+    ...catalogDraft("products", product),
+    last_purchase_cost_micros: scaledText(product.last_purchase_cost_micros, 1000000),
+  }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const saving = useRef(false);
 
+  function change(field, value) {
+    setDraft((previous) => ({ ...previous, [field]: value }));
+    setError("");
+  }
+
   async function submit(event) {
     event.preventDefault();
     if (saving.current) return;
-    let cents;
+    let form;
     try {
-      cents = price.trim() ? moneyToCents(price, "Precio de venta") : 0;
-      if (active && cents <= 0) throw new Error("Ingresá un precio mayor que cero para activar el producto.");
-    } catch {
-      setError(active ? "Ingresá un precio válido mayor que cero para activar el producto." : "Ingresá un precio válido.");
+      form = catalogPayload("products", draft);
+      form.price_cents ??= 0;
+      try {
+        form.last_purchase_cost_micros = costToMicros(draft.last_purchase_cost_micros);
+      } catch {
+        throw new Error("Ingresá un valor válido para el último costo de compra.");
+      }
+      if (!form.name.trim()) throw new Error("Ingresá el nombre del producto.");
+      if (form.active && form.price_cents <= 0) throw new Error("Ingresá un precio mayor que cero para activar el producto.");
+      if (form.unit_type === "unit" && form.stock_min_milli % 1000 !== 0) {
+        throw new Error("Ingresá el stock mínimo en unidades enteras.");
+      }
+    } catch (failure) {
+      setError(failure.message);
       return;
     }
     saving.current = true;
     setBusy(true);
     setError("");
     try {
-      const { data, error: failure } = await saveRealProductPrice(client, product, cents, active);
+      const { data, error: failure } = await saveRealProduct(client, product, form);
       if (failure) throw failure;
       onSaved(data);
     } catch (failure) {
-      setError(failure.code === "P1003" ? "El producto cambió. Cerrá la ficha y actualizá la lista."
-        : "No se pudo guardar el precio. Actualizá antes de reintentar.");
+      const messages = {
+        P1003: "El producto cambió. Cerrá la ficha y actualizá la lista.",
+        P1004: "La unidad de venta está asociada a existencias o a un pack.",
+        23505: "El código interno, el código de barras o el PLU ya está en uso.",
+        22023: "Revisá los campos y el precio antes de guardar.",
+      };
+      setError(messages[failure.code] ?? "No se pudo guardar el producto. Actualizá antes de reintentar.");
     } finally {
       saving.current = false;
       setBusy(false);
@@ -41,22 +63,36 @@ function ProductPriceEditor({ client, product, onClose, onSaved }) {
   }
 
   return (
-    <section className="web-card" aria-labelledby="real-product-price">
-      <h2 id="real-product-price">{product.name}</h2>
-      <p className="web-muted">{product.code}</p>
+    <section className="web-card" aria-labelledby="real-product-editor">
+      <h2 id="real-product-editor">Editar {product.name}</h2>
       <form className="web-manage-form" onSubmit={submit}>
         <fieldset className="web-manage-fields" disabled={busy}>
-          <label>Precio de venta
-            <input inputMode="decimal" autoFocus value={price} onChange={(event) => {
-              setPrice(event.target.value);
-              setError("");
-            }} />
+          {productFields.map(([key, label, attributes]) => (
+            <label key={key}>{label}
+              {key === "category"
+                ? <select value={draft.category} onChange={(event) => change(key, event.target.value)}>
+                  {categories.map((category) => <option key={category}>{category}</option>)}
+                </select>
+                : <input {...attributes} autoFocus={key === "name"} value={draft[key]}
+                  onChange={(event) => change(key, event.target.value)} />}
+            </label>
+          ))}
+          <label>Último costo de compra
+            <input inputMode="decimal" value={draft.last_purchase_cost_micros}
+              onChange={(event) => change("last_purchase_cost_micros", event.target.value)} />
           </label>
-          <label className="web-check"><input type="checkbox" checked={active}
-            onChange={(event) => {
-              setActive(event.target.checked);
-              setError("");
-            }} />Activo en Caja</label>
+          <label>Unidad de venta
+            <select value={draft.unit_type} onChange={(event) => change("unit_type", event.target.value)}>
+              <option value="unit">Por unidad</option>
+              <option value="kg">Por kilo</option>
+            </select>
+          </label>
+          {draft.unit_type === "kg" && <label>PLU de balanza
+            <input inputMode="numeric" maxLength={5} value={draft.scale_plu}
+              onChange={(event) => change("scale_plu", event.target.value)} />
+          </label>}
+          <label className="web-check"><input type="checkbox" checked={draft.active}
+            onChange={(event) => change("active", event.target.checked)} />Activo en Caja</label>
         </fieldset>
         {error && <p className="web-error" role="alert">{error}</p>}
         <div className="web-manage-actions">
@@ -139,7 +175,9 @@ export function RealProducts({ client, visible }) {
             <button type="button" className="web-quiet" disabled={!result.has_more || !!editor} onClick={() => loadPage(offset + pageSize)}>Siguiente</button>
           </div>}
         </section>
-        {editor && <ProductPriceEditor key={editor.id} client={client} product={editor} onClose={() => setEditor(null)}
+        {editor && <ProductEditor key={editor.id} client={client} product={editor}
+          categories={productCategoryOptions([editor, ...(result?.categories ?? []).map((category) => ({ category }))])}
+          onClose={() => setEditor(null)}
           onSaved={(saved) => {
             setEditor(null);
             setNotice(`${saved.name} guardado.`);

@@ -55,6 +55,10 @@ export function saveRealProductPrice(client, { id, revision }, price, active) {
   });
 }
 
+export function saveRealProduct(client, { id, revision }, form) {
+  return client.rpc("pos_save_real_product", { p_id: id, p_revision: revision, p_form: form });
+}
+
 export async function getTestSuppliersWithPurchaseTotals(client, signal) {
   const { data, error } = await client.rpc("pos_test_suppliers_with_purchase_totals").abortSignal(signal);
   if (error) throw error;
