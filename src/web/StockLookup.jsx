@@ -1,17 +1,86 @@
 import { useEffect, useRef, useState } from "react";
-import { formatMoney, formatQuantity } from "./checkoutModel.js";
-import { findRealProductByBarcode } from "./supabase.js";
+import { formatMoney } from "./checkoutModel.js";
+import { findRealProductByBarcode, getRealProducts, getRealStockDetail } from "./supabase.js";
 import { useBarcodeReader } from "./useBarcodeReader.js";
+import { saleNumber } from "./openSales.js";
+import { stockAmount } from "./stockModel.js";
 
-export function StockLookup({ client, onCreate, onOpenReceipts }) {
+const pageSize = 25;
+const localTime = new Intl.DateTimeFormat("es-AR", {
+  dateStyle: "short", timeStyle: "short", timeZone: "America/Argentina/Buenos_Aires",
+});
+const movementNames = { receipt: "Ingreso", sale: "Venta", adjustment: "Ajuste" };
+
+function StockDetail({ client, id, initialProduct }) {
+  const [offset, setOffset] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const [response, setResponse] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getRealStockDetail(client, id, offset, controller.signal).then(
+      (data) => { if (!controller.signal.aborted) setResponse({ offset, attempt, data }); },
+      () => { if (!controller.signal.aborted) setResponse({ offset, attempt, error: true }); },
+    );
+    return () => controller.abort();
+  }, [client, id, offset, attempt]);
+
+  const viewed = response?.offset === offset && response.attempt === attempt ? response : null;
+  const product = viewed?.data?.product ?? initialProduct;
+  const amount = (milli) => milli == null ? "Sin configurar" : stockAmount(milli, product.unit_type);
+
+  if (viewed?.data === null) return <p className="web-muted" role="status">El producto ya no está disponible.</p>;
+  return <>
+    {product && <section className="web-stock-product" aria-labelledby="stock-found-title">
+      <h2 id="stock-found-title">{product.name}</h2>
+      <p role="status">Código interno {product.code} · {product.active ? "Activo en Caja" : "Inactivo en Caja"}</p>
+      <dl className="web-summary">
+        <div><dt>Código de barras</dt><dd>{product.barcode || "Sin configurar"}</dd></div>
+        <div><dt>Precio de venta</dt><dd>{product.price_cents > 0 ? formatMoney(product.price_cents) : "Sin precio"}</dd></div>
+        <div><dt>Existencia</dt><dd>{amount(product.stock_milli)}</dd></div>
+        <div><dt>Stock mínimo</dt><dd>{amount(product.stock_min_milli)}</dd></div>
+      </dl>
+    </section>}
+    <section className="web-stock-product" aria-labelledby="stock-movements-title">
+      <div className="web-card-heading">
+        <h2 id="stock-movements-title">Historial de stock</h2>
+        <button type="button" className="web-quiet" onClick={() => setAttempt((value) => value + 1)}>Actualizar</button>
+      </div>
+      {!viewed ? <p className="web-muted" role="status">Cargando historial…</p>
+        : viewed.error ? <p className="web-error" role="alert">No se pudo consultar el historial. Volvé a actualizar.</p>
+        : <>
+          {viewed.data.movements.length ? <ul className="web-history web-movements">
+            {viewed.data.movements.map((movement) => (
+              <li key={movement.id}>
+                <div><strong>{movementNames[movement.kind]}{movement.reference &&
+                  ` · ${movement.kind === "sale" ? saleNumber({ number: movement.reference }) : movement.reference}`}</strong>
+                  <small>{localTime.format(new Date(movement.created_at))}</small>
+                  {movement.documents && <small>{movement.documents} · Recepción {movement.received_on}</small>}
+                </div>
+                <div><strong>{movement.quantity_milli > 0 ? "+" : ""}{amount(movement.quantity_milli)}</strong>
+                  <small>{amount(movement.before_milli)} → {amount(movement.after_milli)}</small>
+                </div>
+              </li>
+            ))}
+          </ul> : <p className="web-muted">No hay movimientos registrados en esta página.</p>}
+          {(offset > 0 || viewed.data.has_more) && <div className="web-manage-actions">
+            <button type="button" className="web-quiet" disabled={!offset} onClick={() => setOffset(offset - pageSize)}>Anterior</button>
+            <button type="button" className="web-quiet" disabled={!viewed.data.has_more} onClick={() => setOffset(offset + pageSize)}>Siguiente</button>
+          </div>}
+        </>}
+    </section>
+  </>;
+}
+
+export function StockLookup({ client, initialProductId, onCreate, onOpenReceipts }) {
   const [barcode, setBarcode] = useState("");
-  const [result, setResult] = useState(null);
+  const [result, setResult] = useState(() => initialProductId ? { id: initialProductId } : null);
   const search = useRef(null);
   const request = useRef(null);
 
   useEffect(() => () => request.current?.abort(), []);
 
-  async function lookup(value) {
+  async function lookup(value, scanned = false) {
     const code = value.trim();
     if (!code) return;
     request.current?.abort();
@@ -20,9 +89,14 @@ export function StockLookup({ client, onCreate, onOpenReceipts }) {
     setBarcode(code);
     setResult({ code, loading: true });
     try {
-      const product = await findRealProductByBarcode(client, code, controller.signal);
+      const product = code.length <= 80 ? await findRealProductByBarcode(client, code, controller.signal) : null;
+      const page = !product && !scanned ? await getRealProducts(client, code, 0, controller.signal) : null;
       if (!controller.signal.aborted) {
-        setResult({ code, product });
+        const exact = product ?? page?.products.find((item) => item.code === code);
+        setResult(exact ? { id: exact.id, product: exact } : {
+          code, products: page?.products ?? [], hasMore: page?.has_more,
+          canCreate: scanned || /^[0-9]{6,14}$/.test(code),
+        });
         setBarcode("");
       }
     } catch {
@@ -34,14 +108,10 @@ export function StockLookup({ client, onCreate, onOpenReceipts }) {
     enabled: true,
     searchRef: search,
     onRead(code) {
-      void lookup(code);
+      void lookup(code, true);
       return true;
     },
   });
-
-  const product = result?.product;
-  const amount = (milli) => milli == null ? "Sin configurar"
-    : `${formatQuantity(milli)} ${product.unit_type === "kg" ? "kg" : "un."}`;
 
   return (
     <section aria-labelledby="stock-lookup-title">
@@ -54,9 +124,9 @@ export function StockLookup({ client, onCreate, onOpenReceipts }) {
           event.preventDefault();
           void lookup(barcode);
         }}>
-          <label>Código de barras
-            <input ref={search} type="search" autoFocus autoComplete="off" maxLength={80}
-              value={barcode} placeholder="Escaneá o escribí el código" onChange={(event) => {
+          <label>Nombre, código interno o código de barras
+            <input ref={search} type="search" autoFocus={!initialProductId} autoComplete="off" maxLength={150}
+              value={barcode} placeholder="Buscá un producto o escaneá el envase" onChange={(event) => {
                 request.current?.abort();
                 setBarcode(event.target.value);
                 setResult(null);
@@ -66,20 +136,21 @@ export function StockLookup({ client, onCreate, onOpenReceipts }) {
         </form>
         {result?.loading && <p className="web-muted" role="status">Buscando…</p>}
         {result?.error && <p className="web-error" role="alert">No se pudo consultar el catálogo. Volvé a buscar.</p>}
-        {result && !result.loading && !result.error && !product && <div>
-          <p className="web-muted" role="status">No hay un producto registrado con el código {result.code}.</p>
-          <button type="button" className="web-primary" onClick={() => onCreate(result.code)}>Crear con este código</button>
-        </div>}
-        {product && <section className="web-stock-product" aria-labelledby="stock-found-title">
-          <h2 id="stock-found-title">{product.name}</h2>
-          <p role="status">Código interno {product.code} · {product.active ? "Activo en Caja" : "Inactivo en Caja"}</p>
-          <dl className="web-summary">
-            <div><dt>Código de barras</dt><dd>{product.barcode}</dd></div>
-            <div><dt>Precio de venta</dt><dd>{product.price_cents > 0 ? formatMoney(product.price_cents) : "Sin precio"}</dd></div>
-            <div><dt>Existencia</dt><dd>{amount(product.stock_milli)}</dd></div>
-            <div><dt>Stock mínimo</dt><dd>{amount(product.stock_min_milli)}</dd></div>
-          </dl>
-        </section>}
+        {result?.products && (result.products.length ? <>
+          <ul className="web-products" aria-label="Productos encontrados">
+            {result.products.map((product) => <li key={product.id}>
+              <button type="button" onClick={() => setResult({ id: product.id, product })}>
+                <span><strong>{product.name}</strong><small>{product.code}</small></span>
+                <span>{product.stock_milli == null ? "Sin configurar" : stockAmount(product.stock_milli, product.unit_type)}</span>
+              </button>
+            </li>)}
+          </ul>
+          {result.hasMore && <p className="web-muted">Quedan más coincidencias. Probá con una búsqueda más específica.</p>}
+        </> : <div>
+          <p className="web-muted" role="status">No se encontró «{result.code}» en el catálogo.</p>
+          {result.canCreate && <button type="button" className="web-primary" onClick={() => onCreate(result.code)}>Crear con este código</button>}
+        </div>)}
+        {result?.id && <StockDetail key={result.id} client={client} id={result.id} initialProduct={result.product} />}
       </div>
       <div className="web-manage-actions web-stock-receipt-actions">
         <button type="button" className="web-quiet" onClick={onOpenReceipts}>Ingresar mercadería</button>

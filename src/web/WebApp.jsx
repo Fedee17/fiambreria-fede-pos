@@ -87,6 +87,7 @@ function PosNavigation({ view, onSelect, canManage, showBackups }) {
 function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFiscalSale }) {
   const [view, setView] = useState(driveCallback ? "backups" : "cashier");
   const [canManage, setCanManage] = useState(null);
+  const [stockTarget, setStockTarget] = useState(null);
   const [creations, setCreations] = useState({});
   const showingCreation = Object.hasOwn(creations, view);
   const pendingModule = pendingViews.has(view) && managementViews.find(([id]) => id === view);
@@ -118,17 +119,20 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
     <div className="web-layout">
       <header className="web-header web-navigation">
         <PosIdentity />
-        <PosNavigation view={view} onSelect={setView} canManage={canManage} showBackups={showBackups} />
+        <PosNavigation view={view} onSelect={(nextView) => {
+          if (nextView === "stock") setStockTarget(null);
+          setView(nextView);
+        }} canManage={canManage} showBackups={showBackups} />
       </header>
       <main className={view === "cashier" ? "web-main web-main-cashier" : "web-main"}>
         <CashierTab client={client} userId={userId} visible={view === "cashier"} homeVisible={view === "home"}
           canManage={canManage} simulateFiscalSale={simulateFiscalSale} onOpenCashier={() => setView("cashier")}
-          onOpenStock={() => setView("stock")} />
+          onOpenStock={(id) => { setStockTarget(id ?? null); setView("stock"); }} />
         {canManage && <div hidden={view !== "products" || showingCreation}>
           <RealProducts client={client} visible={view === "products" && !showingCreation}
             onCreate={() => openCreation("products")} />
         </div>}
-        {canManage && view === "stock" && !showingCreation && <StockLookup client={client}
+        {canManage && view === "stock" && !showingCreation && <StockLookup key={stockTarget ?? "search"} client={client} initialProductId={stockTarget}
           onCreate={(barcode) => openCreation("stock", barcode)} onOpenReceipts={() => setView("purchases")} />}
         {canManage && <RealReceipts client={client} userId={userId} visible={view === "purchases"} />}
         {canManage && pendingModule && <section aria-labelledby="pending-module">

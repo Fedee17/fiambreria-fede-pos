@@ -3,7 +3,8 @@ import { ArrowRight } from "@phosphor-icons/react";
 import { ownerName } from "../data/cashierOwners.js";
 import { saleNumber, saleTime } from "./openSales.js";
 import { SaleHistoryEntry } from "./SaleHistory.jsx";
-import { getRealSaleHistory } from "./supabase.js";
+import { getRealRestock, getRealSaleHistory } from "./supabase.js";
+import { stockAmount } from "./stockModel.js";
 
 const homeLimit = 5;
 
@@ -34,6 +35,57 @@ function HomeList({ result, retry, emptyMessage, errorMessage, children }) {
   </>;
   if (!result.items.length) return <p className="web-muted">{emptyMessage}</p>;
   return <ul className="web-history">{children(result.items)}</ul>;
+}
+
+function RestockPanel({ client, onOpenStock }) {
+  const [offset, setOffset] = useState(0);
+  const [attempt, setAttempt] = useState(0);
+  const [response, setResponse] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getRealRestock(client, offset, controller.signal).then(
+      (data) => { if (!controller.signal.aborted) setResponse({ offset, attempt, data }); },
+      () => { if (!controller.signal.aborted) setResponse({ offset, attempt, error: true }); },
+    );
+    return () => controller.abort();
+  }, [client, offset, attempt]);
+
+  const current = response?.offset === offset && response.attempt === attempt ? response : null;
+  const data = current?.data;
+  return <section className="web-card" aria-labelledby="home-restock-title">
+    <div className="web-home-card-heading">
+      <h2 id="home-restock-title">Productos a reponer</h2>
+      <button className="web-quiet" type="button" onClick={() => onOpenStock()}>Ver Stock</button>
+    </div>
+    {!current ? <p className="web-muted" role="status">Consultando existencias…</p>
+      : current.error ? <>
+        <p className="web-error" role="alert">No se pudo consultar la reposición.</p>
+        <button type="button" className="web-quiet" onClick={() => setAttempt((value) => value + 1)}>Reintentar</button>
+      </> : <>
+        {data.products.length ? <ul className="web-history">{data.products.map((product) => (
+          <li key={product.id}>
+            <button className="web-home-sale web-home-stock" type="button" onClick={() => onOpenStock(product.id)}>
+              <span><strong>{product.name}</strong><small>{product.code}</small></span>
+              <span><strong>{product.stock_milli <= 0 ? "Sin stock" : stockAmount(product.stock_milli, product.unit_type)}</strong>
+                <small>Mínimo {stockAmount(product.stock_min_milli, product.unit_type)}</small></span>
+              <ArrowRight size={18} aria-hidden="true" />
+            </button>
+          </li>
+        ))}</ul> : <p className="web-muted">{offset ? "No hay más productos en esta página."
+          : data.with_minimum === 0 ? "Todavía no hay mínimos configurados para los productos activos. Podés cargarlos en Productos."
+          : "No hay productos activos con existencias en el mínimo o por debajo."}</p>}
+        {data.without_stock > 0 && <p className="web-muted">
+          {data.without_stock === 1 ? "1 producto con mínimo sigue sin existencias configuradas." :
+            `${data.without_stock} productos con mínimo siguen sin existencias configuradas.`}
+        </p>}
+        {(offset > 0 || data.count > homeLimit) && <div className="web-manage-actions">
+          <button type="button" className="web-quiet" disabled={!offset} onClick={() => setOffset(offset - homeLimit)}>Anterior</button>
+          <button type="button" className="web-quiet" disabled={offset + homeLimit >= data.count}
+            onClick={() => setOffset(offset + homeLimit)}>Siguiente</button>
+        </div>}
+      </>}
+  </section>;
 }
 
 export function Home({
@@ -72,13 +124,7 @@ export function Home({
               </ul>
             </>}
         </section>
-        {canManage && <section className="web-card" aria-labelledby="home-restock-title">
-          <div className="web-home-card-heading">
-            <h2 id="home-restock-title">Productos a reponer</h2>
-            <button className="web-quiet" type="button" onClick={() => onOpenStock()}>Ver Stock</button>
-          </div>
-          <p className="web-muted">La reposición estará disponible cuando Stock consulte las existencias reales.</p>
-        </section>}
+        {canManage && <RestockPanel client={client} onOpenStock={onOpenStock} />}
         <section className="web-card" aria-labelledby="home-recent-title">
           <div className="web-home-card-heading">
             <h2 id="home-recent-title">Ventas recientes</h2>
