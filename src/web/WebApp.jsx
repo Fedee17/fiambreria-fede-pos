@@ -3,6 +3,7 @@ import { Archive, CashRegister, ClipboardText, House, Package, Stack, Truck } fr
 import { CashierTab } from "./CashierTab.jsx";
 import { DriveBackups } from "./DriveBackups.jsx";
 import { NewRealProduct, RealProducts } from "./RealProducts.jsx";
+import { RealReceipts } from "./RealReceipts.jsx";
 import { StockLookup } from "./StockLookup.jsx";
 import logo from "./fiambreria-fede-logo.png";
 
@@ -45,7 +46,7 @@ const catalogViews = [["products", "Productos", Package], ["suppliers", "Proveed
 const cashierViews = [["home", "Inicio", House], ["cashier", "Caja", CashRegister]];
 const managementViews = [...catalogViews, ["purchases", "Compras", ClipboardText], ["stock", "Stock", Stack]];
 const backupView = ["backups", "Respaldos", Archive];
-const pendingViews = new Set(["suppliers", "purchases"]);
+const pendingViews = new Set(["suppliers"]);
 
 function PosIdentity({ showTrialMode = false }) {
   return (
@@ -128,7 +129,8 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
             onCreate={() => openCreation("products")} />
         </div>}
         {canManage && view === "stock" && !showingCreation && <StockLookup client={client}
-          onCreate={(barcode) => openCreation("stock", barcode)} />}
+          onCreate={(barcode) => openCreation("stock", barcode)} onOpenReceipts={() => setView("purchases")} />}
+        {canManage && <RealReceipts client={client} userId={userId} visible={view === "purchases"} />}
         {canManage && pendingModule && <section aria-labelledby="pending-module">
           <div className="web-page-heading"><h1 id="pending-module">{pendingModule[1]}</h1></div>
           <p className="web-warning">Este módulo está pendiente de conexión con los datos reales.</p>

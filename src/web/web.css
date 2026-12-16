@@ -27,7 +27,7 @@
 
 * { box-sizing: border-box; }
 body { margin: 0; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 button, input:not([type="checkbox"]), select { min-height: 2.75rem; }
 button { cursor: pointer; }
 :disabled { cursor: default; opacity: .64; }
@@ -77,7 +77,7 @@ small { font-size: .8125rem; }
 .web-signin form, .web-checkout { display: grid; gap: 1rem; margin-top: 1rem; }
 
 label { display: grid; gap: .375rem; font-size: .875rem; font-weight: 600; min-width: 0; }
-input:not([type="checkbox"]), select { width: 100%; min-width: 0; border: 1px solid var(--field-border); border-radius: .375rem; background: var(--paper); padding: .5rem .625rem; font-size: .9375rem; }
+input:not([type="checkbox"]), select, textarea { width: 100%; min-width: 0; border: 1px solid var(--field-border); border-radius: .375rem; background: var(--paper); padding: .5rem .625rem; font-size: .9375rem; }
 input[aria-invalid="true"] { border-color: var(--danger); }
 .web-check { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
 .web-check input { width: 1.125rem; height: 1.125rem; margin: 0; flex: none; accent-color: var(--accent); }
@@ -198,6 +198,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-stock-lookup { max-width: 46rem; }
 .web-stock-lookup form { align-items: end; margin-bottom: 0; }
 .web-stock-lookup form label { flex: 1; }
+.web-stock-receipt-actions { justify-content: flex-start; margin-top: 1rem; }
 .web-stock-product { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem; }
 .web-stock-product p { color: var(--muted); font-size: .875rem; margin: .375rem 0 .75rem; }
 .web-manage .web-card-heading { align-items: end; }

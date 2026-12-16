@@ -3,7 +3,7 @@ import { formatMoney, formatQuantity } from "./checkoutModel.js";
 import { findRealProductByBarcode } from "./supabase.js";
 import { useBarcodeReader } from "./useBarcodeReader.js";
 
-export function StockLookup({ client, onCreate }) {
+export function StockLookup({ client, onCreate, onOpenReceipts }) {
   const [barcode, setBarcode] = useState("");
   const [result, setResult] = useState(null);
   const search = useRef(null);
@@ -81,7 +81,9 @@ export function StockLookup({ client, onCreate }) {
           </dl>
         </section>}
       </div>
-      <p className="web-muted">El registro de ingresos y ajustes de stock está pendiente.</p>
+      <div className="web-manage-actions web-stock-receipt-actions">
+        <button type="button" className="web-quiet" onClick={onOpenReceipts}>Ingresar mercadería</button>
+      </div>
     </section>
   );
 }
