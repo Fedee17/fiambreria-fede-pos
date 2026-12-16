@@ -141,25 +141,52 @@ function ProductEditor({ client, product, categories, onClose, onSaved }) {
     }
   }
 
+  function fields(keys) {
+    return productFields.filter(([key]) => keys.includes(key)).map(([key, label, attributes]) => (
+      <label key={key}>{label}
+        {key === "category"
+          ? <select value={draft.category} onChange={(event) => change(key, event.target.value)}>
+            {[...new Set([...categories, draft.category])].map((category) => <option key={category}>{category}</option>)}
+          </select>
+          : <input {...attributes} autoFocus={key === "name"} value={draft[key]}
+            onChange={(event) => change(key, event.target.value)} />}
+      </label>
+    ));
+  }
+
   return (
     <section className="web-card" aria-labelledby="real-product-editor">
       <h2 id="real-product-editor">Editar {baseline.name}</h2>
       <form className="web-manage-form" onSubmit={submit}>
-        <fieldset className="web-manage-fields" disabled={busy || stale}>
-          {productFields.map(([key, label, attributes]) => (
-            <label key={key}>{label}
-              {key === "category"
-                ? <select value={draft.category} onChange={(event) => change(key, event.target.value)}>
-                  {[...new Set([...categories, draft.category])].map((category) => <option key={category}>{category}</option>)}
-                </select>
-                : <input {...attributes} autoFocus={key === "name"} value={draft[key]}
-                  onChange={(event) => change(key, event.target.value)} />}
-            </label>
-          ))}
+        <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
+          <legend>Identificación</legend>
+          {fields(["name", "code", "barcode", "category"])}
+        </fieldset>
+        <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
+          <legend>Precio y costos</legend>
+          {fields(["price_cents"])}
+          <div className="web-amount-preview product-price-preview">
+            <span>Precio final en Caja</span>
+            <output>{price == null ? "—" : formatMoney(price)}{!draft.active && " · Inactivo en Caja"}</output>
+            <small>El precio se redondea hacia arriba a la centena.</small>
+            {changingPrice && !linkedUnits && <small>{linkError
+              ? "No se pudo consultar si el precio actualiza otros artículos."
+              : "Consultando artículos vinculados…"}</small>}
+            {changingPrice && linkedUnits?.map(({ name, units_per_pack: quantity }) => {
+              const units = BigInt(quantity);
+              const unitPrice = ((price / 10000n + units - 1n) / units) * 10000n;
+              return <p key={name}>{name} quedará a <strong>{formatMoney(unitPrice)}</strong>.</p>;
+            })}
+          </div>
+          {fields(["average_cost_micros"])}
           <label>Último costo de compra
             <input inputMode="decimal" value={draft.last_purchase_cost_micros}
               onChange={(event) => change("last_purchase_cost_micros", event.target.value)} />
           </label>
+          {fields(["gain_basis_points"])}
+        </fieldset>
+        <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
+          <legend>Venta e inventario</legend>
           <label>Unidad de venta
             <select value={draft.unit_type} onChange={(event) => change("unit_type", event.target.value)}>
               <option value="unit">Por unidad</option>
@@ -170,22 +197,10 @@ function ProductEditor({ client, product, categories, onClose, onSaved }) {
             <input inputMode="numeric" maxLength={5} value={draft.scale_plu}
               onChange={(event) => change("scale_plu", event.target.value)} />
           </label>}
+          {fields(["stock_min_milli"])}
           <label className="web-check"><input type="checkbox" checked={draft.active}
             onChange={(event) => change("active", event.target.checked)} />Activo en Caja</label>
         </fieldset>
-        <div className="web-amount-preview">
-          <span>Precio final en Caja</span>
-          <output>{price == null ? "—" : formatMoney(price)}{!draft.active && " · Inactivo en Caja"}</output>
-          <small>El precio se redondea hacia arriba a la centena.</small>
-          {changingPrice && !linkedUnits && <small>{linkError
-            ? "No se pudo consultar si el precio actualiza otros artículos."
-            : "Consultando artículos vinculados…"}</small>}
-          {changingPrice && linkedUnits?.map(({ name, units_per_pack: quantity }) => {
-            const units = BigInt(quantity);
-            const unitPrice = ((price / 10000n + units - 1n) / units) * 10000n;
-            return <p key={name}>{name} quedará a <strong>{formatMoney(unitPrice)}</strong>.</p>;
-          })}
-        </div>
         {error && <p className="web-error" role="alert">{error}</p>}
         {stale && !conflict && <button type="button" className="web-quiet" disabled={checking}
           onClick={reviewLatest}>{checking ? "Consultando…" : "Revisar versión actual"}</button>}
@@ -243,8 +258,8 @@ export function RealProducts({ client, visible }) {
   return (
     <>
       <div className="web-page-heading"><h1>Productos</h1></div>
-      <div className="web-manage">
-        <section className="web-card" aria-label="Catálogo real">
+      <div className="web-manage product-layout" data-editing={Boolean(editor)}>
+        <section className="web-card product-catalog" aria-label="Catálogo real">
           <div className="web-card-heading">
             <label>Buscar productos<input type="search" value={query} maxLength={150} disabled={!!editor}
               onChange={(event) => {
@@ -262,7 +277,7 @@ export function RealProducts({ client, visible }) {
             : <ul className="web-products">
               {result.products.map((product) => (
                 <li key={product.id}>
-                  <button type="button" disabled={!!editor} onClick={() => {
+                  <button type="button" disabled={!!editor} aria-current={editor?.id === product.id ? "true" : undefined} onClick={() => {
                     setNotice("");
                     setEditor(product);
                   }}>

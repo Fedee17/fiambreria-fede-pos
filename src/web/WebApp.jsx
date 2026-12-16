@@ -44,6 +44,7 @@ const catalogViews = [["products", "Productos", Package], ["suppliers", "Proveed
 const cashierViews = [["home", "Inicio", House], ["cashier", "Caja", CashRegister]];
 const managementViews = [...catalogViews, ["purchases", "Compras", ClipboardText], ["stock", "Stock", Stack]];
 const backupView = ["backups", "Respaldos", Archive];
+const pendingViews = new Set(["suppliers", "purchases", "stock"]);
 
 function PosIdentity({ showTrialMode = false }) {
   return (
@@ -71,7 +72,7 @@ function PosNavigation({ view, onSelect, canManage, showBackups }) {
             <li key={id}>
               <button type="button" aria-current={view === id ? "page" : undefined} onClick={() => onSelect(id)}>
                 <Icon size={21} aria-hidden="true" />
-                {label}
+                <span>{label}{pendingViews.has(id) && <small className="web-nav-status">Pendiente</small>}</span>
               </button>
             </li>
           ))}
@@ -84,7 +85,7 @@ function PosNavigation({ view, onSelect, canManage, showBackups }) {
 function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFiscalSale }) {
   const [view, setView] = useState(driveCallback ? "backups" : "cashier");
   const [canManage, setCanManage] = useState(null);
-  const pendingModule = managementViews.find(([id]) => id === view && id !== "products");
+  const pendingModule = pendingViews.has(view) && managementViews.find(([id]) => id === view);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -114,9 +115,9 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
         {canManage && <div hidden={view !== "products"}>
           <Management client={client} entity="products" visible={view === "products"} />
         </div>}
-        {canManage && pendingModule && <section className="web-card" aria-labelledby="pending-module">
-          <h1 id="pending-module">{pendingModule[1]}</h1>
-          <p>Este módulo está pendiente de conexión con los datos reales.</p>
+        {canManage && pendingModule && <section aria-labelledby="pending-module">
+          <div className="web-page-heading"><h1 id="pending-module">{pendingModule[1]}</h1></div>
+          <p className="web-warning">Este módulo está pendiente de conexión con los datos reales.</p>
         </section>}
         {showBackups && <DriveBackups client={client} callback={driveCallback} visible={view === "backups"} />}
         {view === "backups" && canManage === null && <p role="status">Comprobando permisos…</p>}

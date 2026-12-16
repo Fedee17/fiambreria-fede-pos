@@ -19,7 +19,7 @@
   min-width: 7rem;
   min-height: 2.875rem;
   padding: .375rem .875rem;
-  border: 1px solid var(--line);
+  border: 1px solid var(--field-border);
   border-radius: var(--radius);
   background: var(--paper);
   font-weight: 600;
@@ -89,11 +89,8 @@
   font: 700 .875rem Inter, system-ui, sans-serif;
 }
 .cashier-scan-help { margin-top: .375rem; color: var(--muted); font-size: .875rem; }
-.cashier-search-control:has(.cashier-results) + .cashier-scan-help { visibility: hidden; }
+.cashier-search-control:has(.cashier-results) + .cashier-scan-help { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .cashier-results {
-  position: absolute;
-  inset: 100% 0 auto;
-  z-index: 2;
   border: 1px solid var(--accent);
   border-top: 0;
   border-radius: 0 0 var(--radius) var(--radius);
@@ -112,7 +109,7 @@
   font-size: .8125rem;
 }
 .cashier-results-heading strong { color: var(--ink); }
-.cashier-results .web-search-results { margin: 0; padding-inline: 0; }
+.cashier-results .web-search-results { margin: 0; padding-inline: 0; max-height: 10rem; }
 .cashier-results button[role="option"] {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
@@ -149,7 +146,7 @@
 .cashier-saved svg { flex: none; }
 .cashier-ticket-error { margin-inline: 1.25rem; }
 .cashier-ticket-body { min-height: clamp(12rem, 24vh, 16rem); max-height: max(18rem, 40vh); overflow: auto; }
-.cashier-table { width: 100%; border-collapse: collapse; text-align: left; font-size: .9375rem; }
+.cashier-table { width: 100%; border-collapse: separate; border-spacing: 0; text-align: left; font-size: .9375rem; }
 .cashier-table th, .cashier-table td { padding: .5rem .625rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .cashier-table tr > :first-child { padding-inline-start: 1.25rem; }
 .cashier-table td:nth-child(4), .cashier-table th:nth-child(4),
@@ -159,11 +156,14 @@
 .cashier-table small { display: block; font-weight: 400; }
 .cashier-workspace .web-ticket-quantity { width: min(100%, 10rem); }
 .cashier-icon-button { display: grid; place-items: center; width: 2.75rem; }
-.cashier-empty { display: grid; min-height: clamp(8rem, 23vh, 13rem); align-content: center; justify-items: center; gap: .5rem; color: var(--muted); }
+.cashier-empty { display: flex; min-height: 4.25rem; align-items: center; justify-content: center; gap: .625rem; padding: .75rem; color: var(--muted); }
 .cashier-ticket-footer { padding: .625rem 1.25rem .875rem; color: var(--muted); text-align: right; }
 
 .cashier-totals { padding: clamp(1rem, 1.6vw, 1.5rem); }
 .cashier-totals .web-checkout { gap: 1.25rem; margin-top: .625rem; }
+.cashier-charge-actions { display: grid; gap: 1.25rem; }
+.cashier-compact-total-label { display: none; }
+.cashier-toolbar > .web-quiet { border-color: var(--field-border); }
 .cashier-totals .web-sale-total strong { font-size: clamp(2rem, 3.7vw, 3rem); line-height: 1.1; }
 .cashier-workspace .cashier-charge-button, .cashier-workspace .web-park-sale {
   display: flex;
@@ -211,7 +211,32 @@
   .cashier-ticket-header { gap: .5rem; }
 }
 
+@container (min-width: 36.01rem) {
+  .cashier-table thead th { position: sticky; top: 0; z-index: 1; background: var(--canvas); }
+}
+
 @container (max-width: 36rem) {
+  .cashier-workspace:has(.cashier-charge-actions) { padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
+  .cashier-charge-actions {
+    position: fixed;
+    inset: auto 0 0;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75rem;
+    padding: .5rem var(--cashier-gutter) calc(.5rem + env(safe-area-inset-bottom));
+    border-top: 1px solid var(--field-border);
+    background: var(--paper);
+  }
+  .cashier-compact-total-label { display: block; }
+  .cashier-totals .web-sale-total strong { font-size: clamp(1.125rem, 5vw, 1.875rem); }
+  .cashier-workspace .cashier-charge-button { min-height: 2.75rem; padding-inline: .75rem; font-size: 1rem; }
+  .cashier-charge-button kbd { display: none; }
+  .cashier-totals:has(.cashier-charge-actions) #checkout-title {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .cashier-totals .web-checkout:not(:has(> :not(.cashier-charge-actions))) { margin: 0; }
   .cashier-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
   .cashier-toolbar > button { grid-column: 2; grid-row: 1; }
   .cashier-owner-row { grid-column: 1 / -1; gap: .375rem; }
@@ -219,7 +244,7 @@
   .cashier-owner-row .owner-switch svg { width: 1rem; flex: none; }
   .cashier-scan-form svg { width: 1.5rem; }
   .cashier-scan-form kbd { display: none; }
-  .cashier-results .web-search-results { max-height: 10rem; }
+  .cashier-results .web-search-results { max-height: 8rem; }
   .cashier-ticket-header { padding-inline: .75rem; }
   .cashier-ticket-body:has(tbody tr) { min-height: 0; }
   .cashier-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

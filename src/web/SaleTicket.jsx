@@ -34,7 +34,7 @@ export function SaleTicket({ sale, lines, update, remove, quantityFocus, disable
         {!storageError && <span className="cashier-saved"><CheckCircle size={17} weight="fill" aria-hidden="true" /> Guardado</span>}
       </header>
       {storageError && <p className="web-error cashier-ticket-error" role="alert">No se pueden guardar ventas abiertas en esta pestaña.</p>}
-      <div className="cashier-ticket-body">
+      {lines.length ? <><div className="cashier-ticket-body">
         <table className="cashier-table" aria-label="Productos de la venta">
           <thead><tr>
             <th scope="col">#</th><th scope="col">Producto</th><th scope="col">Cantidad</th>
@@ -60,12 +60,12 @@ export function SaleTicket({ sale, lines, update, remove, quantityFocus, disable
             ))}
           </tbody>
         </table>
-        {!lines.length && <div className="cashier-empty">
-          <Package size={44} aria-hidden="true" />
+      </div>
+      <footer className="cashier-ticket-footer">{lines.length} {lines.length === 1 ? "ítem" : "ítems"}</footer></>
+        : <div className="cashier-empty">
+          <Package size={26} aria-hidden="true" />
           <strong>La venta está vacía</strong>
         </div>}
-      </div>
-      <footer className="cashier-ticket-footer">{lines.length} {lines.length === 1 ? "ítem" : "ítems"}</footer>
     </section>
   );
 }

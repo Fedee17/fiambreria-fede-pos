@@ -339,13 +339,16 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
             </button>
           </div> : (
             <div className="web-checkout">
-              <div className="web-sale-total">
-                <strong>{rows.length && subtotal == null ? "—" : formatMoney(subtotal ?? 0)}</strong>
-              </div>
               {shortages.length > 0 && <StockWarning shortages={shortages} acknowledged={acknowledged} setAcknowledged={setAcknowledged} />}
               {totalError && <p className="web-error" role="alert">{totalError}</p>}
-              <button className="web-primary cashier-charge-button" ref={payButton} type="button" aria-keyshortcuts="F4"
-                disabled={!ready} onClick={requestPayment}><CashRegister size={27} weight="fill" aria-hidden="true" /><kbd>F4</kbd> Cobrar</button>
+              <div className="cashier-charge-actions">
+                <div className="web-sale-total">
+                  <span className="cashier-compact-total-label" aria-hidden="true">Total</span>
+                  <strong aria-labelledby="checkout-title">{rows.length && subtotal == null ? "—" : formatMoney(subtotal ?? 0)}</strong>
+                </div>
+                <button className="web-primary cashier-charge-button" ref={payButton} type="button" aria-keyshortcuts="F4"
+                  disabled={!ready} onClick={requestPayment}><CashRegister size={27} weight="fill" aria-hidden="true" /><kbd>F4</kbd> Cobrar</button>
+              </div>
             </div>
           )}
           <button className="web-quiet web-park-sale" type="button" onClick={saveAndStart} aria-keyshortcuts="F2"
