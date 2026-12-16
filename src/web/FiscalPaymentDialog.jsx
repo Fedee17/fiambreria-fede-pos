@@ -11,7 +11,7 @@ export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInte
   const titles = {
     choice: "Elegí cómo facturar",
     invoice: onSimulateInvoice ? "Factura de prueba" : "Factura electrónica A o B",
-    internal: "¿Querés un ticket en papel?",
+    internal: "Confirmá la venta",
   };
 
   useLayoutEffect(() => {
@@ -23,7 +23,7 @@ export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInte
   useLayoutEffect(() => heading.current?.focus(), [step]);
 
   const back = step === "choice" ? onBackToPayment : () => setStep("choice");
-  const backLabel = step === "choice" ? "Volver al pago" : "Volver a elegir cómo facturar";
+  const backLabel = step === "choice" ? "Volver al pago" : "Volver a las opciones de venta";
 
   return (
     <dialog ref={dialog} className="payment-modal compact-payment-dialog fiscal-payment-dialog"
@@ -51,9 +51,9 @@ export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInte
         </div>
       ) : step === "internal" ? (
         <div className="fiscal-payment-actions">
-          <button type="button" onClick={() => onConfirmInternalSale(false)}>Volver a Caja</button>
+          <button type="button" onClick={() => onConfirmInternalSale(false)}>Confirmar venta sin imprimir</button>
           <button type="button" className="confirm-payment" onClick={() => onConfirmInternalSale(true)}>
-            <Printer size={22} aria-hidden="true" /> Imprimir ticket
+            <Printer size={22} aria-hidden="true" /> Confirmar e imprimir
           </button>
         </div>
       ) : (
@@ -61,7 +61,7 @@ export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInte
           <button type="button" className="confirm-payment" onClick={() => setStep("invoice")}>
             <Receipt size={22} aria-hidden="true" /> Facturar
           </button>
-          <button type="button" onClick={() => setStep("internal")}>Botón 2</button>
+          <button type="button" onClick={() => setStep("internal")}>Venta sin factura electrónica</button>
         </div>
       )}
     </dialog>

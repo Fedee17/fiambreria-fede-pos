@@ -3,8 +3,6 @@ import { Archive, CashRegister, ClipboardText, House, Package, Stack, Truck } fr
 import { CashierTab } from "./CashierTab.jsx";
 import { DriveBackups } from "./DriveBackups.jsx";
 import { Management } from "./Management.jsx";
-import { Purchases } from "./Purchases.jsx";
-import { Stock } from "./Stock.jsx";
 import logo from "./fiambreria-fede-logo.png";
 
 function SignIn({ client }) {
@@ -86,12 +84,7 @@ function PosNavigation({ view, onSelect, canManage, showBackups }) {
 function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFiscalSale }) {
   const [view, setView] = useState(driveCallback ? "backups" : "cashier");
   const [canManage, setCanManage] = useState(null);
-  const [stockTarget, setStockTarget] = useState(null);
-
-  function openStock(id) {
-    if (id) setStockTarget({ id });
-    setView("stock");
-  }
+  const pendingModule = managementViews.find(([id]) => id === view && id !== "products");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -117,10 +110,14 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
       <main className={view === "cashier" ? "web-main web-main-cashier" : "web-main"}>
         <CashierTab client={client} userId={userId} visible={view === "cashier"} homeVisible={view === "home"}
           canManage={canManage} simulateFiscalSale={simulateFiscalSale} onOpenCashier={() => setView("cashier")}
-          onOpenStock={openStock} />
-        {canManage && catalogViews.map(([id]) => <Management key={id} client={client} entity={id} visible={view === id} />)}
-        {canManage && <Purchases client={client} userId={userId} visible={view === "purchases"} />}
-        {canManage && <Stock client={client} userId={userId} target={stockTarget} visible={view === "stock"} />}
+          onOpenStock={() => setView("stock")} />
+        {canManage && <div hidden={view !== "products"}>
+          <Management client={client} entity="products" visible={view === "products"} />
+        </div>}
+        {canManage && pendingModule && <section className="web-card" aria-labelledby="pending-module">
+          <h1 id="pending-module">{pendingModule[1]}</h1>
+          <p>Este módulo está pendiente de conexión con los datos reales.</p>
+        </section>}
         {showBackups && <DriveBackups client={client} callback={driveCallback} visible={view === "backups"} />}
         {view === "backups" && canManage === null && <p role="status">Comprobando permisos…</p>}
         {view === "backups" && canManage === false && <p className="web-card" role="alert">Hace falta permiso de gestión para conectar Drive.</p>}

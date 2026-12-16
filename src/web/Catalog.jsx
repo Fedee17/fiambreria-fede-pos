@@ -47,6 +47,8 @@ export function Catalog({ products, loading, updating, error, updateError, disab
   const [searchOpen, setSearchOpen] = useState(false);
   const [rechecked, setRechecked] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [manualSelection, setManualSelection] = useState(false);
+  const [missingScan, setMissingScan] = useState("");
   const [scale, setScale] = useState(null);
   const [variable, setVariable] = useState(null);
   const [scanError, setScanError] = useState("");
@@ -73,6 +75,8 @@ export function Catalog({ products, loading, updating, error, updateError, disab
     setQuery("");
     setSearchOpen(false);
     setActiveIndex(-1);
+    setManualSelection(false);
+    setMissingScan("");
     setRechecked(false);
   }
 
@@ -125,6 +129,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
       if (addCode(code)) return true;
       if (inSearch && !retailBarcode.test(code)) return false;
       clearSearch();
+      setMissingScan(code);
       setScanError(`El código ${code} no está en el catálogo ${realCatalog ? "real" : "de prueba"}.`);
       focusWithSearchClosed();
       return true;
@@ -133,7 +138,12 @@ export function Catalog({ products, loading, updating, error, updateError, disab
 
   function submit(event) {
     event.preventDefault();
-    if (!canSearch || !searchOpen || addCode(query)) return;
+    if (!canSearch || !searchOpen) return;
+    if (manualSelection && activeResult) {
+      add(activeResult);
+      return;
+    }
+    if (addCode(query)) return;
     const match = query.trim() ? scanProduct(matches, query, selectedIndex) : activeResult;
     if (match) add(match);
   }
@@ -161,6 +171,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
       : 0;
     setSearchOpen(true);
     setActiveIndex(next);
+    setManualSelection(true);
     resultList.current?.children[next]?.scrollIntoView({ block: "nearest" });
   }
 
@@ -184,6 +195,8 @@ export function Catalog({ products, loading, updating, error, updateError, disab
               setVariable(null);
               setScanError("");
               setActiveIndex(event.target.value.trim() ? 0 : -1);
+              setManualSelection(false);
+              setMissingScan("");
             }}
             autoComplete="off" placeholder="Código, barras o nombre del producto" disabled={loading || disabled || !!error} />
           <kbd>Enter</kbd>
@@ -191,8 +204,17 @@ export function Catalog({ products, loading, updating, error, updateError, disab
         {expanded && <SearchResults matches={matches} activeId={activeResult?.id}
           listRef={resultList} disabled={disabled} onSelect={add} />}
       </div>
-      <p className="cashier-scan-help" id="cashier-scan-help">Escaneá directo al ticket o buscá por código o nombre.</p>
+      <p className="cashier-scan-help" id="cashier-scan-help">Escaneá con el buscador vacío o buscá por código o nombre.</p>
       {scanError && <p className="web-error" role="alert">{scanError}</p>}
+      {missingScan && <button type="button" className="web-quiet" disabled={!canSearch || updating} onClick={() => {
+        setQuery(missingScan);
+        setMissingScan("");
+        setScanError("");
+        setRechecked(true);
+        searchRef.current?.focus();
+        setSearchOpen(true);
+        void onRefresh({ background: true });
+      }}>Actualizar y buscar este código</button>}
       {variable && <TicketInputForm product={variable} label="Importe en pesos" title="Ingresar importe"
         cancelLabel="Cancelar" disabled={disabled || loading || !!error} onCancel={closeVariable}
         onConfirm={(value) => {

@@ -19,6 +19,7 @@ function methodName(method) {
 export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, draftState, onDraftChange, compact = false }) {
   const modalRef = useRef(null);
   const firstButtonRef = useRef(null);
+  const headingRef = useRef(null);
   const [mode, setMode] = useState(draftState?.mode ?? "method");
   const [selectedMethod, setSelectedMethod] = useState(draftState?.selectedMethod ?? null);
   const [firstMethod, setFirstMethod] = useState(draftState?.firstMethod ?? "cash");
@@ -68,8 +69,9 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
   const cashError = includesCash && cashReceivedCents == null ? "Ingresá un importe válido." : "";
 
   useEffect(() => {
-    firstButtonRef.current?.focus();
-  }, []);
+    if (compact && mode !== "method") headingRef.current?.focus();
+    else firstButtonRef.current?.focus();
+  }, [compact, compact ? mode : null]);
 
   useEffect(() => {
     onDraftChange({ mode, selectedMethod, firstMethod, secondMethod, firstAmount, cashReceived });
@@ -83,6 +85,11 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
       if (!focusable.length) return;
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
+      if (compact && (document.activeElement === headingRef.current || !modalRef.current.contains(document.activeElement))) {
+        event.preventDefault();
+        (event.shiftKey ? last : first).focus();
+        return;
+      }
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();
@@ -93,7 +100,7 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
+  }, [compact, onClose]);
 
   const chooseMethod = (key) => {
     setSelectedMethod(key);
@@ -148,7 +155,7 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
         <div className="modal-header">
           <div>
             {!compact && <span className="eyebrow">Finalizar venta</span>}
-            <h2 id="payment-title">{heading}</h2>
+            <h2 id="payment-title" ref={headingRef} tabIndex={compact ? -1 : undefined}>{heading}</h2>
           </div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Cerrar"><X size={22} /></button>
         </div>

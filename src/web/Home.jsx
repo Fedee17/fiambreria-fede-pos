@@ -3,18 +3,12 @@ import { ArrowRight } from "@phosphor-icons/react";
 import { ownerName } from "../data/cashierOwners.js";
 import { saleNumber, saleTime } from "./openSales.js";
 import { SaleHistoryEntry } from "./SaleHistory.jsx";
-import { productsToRestock, stockAmount } from "./stockModel.js";
-import { getTestCatalog, getTestSaleHistory } from "./supabase.js";
+import { getRealSaleHistory } from "./supabase.js";
 
 const homeLimit = 5;
 
 async function loadRecentSales(client, signal) {
-  return (await getTestSaleHistory(client, "", signal)).slice(0, homeLimit);
-}
-
-async function loadRestock(client, signal) {
-  const { products } = await getTestCatalog(client, signal);
-  return productsToRestock(products);
+  return (await getRealSaleHistory(client, "", signal)).slice(0, homeLimit);
 }
 
 function useHomeList(client, load, enabled = true) {
@@ -48,7 +42,6 @@ export function Home({
 }) {
   const heading = useRef(null);
   const recentSales = useHomeList(client, loadRecentSales);
-  const restock = useHomeList(client, loadRestock, canManage);
   useEffect(() => { heading.current?.focus(); }, []);
 
   return (
@@ -84,27 +77,14 @@ export function Home({
             <h2 id="home-restock-title">Productos a reponer</h2>
             <button className="web-quiet" type="button" onClick={() => onOpenStock()}>Ver Stock</button>
           </div>
-          <HomeList {...restock} emptyMessage="No hay productos en el mínimo o por debajo."
-            errorMessage="No se pudo consultar qué productos hay que reponer.">
-            {(products) => products.map((product) => (
-              <li key={product.id}>
-                <button type="button" className="web-home-sale web-home-stock"
-                  onClick={() => onOpenStock(product.id)}>
-                  <span><strong>{product.name}</strong><small>{product.code}</small></span>
-                  <span><strong>{stockAmount(product.stock_milli, product.unit_type)}</strong>
-                    <small>Mínimo {stockAmount(product.stock_min_milli, product.unit_type)}</small></span>
-                  <ArrowRight size={18} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </HomeList>
+          <p className="web-muted">La reposición estará disponible cuando Stock consulte las existencias reales.</p>
         </section>}
         <section className="web-card" aria-labelledby="home-recent-title">
           <div className="web-home-card-heading">
             <h2 id="home-recent-title">Ventas recientes</h2>
             <button className="web-quiet" type="button" onClick={onOpenHistory}>Ver historial</button>
           </div>
-          <HomeList {...recentSales} emptyMessage="Todavía no hay ventas de prueba."
+          <HomeList {...recentSales} emptyMessage="Todavía no hay ventas registradas."
             errorMessage="No se pudieron consultar las ventas recientes.">
             {(sales) => sales.map((sale) => <li key={sale.id}><SaleHistoryEntry sale={sale} /></li>)}
           </HomeList>

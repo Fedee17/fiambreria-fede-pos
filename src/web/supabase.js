@@ -49,6 +49,14 @@ export async function getRealProducts(client, query, offset, signal) {
   return data;
 }
 
+export async function getRealProductDetails(client, id, signal) {
+  let request = client.rpc("pos_real_product_details", { p_id: id });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  return data;
+}
+
 export function saveRealProductPrice(client, { id, revision }, price, active) {
   return client.rpc("pos_save_real_product_price", {
     p_id: id, p_revision: revision, p_price_cents: price, p_active: active,

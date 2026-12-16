@@ -1,19 +1,97 @@
 import { useEffect, useRef, useState } from "react";
-import { costToMicros } from "../../electron/database/valueConverters.mjs";
+import { costToMicros, moneyToCents } from "../../electron/database/valueConverters.mjs";
 import { catalogDraft, catalogPayload, productCategoryOptions, productFields, scaledText } from "./catalogModel.js";
 import { formatMoney } from "./checkoutModel.js";
-import { getRealProducts, saveRealProduct } from "./supabase.js";
+import { getRealProductDetails, getRealProducts, saveRealProduct } from "./supabase.js";
 
 const pageSize = 50;
 
+function productDraft(product) {
+  const { controls_stock, ...fields } = catalogDraft("products", product);
+  return { ...fields, last_purchase_cost_micros: scaledText(product.last_purchase_cost_micros, 1000000) };
+}
+
+function roundedPrice(value) {
+  try {
+    const cents = moneyToCents(value);
+    return cents == null ? null : { cents, rounded: ((BigInt(cents) + 9999n) / 10000n) * 10000n };
+  } catch {
+    return null;
+  }
+}
+
+const fieldLabels = Object.fromEntries([
+  ...productFields,
+  ["active", "Activo en Caja"],
+  ["unit_type", "Unidad de venta"],
+  ["scale_plu", "PLU de balanza"],
+  ["last_purchase_cost_micros", "Último costo de compra"],
+]);
+
+function displayedValue(key, value) {
+  if (key === "unit_type") return value === "kg" ? "Por kilo" : "Por unidad";
+  if (key === "active") return value ? "Sí" : "No";
+  return value || "Sin valor";
+}
+
 function ProductEditor({ client, product, categories, onClose, onSaved }) {
-  const [draft, setDraft] = useState(() => ({
-    ...catalogDraft("products", product),
-    last_purchase_cost_micros: scaledText(product.last_purchase_cost_micros, 1000000),
-  }));
+  const [baseline, setBaseline] = useState(product);
+  const [draft, setDraft] = useState(() => productDraft(product));
+  const [linkedUnits, setLinkedUnits] = useState(null);
+  const [linkError, setLinkError] = useState(false);
+  const [conflict, setConflict] = useState(null);
+  const [stale, setStale] = useState(false);
+  const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const saving = useRef(false);
+  const pricing = roundedPrice(draft.price_cents);
+  const price = pricing?.rounded;
+  const changingPrice = pricing?.cents > 0 && pricing.cents !== baseline.price_cents;
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getRealProductDetails(client, product.id, controller.signal).then(
+      (details) => {
+        if (!controller.signal.aborted) {
+          if (details) setLinkedUnits(details.linked_units);
+          else setLinkError(true);
+        }
+      },
+      () => { if (!controller.signal.aborted) setLinkError(true); },
+    );
+    return () => controller.abort();
+  }, [client, product.id]);
+
+  async function reviewLatest() {
+    setChecking(true);
+    try {
+      const latest = await getRealProductDetails(client, product.id);
+      if (!latest) throw new Error("El producto ya no está disponible. Tus cambios siguen en la ficha.");
+      setConflict(latest);
+      setError("");
+    } catch (failure) {
+      setError(failure instanceof Error ? failure.message : "No se pudo consultar la última versión. Volvé a intentar.");
+    } finally {
+      setChecking(false);
+    }
+  }
+
+  const previous = conflict ? productDraft(baseline) : null;
+  const current = conflict ? productDraft(conflict) : null;
+  const updatedFields = conflict ? Object.keys(current).filter((key) => previous[key] !== current[key]) : [];
+
+  function rebaseDraft(keepMine) {
+    const merged = { ...current };
+    for (const key of Object.keys(current)) {
+      if (draft[key] !== previous[key] && (keepMine || previous[key] === current[key])) merged[key] = draft[key];
+    }
+    setDraft(merged);
+    setBaseline(conflict);
+    setLinkedUnits(conflict.linked_units);
+    setConflict(null);
+    setStale(false);
+  }
 
   function change(field, value) {
     setDraft((previous) => ({ ...previous, [field]: value }));
@@ -22,7 +100,7 @@ function ProductEditor({ client, product, categories, onClose, onSaved }) {
 
   async function submit(event) {
     event.preventDefault();
-    if (saving.current) return;
+    if (saving.current || stale) return;
     let form;
     try {
       form = catalogPayload("products", draft);
@@ -45,17 +123,18 @@ function ProductEditor({ client, product, categories, onClose, onSaved }) {
     setBusy(true);
     setError("");
     try {
-      const { data, error: failure } = await saveRealProduct(client, product, form);
+      const { data, error: failure } = await saveRealProduct(client, baseline, form);
       if (failure) throw failure;
       onSaved(data);
     } catch (failure) {
       const messages = {
-        P1003: "El producto cambió. Cerrá la ficha y actualizá la lista.",
+        P1003: "El producto cambió mientras lo editabas. Revisá la versión actual para continuar.",
         P1004: "La unidad de venta está asociada a existencias o a un pack.",
         23505: "El código interno, el código de barras o el PLU ya está en uso.",
         22023: "Revisá los campos y el precio antes de guardar.",
       };
       setError(messages[failure.code] ?? "No se pudo guardar el producto. Actualizá antes de reintentar.");
+      if (failure.code === "P1003") setStale(true);
     } finally {
       saving.current = false;
       setBusy(false);
@@ -64,14 +143,14 @@ function ProductEditor({ client, product, categories, onClose, onSaved }) {
 
   return (
     <section className="web-card" aria-labelledby="real-product-editor">
-      <h2 id="real-product-editor">Editar {product.name}</h2>
+      <h2 id="real-product-editor">Editar {baseline.name}</h2>
       <form className="web-manage-form" onSubmit={submit}>
-        <fieldset className="web-manage-fields" disabled={busy}>
+        <fieldset className="web-manage-fields" disabled={busy || stale}>
           {productFields.map(([key, label, attributes]) => (
             <label key={key}>{label}
               {key === "category"
                 ? <select value={draft.category} onChange={(event) => change(key, event.target.value)}>
-                  {categories.map((category) => <option key={category}>{category}</option>)}
+                  {[...new Set([...categories, draft.category])].map((category) => <option key={category}>{category}</option>)}
                 </select>
                 : <input {...attributes} autoFocus={key === "name"} value={draft[key]}
                   onChange={(event) => change(key, event.target.value)} />}
@@ -94,10 +173,36 @@ function ProductEditor({ client, product, categories, onClose, onSaved }) {
           <label className="web-check"><input type="checkbox" checked={draft.active}
             onChange={(event) => change("active", event.target.checked)} />Activo en Caja</label>
         </fieldset>
+        <div className="web-amount-preview">
+          <span>Precio final en Caja</span>
+          <output>{price == null ? "—" : formatMoney(price)}{!draft.active && " · Inactivo en Caja"}</output>
+          <small>El precio se redondea hacia arriba a la centena.</small>
+          {changingPrice && !linkedUnits && <small>{linkError
+            ? "No se pudo consultar si el precio actualiza otros artículos."
+            : "Consultando artículos vinculados…"}</small>}
+          {changingPrice && linkedUnits?.map(({ name, units_per_pack: quantity }) => {
+            const units = BigInt(quantity);
+            const unitPrice = ((price / 10000n + units - 1n) / units) * 10000n;
+            return <p key={name}>{name} quedará a <strong>{formatMoney(unitPrice)}</strong>.</p>;
+          })}
+        </div>
         {error && <p className="web-error" role="alert">{error}</p>}
+        {stale && !conflict && <button type="button" className="web-quiet" disabled={checking}
+          onClick={reviewLatest}>{checking ? "Consultando…" : "Revisar versión actual"}</button>}
+        {conflict && <section className="web-warning" aria-label="Cambios desde que abriste la ficha">
+          <strong>Cambios desde que abriste la ficha</strong>
+          {updatedFields.length ? <ul>
+            {updatedFields.map((key) => <li key={key}>{fieldLabels[key]} · Actual: {displayedValue(key, current[key])}
+              {draft[key] !== previous[key] && ` · Tu edición: ${displayedValue(key, draft[key])}`}</li>)}
+          </ul> : <p>La ficha cambió de versión. Tus campos editados se pueden conservar.</p>}
+          <div className="web-manage-actions">
+            <button type="button" className="web-quiet" onClick={() => rebaseDraft(false)}>Usar valores actuales en los conflictos</button>
+            <button type="button" className="web-quiet" onClick={() => rebaseDraft(true)}>Conservar mis cambios</button>
+          </div>
+        </section>}
         <div className="web-manage-actions">
           <button type="button" className="web-quiet" onClick={onClose} disabled={busy}>Cancelar</button>
-          <button className="web-primary" disabled={busy}>{busy ? "Guardando…" : "Guardar producto"}</button>
+          <button className="web-primary" disabled={busy || stale}>{busy ? "Guardando…" : "Guardar producto"}</button>
         </div>
       </form>
     </section>
@@ -153,7 +258,7 @@ export function RealProducts({ client, visible }) {
           {notice && <p className="web-success" role="status">{notice}</p>}
           {error ? <p className="web-error" role="alert">{error}</p>
             : !result ? <p className="web-muted" role="status">Cargando…</p>
-            : !result.products.length ? <p className="web-muted">Sin resultados.</p>
+            : !result.products.length ? <p className="web-muted">Sin resultados. Probá con el nombre, el código interno o el código de barras.</p>
             : <ul className="web-products">
               {result.products.map((product) => (
                 <li key={product.id}>
@@ -180,7 +285,7 @@ export function RealProducts({ client, visible }) {
           onClose={() => setEditor(null)}
           onSaved={(saved) => {
             setEditor(null);
-            setNotice(`${saved.name} guardado.`);
+            setNotice(`${saved.name} guardado.${saved.price_cents > 0 ? ` Precio de venta: ${formatMoney(saved.price_cents)}.` : ""}`);
             loadPage(offset);
           }} />}
       </div>
