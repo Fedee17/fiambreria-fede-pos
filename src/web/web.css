@@ -193,6 +193,8 @@ input[aria-invalid="true"] { border-color: var(--danger); }
   }
 }
 .web-manage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.web-new-product { max-width: 46rem; }
+.web-new-product .web-success + .web-manage-actions { margin-top: 1rem; }
 .web-manage .web-card-heading { align-items: end; }
 .web-manage .web-card-heading label { flex: 1; }
 .web-manage-form { display: grid; gap: 1rem; margin-top: 1rem; }

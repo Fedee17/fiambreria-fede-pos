@@ -6,7 +6,7 @@ import { getRealProductDetails, getRealProducts, saveRealProduct } from "./supab
 
 const pageSize = 50;
 
-function productDraft(product) {
+function productDraft(product = { active: false }) {
   const { controls_stock, ...fields } = catalogDraft("products", product);
   return { ...fields, last_purchase_cost_micros: scaledText(product.last_purchase_cost_micros, 1000000) };
 }
@@ -35,6 +35,8 @@ function displayedValue(key, value) {
 }
 
 function ProductEditor({ client, product, categories, onClose, onSaved }) {
+  const [newId] = useState(() => product ? null : crypto.randomUUID());
+  const productId = product?.id;
   const [baseline, setBaseline] = useState(product);
   const [draft, setDraft] = useState(() => productDraft(product));
   const [linkedUnits, setLinkedUnits] = useState(null);
@@ -47,11 +49,12 @@ function ProductEditor({ client, product, categories, onClose, onSaved }) {
   const saving = useRef(false);
   const pricing = roundedPrice(draft.price_cents);
   const price = pricing?.rounded;
-  const changingPrice = pricing?.cents > 0 && pricing.cents !== baseline.price_cents;
+  const changingPrice = baseline && pricing?.cents > 0 && pricing.cents !== baseline.price_cents;
 
   useEffect(() => {
+    if (!productId) return;
     const controller = new AbortController();
-    getRealProductDetails(client, product.id, controller.signal).then(
+    getRealProductDetails(client, productId, controller.signal).then(
       (details) => {
         if (!controller.signal.aborted) {
           if (details) setLinkedUnits(details.linked_units);
@@ -61,7 +64,7 @@ function ProductEditor({ client, product, categories, onClose, onSaved }) {
       () => { if (!controller.signal.aborted) setLinkError(true); },
     );
     return () => controller.abort();
-  }, [client, product.id]);
+  }, [client, productId]);
 
   async function reviewLatest() {
     setChecking(true);
@@ -123,18 +126,19 @@ function ProductEditor({ client, product, categories, onClose, onSaved }) {
     setBusy(true);
     setError("");
     try {
-      const { data, error: failure } = await saveRealProduct(client, baseline, form);
+      const { data, error: failure } = await saveRealProduct(client, baseline ?? { id: newId, revision: null }, form);
       if (failure) throw failure;
       onSaved(data);
     } catch (failure) {
       const messages = {
-        P1003: "El producto cambió mientras lo editabas. Revisá la versión actual para continuar.",
+        P1003: baseline ? "El producto cambió mientras lo editabas. Revisá la versión actual para continuar."
+          : "No se pudo confirmar el alta. Buscá el producto por su código antes de volver a crearlo.",
         P1004: "La unidad de venta está asociada a existencias o a un pack.",
         23505: "El código interno, el código de barras o el PLU ya está en uso.",
         22023: "Revisá los campos y el precio antes de guardar.",
       };
       setError(messages[failure.code] ?? "No se pudo guardar el producto. Actualizá antes de reintentar.");
-      if (failure.code === "P1003") setStale(true);
+      if (baseline && failure.code === "P1003") setStale(true);
     } finally {
       saving.current = false;
       setBusy(false);
@@ -156,7 +160,7 @@ function ProductEditor({ client, product, categories, onClose, onSaved }) {
 
   return (
     <section className="web-card" aria-labelledby="real-product-editor">
-      <h2 id="real-product-editor">Editar {baseline.name}</h2>
+      <h2 id="real-product-editor">{baseline ? `Editar ${baseline.name}` : "Nuevo producto"}</h2>
       <form className="web-manage-form" onSubmit={submit}>
         <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
           <legend>Identificación</legend>
@@ -224,7 +228,39 @@ function ProductEditor({ client, product, categories, onClose, onSaved }) {
   );
 }
 
-export function RealProducts({ client, visible }) {
+export function NewRealProduct({ client, onClose }) {
+  const [categories, setCategories] = useState([]);
+  const [saved, setSaved] = useState(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    getRealProducts(client, "", 0, controller.signal).then(
+      (page) => {
+        if (!controller.signal.aborted) setCategories((page.categories ?? []).map((category) => ({ category })));
+      },
+      () => {},
+    );
+    return () => controller.abort();
+  }, [client]);
+
+  if (saved) return (
+    <section className="web-card" aria-labelledby="new-product-result">
+      <h1 id="new-product-result">Producto creado</h1>
+      <p className="web-success" role="status">
+        <strong>{saved.name}</strong>
+        <span>Código {saved.code} · {saved.active ? `Activo en Caja · ${formatMoney(saved.price_cents)}` : "Inactivo en Caja"}</span>
+      </p>
+      <div className="web-manage-actions">
+        <button type="button" className="web-quiet" onClick={onClose}>Volver</button>
+      </div>
+    </section>
+  );
+
+  return <ProductEditor client={client} categories={productCategoryOptions(categories)}
+    onClose={onClose} onSaved={setSaved} />;
+}
+
+export function RealProducts({ client, visible, onCreate }) {
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
   const [refresh, setRefresh] = useState(0);
@@ -257,7 +293,9 @@ export function RealProducts({ client, visible }) {
 
   return (
     <>
-      <div className="web-page-heading"><h1>Productos</h1></div>
+      <div className="web-page-heading"><h1>Productos</h1>
+        <button type="button" className="web-primary" onClick={onCreate}>Nuevo producto</button>
+      </div>
       <div className="web-manage product-layout" data-editing={Boolean(editor)}>
         <section className="web-card product-catalog" aria-label="Catálogo real">
           <div className="web-card-heading">

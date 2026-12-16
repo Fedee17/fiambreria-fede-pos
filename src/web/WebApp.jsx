@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Archive, CashRegister, ClipboardText, House, Package, Stack, Truck } from "@phosphor-icons/react";
 import { CashierTab } from "./CashierTab.jsx";
 import { DriveBackups } from "./DriveBackups.jsx";
-import { Management } from "./Management.jsx";
+import { NewRealProduct, RealProducts } from "./RealProducts.jsx";
 import logo from "./fiambreria-fede-logo.png";
 
 function SignIn({ client }) {
@@ -85,6 +85,8 @@ function PosNavigation({ view, onSelect, canManage, showBackups }) {
 function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFiscalSale }) {
   const [view, setView] = useState(driveCallback ? "backups" : "cashier");
   const [canManage, setCanManage] = useState(null);
+  const [creationOrigin, setCreationOrigin] = useState(null);
+  const showingCreation = creationOrigin === view;
   const pendingModule = pendingViews.has(view) && managementViews.find(([id]) => id === view);
 
   useEffect(() => {
@@ -112,13 +114,19 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
         <CashierTab client={client} userId={userId} visible={view === "cashier"} homeVisible={view === "home"}
           canManage={canManage} simulateFiscalSale={simulateFiscalSale} onOpenCashier={() => setView("cashier")}
           onOpenStock={() => setView("stock")} />
-        {canManage && <div hidden={view !== "products"}>
-          <Management client={client} entity="products" visible={view === "products"} />
+        {canManage && <div hidden={view !== "products" || showingCreation}>
+          <RealProducts client={client} visible={view === "products" && !showingCreation}
+            onCreate={() => setCreationOrigin("products")} />
         </div>}
-        {canManage && pendingModule && <section aria-labelledby="pending-module">
-          <div className="web-page-heading"><h1 id="pending-module">{pendingModule[1]}</h1></div>
+        {canManage && pendingModule && !showingCreation && <section aria-labelledby="pending-module">
+          <div className="web-page-heading"><h1 id="pending-module">{pendingModule[1]}</h1>
+            {view === "stock" && <button type="button" className="web-primary" onClick={() => setCreationOrigin("stock")}>Nuevo producto</button>}
+          </div>
           <p className="web-warning">Este módulo está pendiente de conexión con los datos reales.</p>
         </section>}
+        {canManage && creationOrigin && <div className="web-new-product" hidden={!showingCreation}>
+          <NewRealProduct client={client} onClose={() => setCreationOrigin(null)} />
+        </div>}
         {showBackups && <DriveBackups client={client} callback={driveCallback} visible={view === "backups"} />}
         {view === "backups" && canManage === null && <p role="status">Comprobando permisos…</p>}
         {view === "backups" && canManage === false && <p className="web-card" role="alert">Hace falta permiso de gestión para conectar Drive.</p>}
