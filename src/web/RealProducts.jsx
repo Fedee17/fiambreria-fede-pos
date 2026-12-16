@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { costToMicros, moneyToCents } from "../../electron/database/valueConverters.mjs";
 import { catalogDraft, catalogPayload, productCategoryOptions, productFields, scaledText } from "./catalogModel.js";
 import { formatMoney } from "./checkoutModel.js";
@@ -34,11 +34,12 @@ function displayedValue(key, value) {
   return value || "Sin valor";
 }
 
-function ProductEditor({ client, product, categories, onClose, onSaved }) {
+function ProductEditor({ client, product, initialBarcode, categories, onClose, onSaved }) {
+  const headingId = useId();
   const [newId] = useState(() => product ? null : crypto.randomUUID());
   const productId = product?.id;
   const [baseline, setBaseline] = useState(product);
-  const [draft, setDraft] = useState(() => productDraft(product));
+  const [draft, setDraft] = useState(() => productDraft(product ?? { active: false, barcode: initialBarcode }));
   const [linkedUnits, setLinkedUnits] = useState(null);
   const [linkError, setLinkError] = useState(false);
   const [conflict, setConflict] = useState(null);
@@ -159,8 +160,8 @@ function ProductEditor({ client, product, categories, onClose, onSaved }) {
   }
 
   return (
-    <section className="web-card" aria-labelledby="real-product-editor">
-      <h2 id="real-product-editor">{baseline ? `Editar ${baseline.name}` : "Nuevo producto"}</h2>
+    <section className="web-card" aria-labelledby={headingId}>
+      <h2 id={headingId}>{baseline ? `Editar ${baseline.name}` : "Nuevo producto"}</h2>
       <form className="web-manage-form" onSubmit={submit}>
         <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
           <legend>Identificación</legend>
@@ -228,7 +229,8 @@ function ProductEditor({ client, product, categories, onClose, onSaved }) {
   );
 }
 
-export function NewRealProduct({ client, onClose }) {
+export function NewRealProduct({ client, initialBarcode, onClose }) {
+  const headingId = useId();
   const [categories, setCategories] = useState([]);
   const [saved, setSaved] = useState(null);
 
@@ -244,8 +246,8 @@ export function NewRealProduct({ client, onClose }) {
   }, [client]);
 
   if (saved) return (
-    <section className="web-card" aria-labelledby="new-product-result">
-      <h1 id="new-product-result">Producto creado</h1>
+    <section className="web-card" aria-labelledby={headingId}>
+      <h1 id={headingId}>Producto creado</h1>
       <p className="web-success" role="status">
         <strong>{saved.name}</strong>
         <span>Código {saved.code} · {saved.active ? `Activo en Caja · ${formatMoney(saved.price_cents)}` : "Inactivo en Caja"}</span>
@@ -256,7 +258,7 @@ export function NewRealProduct({ client, onClose }) {
     </section>
   );
 
-  return <ProductEditor client={client} categories={productCategoryOptions(categories)}
+  return <ProductEditor client={client} initialBarcode={initialBarcode} categories={productCategoryOptions(categories)}
     onClose={onClose} onSaved={setSaved} />;
 }
 

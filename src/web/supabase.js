@@ -49,6 +49,12 @@ export async function getRealProducts(client, query, offset, signal) {
   return data;
 }
 
+export async function findRealProductByBarcode(client, barcode, signal) {
+  const { data, error } = await client.rpc("pos_real_product_by_barcode", { p_barcode: barcode }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
 export async function getRealProductDetails(client, id, signal) {
   let request = client.rpc("pos_real_product_details", { p_id: id });
   if (signal) request = request.abortSignal(signal);

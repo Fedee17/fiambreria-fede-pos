@@ -3,6 +3,7 @@ import { Archive, CashRegister, ClipboardText, House, Package, Stack, Truck } fr
 import { CashierTab } from "./CashierTab.jsx";
 import { DriveBackups } from "./DriveBackups.jsx";
 import { NewRealProduct, RealProducts } from "./RealProducts.jsx";
+import { StockLookup } from "./StockLookup.jsx";
 import logo from "./fiambreria-fede-logo.png";
 
 function SignIn({ client }) {
@@ -44,7 +45,7 @@ const catalogViews = [["products", "Productos", Package], ["suppliers", "Proveed
 const cashierViews = [["home", "Inicio", House], ["cashier", "Caja", CashRegister]];
 const managementViews = [...catalogViews, ["purchases", "Compras", ClipboardText], ["stock", "Stock", Stack]];
 const backupView = ["backups", "Respaldos", Archive];
-const pendingViews = new Set(["suppliers", "purchases", "stock"]);
+const pendingViews = new Set(["suppliers", "purchases"]);
 
 function PosIdentity({ showTrialMode = false }) {
   return (
@@ -85,9 +86,17 @@ function PosNavigation({ view, onSelect, canManage, showBackups }) {
 function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFiscalSale }) {
   const [view, setView] = useState(driveCallback ? "backups" : "cashier");
   const [canManage, setCanManage] = useState(null);
-  const [creationOrigin, setCreationOrigin] = useState(null);
-  const showingCreation = creationOrigin === view;
+  const [creations, setCreations] = useState({});
+  const showingCreation = Object.hasOwn(creations, view);
   const pendingModule = pendingViews.has(view) && managementViews.find(([id]) => id === view);
+
+  function openCreation(origin, barcode = "") {
+    setCreations((current) => ({ ...current, [origin]: barcode }));
+  }
+
+  function closeCreation(origin) {
+    setCreations(({ [origin]: _closed, ...remaining }) => remaining);
+  }
 
   useEffect(() => {
     const controller = new AbortController();
@@ -116,17 +125,19 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
           onOpenStock={() => setView("stock")} />
         {canManage && <div hidden={view !== "products" || showingCreation}>
           <RealProducts client={client} visible={view === "products" && !showingCreation}
-            onCreate={() => setCreationOrigin("products")} />
+            onCreate={() => openCreation("products")} />
         </div>}
-        {canManage && pendingModule && !showingCreation && <section aria-labelledby="pending-module">
-          <div className="web-page-heading"><h1 id="pending-module">{pendingModule[1]}</h1>
-            {view === "stock" && <button type="button" className="web-primary" onClick={() => setCreationOrigin("stock")}>Nuevo producto</button>}
-          </div>
+        {canManage && view === "stock" && !showingCreation && <StockLookup client={client}
+          onCreate={(barcode) => openCreation("stock", barcode)} />}
+        {canManage && pendingModule && <section aria-labelledby="pending-module">
+          <div className="web-page-heading"><h1 id="pending-module">{pendingModule[1]}</h1></div>
           <p className="web-warning">Este módulo está pendiente de conexión con los datos reales.</p>
         </section>}
-        {canManage && creationOrigin && <div className="web-new-product" hidden={!showingCreation}>
-          <NewRealProduct client={client} onClose={() => setCreationOrigin(null)} />
-        </div>}
+        {canManage && Object.entries(creations).map(([origin, barcode]) => (
+          <div key={origin} className="web-new-product" hidden={view !== origin}>
+            <NewRealProduct client={client} initialBarcode={barcode} onClose={() => closeCreation(origin)} />
+          </div>
+        ))}
         {showBackups && <DriveBackups client={client} callback={driveCallback} visible={view === "backups"} />}
         {view === "backups" && canManage === null && <p role="status">Comprobando permisos…</p>}
         {view === "backups" && canManage === false && <p className="web-card" role="alert">Hace falta permiso de gestión para conectar Drive.</p>}
