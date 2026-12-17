@@ -1,3 +1,5 @@
+import { moneyToCents, quantityToMilli } from "./paymentLogic.js";
+
 export const FISCAL_OPTION_ARCA_LABEL = "Facturar con ARCA";
 export const FISCAL_OPTION_N_LABEL = "Registrar venta interna";
 export const TEMP_TEST_FINALIZATION_LABEL = "Finalizar venta de prueba";
@@ -67,6 +69,36 @@ export function buildSaleFinalizationN(args) {
     fiscalFlow: FISCAL_FLOW_N,
     fiscalStatus: FISCAL_STATUS_N_INITIAL,
   });
+}
+
+/**
+ * Request for the main process (botón 2 on desktop). Amounts travel as integers; the main process
+ * recalculates them and rejects the sale if they do not match what the cashier charged.
+ */
+export function buildInternalSaleInput({ sale, paymentResult, checkoutId, visibleNumber }) {
+  if (!sale?.items?.length) throw new Error("No hay venta activa para finalizar.");
+  if (!checkoutId) throw new Error("Falta identificador de idempotencia.");
+  return {
+    checkoutId,
+    owner: sale.owner,
+    visibleNumber: visibleNumber ?? "",
+    reference: sale.customer ?? "",
+    items: sale.items.map((item) => ({
+      productId: item.productId,
+      quantityMilli: quantityToMilli(item.qty),
+      unitPriceCents: moneyToCents(item.unitPrice, "precio"),
+    })),
+    payment: {
+      subtotalCents: paymentResult.subtotalCents,
+      totalCents: paymentResult.totalCents,
+      payments: paymentResult.payments.map((part) => ({
+        method: part.method,
+        baseAmountCents: part.baseAmountCents,
+        receivedAmountCents: part.receivedAmountCents ?? null,
+        payableAmountCents: part.payableAmountCents,
+      })),
+    },
+  };
 }
 
 export async function runSaleSQLiteTransaction({ transactionId, processedTransactions, fail = false, work }) {

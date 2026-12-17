@@ -69,6 +69,20 @@ export function getDatabase() {
   return database;
 }
 
+/**
+ * Returns a handle that always forwards to the currently open connection.
+ * A restore closes and reopens SQLite; long-lived services must not keep the old, closed handle.
+ */
+export function createLiveDatabaseHandle(resolve = getDatabase) {
+  return new Proxy({}, {
+    get(_target, property) {
+      const current = resolve();
+      const value = current[property];
+      return typeof value === "function" ? value.bind(current) : value;
+    },
+  });
+}
+
 export function closeDatabase() {
   if (!database) return;
   database.close();

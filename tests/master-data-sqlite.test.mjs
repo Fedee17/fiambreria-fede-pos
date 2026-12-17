@@ -337,6 +337,32 @@ test("restore uses only catalog ids, creates pre-restore and recovers after post
   }
 });
 
+test("restore failure before replacing the database keeps the active database intact", () => {
+  const dir = makeTempDir();
+  try {
+    let db = initializeDatabase({ userDataPath: dir });
+    let repositories = createRepositories(db);
+    const services = createServices(db, repositories, { userDataPath: dir });
+    services.products.saveProduct(withSearch({ ...inventorySeed[0], id: "keep-product", internalCode: "KEEP-1", name: "Copia vieja" }));
+    const backup = services.backups.create("manual");
+    services.products.saveProduct(withSearch({ ...inventorySeed[0], id: "keep-product", internalCode: "KEEP-1", name: "Dato actual" }));
+    services.products.saveProduct(withSearch({ ...inventorySeed[0], id: "keep-product-2", internalCode: "KEEP-2", barcode: "", name: "Solo en la base actual" }));
+
+    const failed = services.backups.restore(backup.id, { simulateFailureBeforeReplace: true });
+    assert.equal(failed.restored, false);
+    assert.equal(failed.recovered, true);
+    assert.match(failed.message, /no se modificaron/);
+
+    db = initializeDatabase({ userDataPath: dir });
+    repositories = createRepositories(db);
+    assert.equal(repositories.products.get("keep-product").name, "Dato actual");
+    assert.equal(repositories.products.get("keep-product-2").name, "Solo en la base actual");
+    assert.equal(Object.values(db.prepare("PRAGMA integrity_check").get())[0], "ok");
+  } finally {
+    cleanup(dir);
+  }
+});
+
 test("exported customer diagnostics use the commercial placeholder name", () => {
   const dir = makeTempDir();
   try {

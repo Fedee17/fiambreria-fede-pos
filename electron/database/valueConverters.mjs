@@ -129,6 +129,18 @@ export function assertAllowed(value, allowed, field) {
   return value;
 }
 
+/**
+ * A statement prepared on each use, against whatever connection `database` resolves to now.
+ * Repositories live as long as the app; a restore reopens SQLite and finalizes old statements.
+ */
+export function preparedOnUse(database, sql) {
+  return {
+    get: (...params) => database.prepare(sql).get(...params),
+    all: (...params) => database.prepare(sql).all(...params),
+    run: (...params) => database.prepare(sql).run(...params),
+  };
+}
+
 export function runInTransaction(database, work) {
   database.exec("BEGIN IMMEDIATE");
   try {

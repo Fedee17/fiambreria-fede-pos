@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import { createLiveDatabaseHandle } from "./database/database.mjs";
 import { createRepositories } from "./database/repositories/index.mjs";
 import { createServices } from "./services/index.mjs";
 import { assertExternalEffectAllowed } from "./testing/temporaryMode.mjs";
@@ -26,15 +27,17 @@ function requireId(value) {
 
 export function registerRepositoryIpcHandlers(ipcMain, database) {
   const getDatabase = typeof database === "function" ? database : () => database;
-  const context = () => {
-    const db = getDatabase();
-    const repositories = createRepositories(db);
-    const services = createServices(db, repositories, {
-      userDataPath: registerRepositoryIpcHandlers.userDataPath,
-      supportMode: registerRepositoryIpcHandlers.supportMode === true,
-    });
-    return { repositories, services };
-  };
+  // Services are created once so their in-memory state (backup locks, maintenance flag,
+  // debounced automatic backups) survives between IPC calls. The live handle keeps them
+  // pointed at the current connection after a restore reopens SQLite.
+  const db = createLiveDatabaseHandle(getDatabase);
+  const repositories = createRepositories(db);
+  const services = createServices(db, repositories, {
+    userDataPath: registerRepositoryIpcHandlers.userDataPath,
+    supportMode: registerRepositoryIpcHandlers.supportMode === true,
+  });
+  const shared = { repositories, services };
+  const context = () => shared;
 
   ipcMain.handle("repositories:products:list", (_event, query, ...extra) => {
     assertNoExtraArgs(extra);
@@ -65,6 +68,14 @@ export function registerRepositoryIpcHandlers(ipcMain, database) {
     assertNoExtraArgs(extra);
     const { repositories } = context();
     return repositories.sales.getComplete(requireId(id));
+  });
+  ipcMain.handle("repositories:sales:finalizeInternal", (event, sale, ...extra) => {
+    assertNoExtraArgs(extra);
+    // Writes money and stock: only the app's own main window may call it.
+    const trustedSender = registerRepositoryIpcHandlers.trustedSender;
+    if (typeof trustedSender === "function" && !trustedSender(event)) throw new Error("Solicitud no permitida.");
+    const { services } = context();
+    return services.sales.finalizeInternalSale(assertPlainObject(sale, "sale"));
   });
   ipcMain.handle("repositories:purchases:list", (_event, query, ...extra) => {
     assertNoExtraArgs(extra);

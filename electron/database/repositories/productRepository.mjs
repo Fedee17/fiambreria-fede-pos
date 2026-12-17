@@ -13,6 +13,7 @@ import {
   optionalString,
   quantityToMilli,
   requireString,
+  preparedOnUse,
 } from "../valueConverters.mjs";
 
 function normalizeText(value) {
@@ -52,8 +53,8 @@ export function rowToProduct(row) {
 }
 
 export function createProductRepository(database) {
-  const getById = database.prepare("SELECT * FROM products WHERE id = ?");
-  const historyCount = database.prepare(`
+  const getById = preparedOnUse(database, "SELECT * FROM products WHERE id = ?");
+  const historyCount = preparedOnUse(database, `
     SELECT
       (SELECT COUNT(*) FROM sale_items WHERE product_id = ?) +
       (SELECT COUNT(*) FROM purchase_items WHERE product_id = ?) +

@@ -125,6 +125,16 @@ export function createDesktopMasterDataSource() {
     stockMovements: {
       list: (query) => api.repositories.stockMovements.list(query),
     },
+    // Botón 2: the main process persists sale, payment and stock atomically; then we reload
+    // the catalog and movements from SQLite so the screen shows exactly what was saved.
+    async finalizeInternalSale(sale) {
+      const result = await api.repositories.sales.finalizeInternal(sale);
+      const [products, movements] = await Promise.all([
+        api.repositories.products.list({ includeInactive: true }),
+        api.repositories.stockMovements.list({ limit: 500 }),
+      ]);
+      return { ...result, products: products.map(productSearch), movements };
+    },
     diagnostics: () => api.system.getCustomerBackupStatus(),
     technicalDiagnostics: () => api.system.getTechnicalDiagnostics(),
     exportCustomerDiagnostics: () => api.system.exportCustomerDiagnostics(),

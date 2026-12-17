@@ -8,8 +8,70 @@ import {
   quantityToMilli,
   runInTransaction,
 } from "../database/valueConverters.mjs";
+import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../../src/data/paymentLogic.js";
 
 const paymentMethods = new Set(["cash", "transfer", "debit", "credit", "qr"]);
+const PAYMENT_CHANGED = "Los importes del pago cambiaron. Volvé a calcularlos.";
+
+function plainObject(value, message) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(message);
+  return value;
+}
+
+function boundedText(value, max, message) {
+  if (typeof value !== "string" || !value.trim() || value.trim().length > max) throw new Error(message);
+  return value.trim();
+}
+
+function boundedInteger(value, min, max, message) {
+  if (!Number.isSafeInteger(value) || value < min || value > max) throw new Error(message);
+  return value;
+}
+
+/**
+ * Validates a cart sent by the renderer for "Registrar venta interna" and rebuilds every amount
+ * on the main process. The renderer's totals are only accepted if they match the recalculation.
+ */
+function prepareInternalSale(repositories, input) {
+  plainObject(input, "La venta no es válida.");
+  const checkoutId = boundedText(input.checkoutId, 100, "Identificador de venta inválido.");
+  if (!/^[a-zA-Z0-9_-]+$/.test(checkoutId)) throw new Error("Identificador de venta inválido.");
+  const owner = boundedText(input.owner, 80, "Falta el dueño de la venta.");
+  if (!Array.isArray(input.items) || !input.items.length || input.items.length > 500) throw new Error("La venta debe contener productos.");
+
+  const items = input.items.map((raw) => {
+    const item = plainObject(raw, "Producto inválido.");
+    const productId = boundedText(item.productId, 100, "Producto inválido.");
+    const product = repositories.products.getRow(productId);
+    if (!product || product.active !== 1) throw new Error("Hay un producto inexistente o inactivo en la venta.");
+    const quantityMilli = boundedInteger(item.quantityMilli, 1, 10_000_000, "Cantidad inválida.");
+    if (product.unit_type === "unit" && quantityMilli % 1000) throw new Error("La cantidad de unidades debe ser entera.");
+    const unitPriceCents = boundedInteger(item.unitPriceCents, 0, 10_000_000_000, "Precio inválido.");
+    return { productId, quantityMilli, unitPriceCents, totalCents: lineSubtotalCents(quantityMilli, unitPriceCents) };
+  });
+  const subtotalCents = items.reduce((sum, item) => sum + item.totalCents, 0);
+
+  const supplied = plainObject(input.payment, "Pago inválido.");
+  const parts = supplied.payments;
+  if (!Array.isArray(parts) || ![1, 2].includes(parts.length)) throw new Error("Pago inválido.");
+  parts.forEach((part) => plainObject(part, "Pago inválido."));
+  const plan = parts.length === 1
+    ? buildSinglePaymentPlan({ subtotalCents, method: parts[0].method, cashReceivedCents: parts[0].receivedAmountCents ?? null })
+    : buildCombinedPaymentPlan({ subtotalCents, firstMethod: parts[0].method, secondMethod: parts[1].method, firstAmountCents: parts[0].baseAmountCents });
+  if (plan.subtotalCents !== supplied.subtotalCents || plan.totalCents !== supplied.totalCents ||
+      plan.payments.some((part, index) => part.payableAmountCents !== parts[index].payableAmountCents)) {
+    throw new Error(PAYMENT_CHANGED);
+  }
+
+  return {
+    checkoutId,
+    owner,
+    visibleNumber: typeof input.visibleNumber === "string" ? input.visibleNumber.trim().slice(0, 50) : "",
+    reference: typeof input.reference === "string" ? input.reference.trim().slice(0, 180) : "",
+    items,
+    plan,
+  };
+}
 
 function normalizePayment(payment, saleId, index) {
   if (!paymentMethods.has(payment.method)) throw new Error("Invalid payment method.");
@@ -23,8 +85,40 @@ function normalizePayment(payment, saleId, index) {
   };
 }
 
-export function createSaleService(database, repositories) {
-  return {
+export function createSaleService(database, repositories, backupService = null) {
+  const service = {
+    /**
+     * "Registrar venta interna" (botón 2): persists sale, items, payments, stock and movements
+     * in one SQLite transaction. Retrying with the same checkoutId never duplicates anything.
+     */
+    finalizeInternalSale(input) {
+      const sale = prepareInternalSale(repositories, input);
+      const result = service.finalizeCommercialSale({
+        id: `sale-${sale.checkoutId}`,
+        idempotencyKey: `internal-${sale.checkoutId}`,
+        ownerName: sale.owner,
+        visibleNumber: sale.visibleNumber,
+        reference: sale.reference,
+        finalizationPath: "N",
+        fiscalStatus: "not_invoiced",
+        items: sale.items.map((item) => ({
+          productId: item.productId,
+          quantity: milliToQuantity(item.quantityMilli),
+          unitPrice: centsToMoney(item.unitPriceCents),
+        })),
+        discount: centsToMoney(sale.plan.discountCents),
+        surcharge: centsToMoney(sale.plan.surchargeCents),
+        total: centsToMoney(sale.plan.totalCents),
+        payments: sale.plan.payments.map((part) => ({
+          method: part.method,
+          amount: centsToMoney(part.payableAmountCents),
+          discount: centsToMoney(Math.max(0, -part.adjustmentCents)),
+          surcharge: centsToMoney(Math.max(0, part.adjustmentCents)),
+        })),
+      });
+      if (!result.duplicate) backupService?.queueAutomaticBackup?.();
+      return result;
+    },
     createOpenSale(sale) {
       return runInTransaction(database, () => {
         const owner = repositories.owners.ensureByName(sale.ownerName ?? sale.owner);
@@ -122,4 +216,5 @@ export function createSaleService(database, repositories) {
       });
     },
   };
+  return service;
 }

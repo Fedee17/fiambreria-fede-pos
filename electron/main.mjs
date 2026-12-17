@@ -3,7 +3,7 @@ import path from "node:path";
 import { createFiscalCheckoutService } from "./fiscal/checkoutService.mjs";
 import { registerFiscalIpc } from "./fiscal/ipc.mjs";
 import { fileURLToPath } from "node:url";
-import { closeDatabase, getDatabase, getDatabaseStatus, initializeDatabase } from "./database/database.mjs";
+import { closeDatabase, createLiveDatabaseHandle, getDatabase, getDatabaseStatus, initializeDatabase } from "./database/database.mjs";
 import { registerRepositoryIpcHandlers } from "./ipcHandlers.mjs";
 import { applyTemporaryUserDataPath, removeTemporarySessionDirectory, resolveRuntimeMode, seedTemporaryTestData } from "./testing/temporaryMode.mjs";
 
@@ -56,11 +56,14 @@ function registerIpcHandlers() {
   registerRepositoryIpcHandlers.supportMode = supportMode;
   registerRepositoryIpcHandlers.temporaryTestMode = temporaryTestMode;
   registerRepositoryIpcHandlers.dialog = dialog;
-  registerRepositoryIpcHandlers(ipcMain, getDatabase);
-  const fiscal = createFiscalCheckoutService(getDatabase(), { temporaryTestMode });
-  registerFiscalIpc(ipcMain, fiscal, (event) =>
+  const trustedSender = (event) =>
     Boolean(mainWindow && event.sender === mainWindow.webContents &&
-      event.senderFrame === mainWindow.webContents.mainFrame));
+      event.senderFrame === mainWindow.webContents.mainFrame);
+  registerRepositoryIpcHandlers.trustedSender = trustedSender;
+  registerRepositoryIpcHandlers(ipcMain, getDatabase);
+  // Live handle: a backup restore reopens SQLite and the fiscal service must follow it.
+  const fiscal = createFiscalCheckoutService(createLiveDatabaseHandle(getDatabase), { temporaryTestMode });
+  registerFiscalIpc(ipcMain, fiscal, trustedSender);
 }
 
 async function createWindow() {

@@ -67,13 +67,17 @@ import {
   moneyToCents,
   optionalMoneyToCents,
   PAYMENT_METHODS,
+  saleItemsSubtotalCents,
 } from "./data/paymentLogic.js";
 import {
+  buildInternalSaleInput,
   buildSaleFinalizationARCA,
   buildSaleFinalizationN,
   createSaleFinalizationId,
+  FISCAL_FLOW_N,
   FISCAL_OPTION_ARCA_LABEL,
   FISCAL_OPTION_N_LABEL,
+  FISCAL_STATUS_N_INITIAL,
   TEMP_TEST_FINALIZATION_LABEL,
   runSaleSQLiteTransaction,
 } from "./data/saleFinalization.js";
@@ -121,12 +125,13 @@ const initialSales = [
   { id: 6, owner: "Fede", customer: "Vecino de la esquina", time: "09:31", items: [...seedItems.juan, ...seedItems.small] },
 ];
 
+// The example open sales are only for the browser demo; the desktop app starts with one blank sale.
 function createInitialSales(temporaryTestMode) {
-  return temporaryTestMode ? [createBlankSale(1, owners[0])] : initialSales;
+  return temporaryTestMode || isDesktopRuntime() ? [createBlankSale(1, owners[0])] : initialSales;
 }
 
 function createInitialActiveSaleId(temporaryTestMode) {
-  return temporaryTestMode ? 1 : 2;
+  return temporaryTestMode || isDesktopRuntime() ? 1 : 2;
 }
 
 const money = new Intl.NumberFormat("es-AR", {
@@ -136,7 +141,8 @@ const money = new Intl.NumberFormat("es-AR", {
 });
 
 const numberFormat = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 3 });
-const saleTotal = (sale) => sale.items.reduce((sum, item) => sum + item.qty * item.unitPrice, 0);
+// Integer cents, rounded once per line: the same rule SQLite uses when the sale is saved.
+const saleTotal = (sale) => saleItemsSubtotalCents(sale.items) / 100;
 const saleNumber = (sale) => `#${String(sale.id).padStart(4, "0")}`;
 const paymentIcons = { cash: Money, transfer: CurrencyDollar, debit: CreditCard, credit: CreditCard, qr: Barcode };
 const paymentMethods = PAYMENT_METHODS.map((method) => ({ ...method, icon: paymentIcons[method.key] }));
@@ -1818,6 +1824,23 @@ export function App() {
     setFiscalError("");
     const transactionId = `${pendingPayment.transactionBaseId}-n`;
     try {
+      if (masterDataSource.finalizeInternalSale) {
+        // Desktop: sale, payment and stock are saved in SQLite in one transaction.
+        // Retrying with the same transactionId never registers the sale twice.
+        const saved = await masterDataSource.finalizeInternalSale(buildInternalSaleInput({
+          sale: activeSale,
+          paymentResult: pendingPayment,
+          checkoutId: transactionId,
+          visibleNumber: saleNumber(activeSale),
+        }));
+        setMovements(saved.movements);
+        applyFinalizedSaleResult({
+          products: saved.products,
+          movements: [],
+          receipt: { sale: activeSale, ...pendingPayment, selectedOption, fiscalFlow: FISCAL_FLOW_N, transactionId, fiscalStatus: FISCAL_STATUS_N_INITIAL },
+        });
+        return;
+      }
       const transaction = await runSaleSQLiteTransaction({
         transactionId,
         processedTransactions: processedSaleTransactions.current,

@@ -1,4 +1,4 @@
-import { basisPointsToGainPercent, centsToMoney, microsToCost, milliToQuantity, nowIso, optionalString, requireString } from "../valueConverters.mjs";
+import { basisPointsToGainPercent, preparedOnUse, centsToMoney, microsToCost, milliToQuantity, nowIso, optionalString, requireString } from "../valueConverters.mjs";
 
 function rowToPurchase(row) {
   if (!row) return null;
@@ -61,7 +61,7 @@ function rowToPurchaseItem(row) {
 }
 
 export function createPurchaseRepository(database) {
-  const getById = database.prepare("SELECT * FROM purchases WHERE id = ?");
+  const getById = preparedOnUse(database, "SELECT * FROM purchases WHERE id = ?");
   return {
     list({ status = "confirmed", search = "", limit = 200 } = {}) {
       const cleanSearch = String(search ?? "").trim();

@@ -1,4 +1,4 @@
-import { booleanToInteger, integerToBoolean, nowIso, optionalString, requireString } from "../valueConverters.mjs";
+import { booleanToInteger, preparedOnUse, integerToBoolean, nowIso, optionalString, requireString } from "../valueConverters.mjs";
 
 export const normalizeCuit = (value) => String(value ?? "").replace(/\D/g, "");
 
@@ -44,7 +44,7 @@ function validateSupplier(supplier) {
 }
 
 export function createSupplierRepository(database) {
-  const getById = database.prepare("SELECT * FROM suppliers WHERE id = ?");
+  const getById = preparedOnUse(database, "SELECT * FROM suppliers WHERE id = ?");
   return {
     list({ includeInactive = false, search = "" } = {}) {
       const clean = normalizeText(search);

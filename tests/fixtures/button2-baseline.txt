@@ -4,6 +4,23 @@
     setFiscalError("");
     const transactionId = `${pendingPayment.transactionBaseId}-n`;
     try {
+      if (masterDataSource.finalizeInternalSale) {
+        // Desktop: sale, payment and stock are saved in SQLite in one transaction.
+        // Retrying with the same transactionId never registers the sale twice.
+        const saved = await masterDataSource.finalizeInternalSale(buildInternalSaleInput({
+          sale: activeSale,
+          paymentResult: pendingPayment,
+          checkoutId: transactionId,
+          visibleNumber: saleNumber(activeSale),
+        }));
+        setMovements(saved.movements);
+        applyFinalizedSaleResult({
+          products: saved.products,
+          movements: [],
+          receipt: { sale: activeSale, ...pendingPayment, selectedOption, fiscalFlow: FISCAL_FLOW_N, transactionId, fiscalStatus: FISCAL_STATUS_N_INITIAL },
+        });
+        return;
+      }
       const transaction = await runSaleSQLiteTransaction({
         transactionId,
         processedTransactions: processedSaleTransactions.current,

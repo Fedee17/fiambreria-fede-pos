@@ -392,7 +392,7 @@ export function createBackupService({ userDataPath, database, debounceMs = 800 }
     return updated;
   }
 
-  function restore(id, { simulateFailureAfterReplace = false } = {}) {
+  function restore(id, { simulateFailureBeforeReplace = false, simulateFailureAfterReplace = false } = {}) {
     if (restoring) throw new Error("Ya hay una restauración en curso.");
     const { item, filePath } = getBackupById(id);
     const backupCheck = verifySqliteFile(filePath);
@@ -403,12 +403,17 @@ export function createBackupService({ userDataPath, database, debounceMs = 800 }
     maintenance = true;
     restoring = true;
     let preRestore = null;
+    // True only once the active database file has been moved aside. Before that point a failure
+    // must leave the active database exactly as it was: never delete it during recovery.
+    let activeMoved = false;
     try {
       preRestore = createBackup({ type: "pre-restore", reason: `Antes de restaurar ${item.id}` });
       verify(preRestore.id);
+      if (simulateFailureBeforeReplace) throw new Error("Fallo simulado anterior al reemplazo.");
       closeDatabase();
       for (const suffix of ["-wal", "-shm"]) fs.rmSync(`${activePath}${suffix}`, { force: true });
       if (fs.existsSync(activePath)) fs.renameSync(activePath, oldPath);
+      activeMoved = true;
       fs.copyFileSync(filePath, activePath);
       if (simulateFailureAfterReplace) throw new Error("Fallo simulado posterior al reemplazo.");
       const restoredDb = initializeDatabase({ userDataPath });
@@ -421,10 +426,13 @@ export function createBackupService({ userDataPath, database, debounceMs = 800 }
       return { restored: true, message: "La copia se restauró correctamente.", preRestore: safeBackupItem(preRestore) };
     } catch (error) {
       try {
-        closeDatabase();
-        fs.rmSync(activePath, { force: true });
-        for (const suffix of ["-wal", "-shm"]) fs.rmSync(`${activePath}${suffix}`, { force: true });
-        if (fs.existsSync(oldPath)) fs.renameSync(oldPath, activePath);
+        if (activeMoved) {
+          closeDatabase();
+          fs.rmSync(activePath, { force: true });
+          for (const suffix of ["-wal", "-shm"]) fs.rmSync(`${activePath}${suffix}`, { force: true });
+          if (fs.existsSync(oldPath)) fs.renameSync(oldPath, activePath);
+        }
+        // If the active file was never moved, this only reopens it (or keeps it open).
         const recovered = initializeDatabase({ userDataPath });
         verifySqliteFile(activePath);
         recovered.prepare("SELECT COUNT(*) AS count FROM products").get();
@@ -432,7 +440,9 @@ export function createBackupService({ userDataPath, database, debounceMs = 800 }
         return {
           restored: false,
           recovered: true,
-          message: "No pudimos restaurar la copia. Tus datos anteriores fueron recuperados.",
+          message: activeMoved
+            ? "No pudimos restaurar la copia. Tus datos anteriores fueron recuperados."
+            : "No pudimos restaurar la copia. Tus datos actuales no se modificaron.",
           technicalError: lastError,
         };
       } catch (recoveryError) {

@@ -45,6 +45,30 @@ export function assertSafeCents(cents, field) {
   return cents;
 }
 
+/** Cart quantity (kg or units) as integer thousandths. */
+export function quantityToMilli(qty) {
+  const milli = Math.round(Number(qty) * 1000);
+  if (!Number.isSafeInteger(milli)) throw new Error("Cantidad inválida.");
+  return milli;
+}
+
+/** Line total in cents: quantity × unit price, rounded half-up once per line (same rule as SQLite). */
+export function saleLineCents({ quantityMilli, unitPriceCents }) {
+  assertSafeCents(unitPriceCents, "precio");
+  if (!Number.isSafeInteger(quantityMilli)) throw new Error("Cantidad inválida.");
+  const product = quantityMilli * unitPriceCents;
+  if (!Number.isSafeInteger(product)) throw new Error("importe del producto fuera de rango.");
+  return assertSafeCents(Math.round(product / 1000), "importe del producto");
+}
+
+/** Cart subtotal in cents from UI items ({ qty, unitPrice }). */
+export function saleItemsSubtotalCents(items) {
+  return items.reduce((sum, item) => sum + saleLineCents({
+    quantityMilli: quantityToMilli(item.qty),
+    unitPriceCents: moneyToCents(item.unitPrice, "precio"),
+  }), 0);
+}
+
 function methodLabel(method) {
   return PAYMENT_METHOD_LABELS[method] ?? method;
 }

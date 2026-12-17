@@ -43,6 +43,7 @@ contextBridge.exposeInMainWorld("desktopAPI", {
     sales: {
       list: (query) => safeInvoke("repositories:sales:list", query),
       getComplete: (id) => safeInvoke("repositories:sales:getComplete", id),
+      finalizeInternal: (sale) => safeInvoke("repositories:sales:finalizeInternal", sale),
     },
     purchases: {
       list: (query) => safeInvoke("repositories:purchases:list", query),
