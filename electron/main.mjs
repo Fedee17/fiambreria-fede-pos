@@ -6,22 +6,29 @@ import { fileURLToPath } from "node:url";
 import { closeDatabase, getDatabase, getDatabaseStatus, initializeDatabase } from "./database/database.mjs";
 import { registerRepositoryIpcHandlers } from "./ipcHandlers.mjs";
 import { applyTemporaryUserDataPath, removeTemporarySessionDirectory, resolveRuntimeMode, seedTemporaryTestData } from "./testing/temporaryMode.mjs";
+import { applyIsolatedProfile, resolveIsolatedMode, isolatedIpcMain, installIsolatedWindowGuards } from "./testing/isolatedProfile.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const projectRoot = path.resolve(__dirname, "..");
 let mainWindow = null;
 const { supportMode, temporaryTestMode } = resolveRuntimeMode();
+const isolatedTestProfile = resolveIsolatedMode({ isPackaged: app.isPackaged });
+const dropAdjustmentResponse = process.argv.includes("--drop-adjustment-response");
 let temporaryPaths = null;
 let temporaryCleanupDone = false;
 
 app.setName("prototipo-caja-fiambreria");
+if (isolatedTestProfile) {
+  const profile = applyIsolatedProfile(app, { projectRoot });
+  console.info(`Perfil de prueba aislado: ${profile.userDataPath}`);
+}
 if (temporaryTestMode) {
   temporaryPaths = applyTemporaryUserDataPath(app);
   console.info(`MODO DE PRUEBA: userData temporal creado en ${temporaryPaths.tempUserDataPath}`);
 }
 
 function getRendererLocation() {
-  if (process.env.VITE_DEV_SERVER_URL) {
+  if (!isolatedTestProfile && process.env.VITE_DEV_SERVER_URL) {
     return { type: "url", value: process.env.VITE_DEV_SERVER_URL };
   }
   return { type: "file", value: path.join(projectRoot, "dist", "client", "index.html") };
@@ -46,6 +53,13 @@ function registerIpcHandlers() {
   ipcMain.on("runtime:getTemporaryTestMode", (event) => {
     event.returnValue = temporaryTestMode;
   });
+  ipcMain.on("runtime:getIsolatedTestProfile", (event) => {
+    event.returnValue = isolatedTestProfile;
+  });
+  ipcMain.on("runtime:getDropAdjustmentResponse", (event) => {
+    event.returnValue = dropAdjustmentResponse;
+  });
+  const repositoryIpc = isolatedTestProfile ? isolatedIpcMain(ipcMain, { dropAdjustmentResponse }) : ipcMain;
   ipcMain.handle("database:getStatus", (_event, ...args) => {
     if (args.length > 0) {
       throw new Error("Invalid database status request.");
@@ -56,9 +70,12 @@ function registerIpcHandlers() {
   registerRepositoryIpcHandlers.supportMode = supportMode;
   registerRepositoryIpcHandlers.temporaryTestMode = temporaryTestMode;
   registerRepositoryIpcHandlers.dialog = dialog;
-  registerRepositoryIpcHandlers(ipcMain, getDatabase);
+  registerRepositoryIpcHandlers(repositoryIpc, getDatabase, {
+    trustedSender: (event) => Boolean(mainWindow && event.sender === mainWindow.webContents &&
+      event.senderFrame === mainWindow.webContents.mainFrame),
+  });
   const fiscal = createFiscalCheckoutService(getDatabase(), { temporaryTestMode });
-  registerFiscalIpc(ipcMain, fiscal, (event) =>
+  registerFiscalIpc(repositoryIpc, fiscal, (event) =>
     Boolean(mainWindow && event.sender === mainWindow.webContents &&
       event.senderFrame === mainWindow.webContents.mainFrame));
 }
@@ -69,7 +86,7 @@ async function createWindow() {
     height: 768,
     minWidth: 1100,
     minHeight: 700,
-    title: temporaryTestMode ? "Prototype — MODO DE PRUEBA" : "Prototype",
+    title: isolatedTestProfile ? "Perfil de prueba aislado" : temporaryTestMode ? "Prototype — MODO DE PRUEBA" : "Prototype",
     show: false,
     backgroundColor: "#ffffff",
     webPreferences: {
@@ -79,6 +96,8 @@ async function createWindow() {
       sandbox: true,
     },
   });
+
+  if (isolatedTestProfile) installIsolatedWindowGuards(mainWindow, path.join(projectRoot, "dist", "client"));
 
   mainWindow.once("ready-to-show", () => {
     mainWindow?.show();
@@ -91,7 +110,8 @@ async function createWindow() {
     } else {
       await mainWindow.loadFile(renderer.value);
     }
-    if (temporaryTestMode) mainWindow.setTitle("Prototype — MODO DE PRUEBA");
+    if (isolatedTestProfile) mainWindow.setTitle("Perfil de prueba aislado");
+    else if (temporaryTestMode) mainWindow.setTitle("Prototype — MODO DE PRUEBA");
   } catch (error) {
     console.error(`No se pudo cargar la interfaz Electron: ${error.message}`);
     throw error;
@@ -100,10 +120,13 @@ async function createWindow() {
 
 app.whenReady().then(async () => {
   const database = await initializeDatabase({ userDataPath: app.getPath("userData") });
-  if (temporaryTestMode) {
+  if (isolatedTestProfile && database.prepare("SELECT COUNT(*) AS count FROM products WHERE internal_code NOT LIKE 'TEST-%'").get().count > 0) {
+    throw new Error("Perfil aislado bloqueado: el catálogo contiene productos que no son TEST.");
+  }
+  if (temporaryTestMode || isolatedTestProfile) {
     const seeded = seedTemporaryTestData(database);
     const integrity = Object.values(database.prepare("PRAGMA integrity_check").get() ?? {})[0];
-    console.info(`MODO DE PRUEBA: fixtures temporales ${seeded.seeded ? "creados" : "ya existentes"}; integrity=${integrity}`);
+    console.info(`${isolatedTestProfile ? "Perfil de prueba aislado" : "MODO DE PRUEBA"}: fixtures TEST ${seeded.seeded ? "creados" : "ya existentes"}; integrity=${integrity}`);
   }
   registerIpcHandlers();
   await createWindow();

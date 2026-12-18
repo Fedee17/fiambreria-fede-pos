@@ -166,10 +166,27 @@ test("WSFE endpoints and auth scopes cannot be selected from a request",async()=
   const wrong=createWsfeAdapter({environment:"production",getAuth:async()=>({environment:"homologation"}),transport:async()=>assert.fail("must not call")});
   await assert.rejects(()=>wrong.lastNumber({pointOfSale:1,type:6}));
 });
-test("button 2 implementation and callback remain byte-identical to the baseline",()=>{
+const normalizeLineEndings = (text) => text.replace(/\r\n/g, "\n");
+
+test("button 2 implementation and callback match the baseline after LF/CRLF normalization",()=>{
   const before=fs.readFileSync(new URL("./fixtures/button2-baseline.txt",import.meta.url),"utf8");
   const app=fs.readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
-  assert.equal(app.slice(app.indexOf("  const finalizeSaleN ="),app.indexOf("  const selectFiscalOption =")),before);
+  const fragment=app.slice(app.indexOf("  const finalizeSaleN ="),app.indexOf("  const selectFiscalOption ="));
+  assert.equal(normalizeLineEndings(fragment),normalizeLineEndings(before));
   assert.ok(app.includes('onClick={() => onSelect(FISCAL_OPTION_N_LABEL)}'));
+});
+
+test("button 2 baseline comparison accepts LF and CRLF but preserves content differences",()=>{
+  const baseline=fs.readFileSync(new URL("./fixtures/button2-baseline.txt",import.meta.url),"utf8");
+  const lf=normalizeLineEndings(baseline);
+  const crlf=lf.replace(/\n/g,"\r\n");
+  assert.notEqual(lf,crlf);
+  for (const actual of [lf,crlf]) {
+    for (const expected of [lf,crlf]) {
+      assert.equal(normalizeLineEndings(actual),normalizeLineEndings(expected));
+    }
+  }
+  assert.notEqual(normalizeLineEndings(crlf.replace("finalizeSaleN","changedCallback")),lf);
+  assert.notEqual(normalizeLineEndings(`${crlf} `),lf);
 });
 

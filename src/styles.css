@@ -61,6 +61,22 @@ button:focus-visible, input:focus-visible { outline: 3px solid #9bd3ad; outline-
   background: var(--canvas);
 }
 
+.isolated-profile-shell {
+  grid-template-rows: 32px minmax(0, 1fr);
+}
+
+.isolated-mode-banner {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff3cd;
+  color: #6b4e00;
+  border-bottom: 1px solid #d6a900;
+  font-size: 12px;
+  font-weight: 800;
+}
+
 .temporary-mode-banner {
   position: fixed;
   top: 10px;
@@ -1074,11 +1090,13 @@ button.products-row:hover, button.products-row.selected { background: var(--gree
   padding-top: 14px;
   border-top: 1px solid var(--line);
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 9px;
 }
 .movement-form strong { grid-column: 1 / -1; }
 .movement-form select, .movement-form input {
+  min-width: 0;
+  width: 100%;
   height: 38px;
   border: 1px solid #ced6d1;
   border-radius: 7px;
@@ -1097,6 +1115,10 @@ button.products-row:hover, button.products-row.selected { background: var(--gree
   font-weight: 700;
   cursor: pointer;
 }
+.movement-form button:disabled { opacity: .6; cursor: wait; }
+.movement-form [role="alert"] { grid-column: 1 / -1; margin: 0; color: var(--danger); font-size: 13px; }
+.stock-recovery { position: fixed; top: 16px; right: 20px; z-index: 50; max-width: min(560px, calc(100vw - 40px)); display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 14px; background: var(--surface, white); border: 1px solid var(--line); border-radius: 8px; color: var(--danger); }
+.stock-recovery button { padding: 6px 10px; cursor: pointer; }
 .movement-history { margin-top: 14px; display: grid; gap: 8px; }
 .movement-history > strong { font-size: 14px; }
 .movement-history > span { color: var(--muted); font-size: 12px; }

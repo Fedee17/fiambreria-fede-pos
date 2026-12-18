@@ -11,6 +11,8 @@
     "electron:preview": "electron electron/main.mjs",
     "electron:preview:support": "electron electron/main.mjs --support-mode",
     "electron:preview:temp": "node scripts/start-electron-temp-preview.mjs",
+    "electron:preview:isolated": "node scripts/start-electron-isolated-preview.mjs",
+    "electron:preview:isolated:drop-adjustment-response": "node scripts/start-electron-isolated-preview.mjs --drop-adjustment-response",
     "build:react": "vite build --configLoader native",
     "build": "vite build --configLoader native && node scripts/prepare-sites-build.mjs",
     "preview": "vite preview --configLoader native",
