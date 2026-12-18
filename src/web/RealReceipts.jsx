@@ -1,7 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { formatMoney, formatQuantity } from "./checkoutModel.js";
 import { ReceiptProductEditor } from "./RealProducts.jsx";
-import { buildReceiptRequest, isNewSupplier, productsToActivate, receiptDocumentTypes, receiptLineDraft } from "./receiptModel.js";
+import { buildReceiptRequest, calculateReceiptLine, isNewSupplier, productsToActivate, receiptDocumentTypes, receiptLineDraft } from "./receiptModel.js";
 import { getRealProductDetails, getRealProducts, saveRealProductPrice } from "./supabase.js";
 import { usePendingOperation } from "./usePendingOperation.js";
 
@@ -57,7 +57,7 @@ export function RealReceipts({ client, userId, visible }) {
     const now = new Date();
     return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   });
-  const [documentType, setDocumentType] = useState("");
+  const [documentType, setDocumentType] = useState("invoice");
   const [documents, setDocuments] = useState("");
   const [total, setTotal] = useState("");
   const [otherSupplier, setOtherSupplier] = useState(false);
@@ -67,7 +67,6 @@ export function RealReceipts({ client, userId, visible }) {
   const [matches, setMatches] = useState(null);
   const [searchError, setSearchError] = useState(false);
   const [lines, setLines] = useState([]);
-  const [review, setReview] = useState(null);
   const [validation, setValidation] = useState("");
   const [notice, setNotice] = useState("");
   const [history, setHistory] = useState(null);
@@ -143,22 +142,20 @@ export function RealReceipts({ client, userId, visible }) {
     messages,
     uncertainMessage: "No se pudo verificar la recepción. Reintentá la misma operación.",
     onSuccess(result) {
-      const registered = `Recepción de ${result.supplier} registrada. Se actualizaron ${result.items.length} productos.`;
+      const registered = `Recepción de ${result.supplier} registrada. ${result.items.length === 1 ? "Se actualizó 1 producto." : `Se actualizaron ${result.items.length} productos.`}`;
       setNotice(registered);
       void activateCreated(productsToActivate(result.items, createdIds), registered);
       setCreatedIds([]);
-      setReview(null);
       setLines([]);
       setSupplier("");
       setDocuments("");
-      setDocumentType("");
+      setDocumentType("invoice");
       setTotal("");
       setOtherSupplier(false);
       setAskOtherSupplier(false);
       setRefresh((previous) => previous + 1);
     },
     onRejected(code) {
-      setReview(null);
       if (code === "P1403") setAskOtherSupplier(true);
     },
   });
@@ -199,13 +196,25 @@ export function RealReceipts({ client, userId, visible }) {
     operation.clearError();
     setValidation("");
     setNotice("");
+    let prepared;
     try {
-      setReview(buildReceiptRequest({
+      prepared = buildReceiptRequest({
         id: crypto.randomUUID(), supplier, date, documentType, documents, total,
         otherSupplierConfirmed: otherSupplier, lines,
-      }));
+      });
     } catch (failure) {
       setValidation(failure.message);
+      return;
+    }
+    void operation.submit(prepared.request);
+  }
+
+  // Live sale price for a line, shown while typing; null until the line is complete.
+  function linePrice(line) {
+    try {
+      return calculateReceiptLine(line).priceCents;
+    } catch {
+      return null;
     }
   }
 
@@ -227,21 +236,6 @@ export function RealReceipts({ client, userId, visible }) {
           <p>Hay una recepción pendiente de verificar.</p>
           <button type="button" className="web-primary" disabled={operation.busy || operation.storageError}
             onClick={() => operation.submit(operation.pending)}>{operation.busy ? "Confirmando…" : "Reintentar confirmación"}</button>
-        </div> : review ? <div className="web-pending">
-          <h3>Confirmá el ingreso</h3>
-          <p>{review.request.p_form.supplier} · {receiptDocumentTypes[review.request.p_form.document_type]}{" "}
-            {review.request.p_form.documents.join(", ")}</p>
-          <ul>{review.calculated.map(({ request: item, subtotalCents, priceCents }, index) => <li key={item.product_id}>
-            {lines[index].product.name} · {stockLabel(item.quantity_milli, lines[index].product.unit_type)}
-            {" · "}{formatMoney(subtotalCents)}
-            <small> Precio en Caja: {formatMoney(lines[index].product.price_cents ?? 0)} → {formatMoney(priceCents)}</small>
-          </li>)}</ul>
-          <p><strong>Total: {formatMoney(review.itemsTotal)}</strong></p>
-          <div className="web-manage-actions">
-            <button type="button" className="web-quiet" onClick={() => setReview(null)}>Volver a editar</button>
-            <button type="button" className="web-primary" disabled={operation.storageError}
-              onClick={() => operation.submit(review.request)}>Registrar recepción</button>
-          </div>
         </div> : <form className="web-manage-form" onSubmit={prepare}>
           <fieldset className="web-manage-fields">
             <label><span>Proveedor{newSupplier && <span className="web-badge">Proveedor nuevo</span>}</span>
@@ -252,7 +246,6 @@ export function RealReceipts({ client, userId, visible }) {
             <label>Fecha de recepción<input required type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
             <label>Tipo de comprobante
               <select required value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
-                <option value="" disabled>Elegí factura o remito</option>
                 {Object.entries(receiptDocumentTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
@@ -290,10 +283,11 @@ export function RealReceipts({ client, userId, visible }) {
                 </li>
               </ul>}
           </div>}
-          {lines.map(({ product, quantity, cost, discount, gain, initialize }) => <div key={product.id} className="web-purchase-line">
+          {lines.map((line) => { const { product, quantity, cost, discount, gain, initialize } = line; const newPrice = linePrice(line); return <div key={product.id} className="web-purchase-line">
             <strong>{product.name}</strong>
             {!createdIds.includes(product.id) && <p className="web-muted">Existencia actual: {stockLabel(product.stock_milli, product.unit_type)}
-              {" · "}Precio en Caja: {formatMoney(product.price_cents ?? 0)}</p>}
+              {" · "}Precio en Caja: {formatMoney(product.price_cents ?? 0)}{newPrice != null && <> → <strong>{formatMoney(newPrice)}</strong></>}</p>}
+            {createdIds.includes(product.id) && newPrice != null && <p className="web-muted">Precio en Caja: <strong>{formatMoney(newPrice)}</strong></p>}
             <div className="web-card-heading">
               <label>Cantidad {product.unit_type === "kg" ? "(kg)" : "(u.)"}
                 <input required inputMode={product.unit_type === "kg" ? "decimal" : "numeric"} value={quantity}
@@ -318,12 +312,13 @@ export function RealReceipts({ client, userId, visible }) {
               <input type="checkbox" checked={initialize} onChange={(event) => updateLine(product.id, "initialize", event.target.checked)} />
               La cantidad ingresada es todo el stock actual de {product.name}.
             </label>}
-          </div>)}
+          </div>; })}
           {askOtherSupplier && <label className="web-check">
             <input type="checkbox" checked={otherSupplier} onChange={(event) => setOtherSupplier(event.target.checked)} />
             Es otro proveedor que usa la misma numeración de comprobante.
           </label>}
-          <div className="web-manage-actions"><button className="web-primary" disabled={operation.storageError}>Revisar recepción</button></div>
+          <div className="web-manage-actions"><button className="web-primary" disabled={operation.storageError || operation.busy}>
+            {operation.busy ? "Registrando…" : "Registrar recepción"}</button></div>
         </form>}
       </section>
       <section className="web-card" aria-labelledby="real-receipt-history-title">

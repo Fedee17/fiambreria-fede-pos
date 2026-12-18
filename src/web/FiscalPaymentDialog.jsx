@@ -10,7 +10,7 @@ export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInte
   const [invoiceType, setInvoiceType] = useState("");
   const titles = {
     choice: "Elegí cómo facturar",
-    invoice: onSimulateInvoice ? "Factura de prueba" : "Factura electrónica A o B",
+    invoice: "Factura de prueba",
     internal: "Confirmá la venta",
   };
 
@@ -44,10 +44,8 @@ export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInte
               <option value="B">Factura B</option>
             </select>
           </label>
-          {onSimulateInvoice
-            ? <button type="button" className="confirm-payment" disabled={!invoiceType}
-                onClick={() => onSimulateInvoice(invoiceType === "A" ? 1 : 6)}>Simular factura</button>
-            : <p className="web-warning">La emisión web está pendiente de habilitación. La venta sigue abierta.</p>}
+          <button type="button" className="confirm-payment" disabled={!invoiceType}
+            onClick={() => onSimulateInvoice(invoiceType === "A" ? 1 : 6)}>Simular factura</button>
         </div>
       ) : step === "internal" ? (
         <div className="fiscal-payment-actions">
@@ -58,8 +56,10 @@ export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInte
         </div>
       ) : (
         <div className="fiscal-payment-actions">
-          <button type="button" className="confirm-payment" onClick={() => setStep("invoice")}>
+          {/* Without ARCA enabled the invoice option stays visible but cannot be chosen. */}
+          <button type="button" className="confirm-payment" disabled={!onSimulateInvoice} onClick={() => setStep("invoice")}>
             <Receipt size={22} aria-hidden="true" /> Facturar
+            {!onSimulateInvoice && <span className="web-badge">Pendiente</span>}
           </button>
           <button type="button" onClick={() => setStep("internal")}>Venta sin factura electrónica</button>
         </div>

@@ -285,3 +285,10 @@
 .cashier-history-dialog form { align-items: end; }
 .cashier-history-dialog form label { flex: 1 1 14rem; min-width: 0; }
 .cashier-history-dialog h3 { margin: .375rem 0; font-size: 1rem; }
+
+/* With the side navigation, Caja fills the window: open sales take the free space and the
+   status bar sits at the bottom instead of leaving an empty band below it. */
+@media (min-width: 64rem) {
+  .cashier-workspace:not([hidden]) { display: flex; flex-direction: column; min-height: 100dvh; }
+  .cashier-workspace > .cashier-open-sales { flex: 1; }
+}

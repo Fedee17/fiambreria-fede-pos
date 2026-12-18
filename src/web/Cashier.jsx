@@ -26,17 +26,14 @@ function describeItem(row, products) {
   }
 }
 
-function StockWarning({ shortages, acknowledged, setAcknowledged }) {
+// Stock policy: warn and keep selling. The server still checks the stock shown here did not change.
+function StockWarning({ shortages }) {
   return (
     <div className="web-warning">
       <strong>Stock insuficiente</strong>
       <ul>{shortages.map(({ product, milli }) => (
         <li key={product.id}>{product.name} · disponible {formatQuantity(product.stock_milli)} · solicitado {formatQuantity(milli)}</li>
       ))}</ul>
-      <label className="web-check">
-        <input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} />
-        Confirmo continuar con la existencia indicada
-      </label>
     </div>
   );
 }
@@ -52,7 +49,6 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const [fiscalPayment, setFiscalPayment] = useState(null);
   const [ticketToPrint, setTicketToPrint] = useState(null);
   const checkoutDialogOpen = paymentOpen || fiscalPayment !== null || ticketToPrint !== null;
-  const [acknowledged, setAcknowledged] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [quantityFocus, setQuantityFocus] = useState(null);
   const [authError, setAuthError] = useState("");
@@ -76,12 +72,10 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     catalogRequest.current?.abort();
     const controller = new AbortController();
     catalogRequest.current = controller;
-    if (!background) setAcknowledged(false);
     setCatalog((previous) => ({ ...previous, loading: !background, updating: background, error: "", updateError: "" }));
     try {
       const products = await getProducts(client, controller.signal);
       if (!controller.signal.aborted) {
-        setAcknowledged(false);
         setCatalog({ products, loading: false, error: "" });
       }
     } catch {
@@ -138,7 +132,6 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   }
 
   function editTicket(nextRows) {
-    setAcknowledged(false);
     setReceipt(null);
     checkout.clearError();
     return sales.change((state) => ({
@@ -149,7 +142,6 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   function switchSale(update) {
     if (locked || sales.error || !sales.change(update)) return false;
     setPaymentDraft(defaultPaymentDraft);
-    setAcknowledged(false);
     setReceipt(null);
     setQuantityFocus(null);
     checkout.clearError();
@@ -257,7 +249,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   }
 
   const ready = subtotal > 0 && items.every(({ product }) => (product.real === true) === realCatalog)
-    && (!shortages.length || acknowledged) && !catalog.loading
+    && !catalog.loading
     && !catalog.error && !checkout.storageError && !sales.error && !locked;
 
   function requestPayment() {
@@ -286,7 +278,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
 
   function submitPayment(options) {
     if (!fiscalPayment || !ready || fiscalPayment.subtotalCents !== subtotal || (realCatalog && options.fiscalType != null)) return;
-    const request = checkoutRequest(sales.active.id, items, fiscalPayment, acknowledged, reference, ownerSlot);
+    const request = checkoutRequest(sales.active.id, items, fiscalPayment, true, reference, ownerSlot);
     setFiscalPayment(null);
     void checkout.submit({ ...request, ...options, ...(realCatalog && { realSale: true }) });
   }
@@ -338,7 +330,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
             </button>
           </div> : (
             <div className="web-checkout">
-              {shortages.length > 0 && <StockWarning shortages={shortages} acknowledged={acknowledged} setAcknowledged={setAcknowledged} />}
+              {shortages.length > 0 && <StockWarning shortages={shortages} />}
               {totalError && <p className="web-error" role="alert">{totalError}</p>}
               <div className="cashier-charge-actions">
                 <div className="web-sale-total">

@@ -12,6 +12,10 @@ function centsLabel(cents) {
   return money.format(centsToMoney(cents));
 }
 
+function exactCash(subtotalCents) {
+  return String(centsToMoney(buildSinglePaymentPlan({ subtotalCents, method: "cash" }).totalCents));
+}
+
 function methodName(method) {
   return paymentMethods.find((item) => item.key === method)?.label ?? method;
 }
@@ -20,13 +24,16 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
   const modalRef = useRef(null);
   const firstButtonRef = useRef(null);
   const headingRef = useRef(null);
-  const [mode, setMode] = useState(draftState?.mode ?? "method");
-  const [selectedMethod, setSelectedMethod] = useState(draftState?.selectedMethod ?? null);
+  const subtotalCents = useMemo(() => subtotalInCents ?? moneyToCents(subtotal, "subtotal"), [subtotal, subtotalInCents]);
+  // Web checkout opens on cash with the exact amount, so F4 + Enter charges the most frequent case.
+  const startsWithCash = compact && !draftState?.selectedMethod && (draftState?.mode ?? "method") === "method";
+  const keepCashFocus = useRef(startsWithCash);
+  const [mode, setMode] = useState(startsWithCash ? "single" : draftState?.mode ?? "method");
+  const [selectedMethod, setSelectedMethod] = useState(startsWithCash ? "cash" : draftState?.selectedMethod ?? null);
   const [firstMethod, setFirstMethod] = useState(draftState?.firstMethod ?? "cash");
   const [secondMethod, setSecondMethod] = useState(draftState?.secondMethod ?? "transfer");
   const [firstAmount, setFirstAmount] = useState(draftState?.firstAmount ?? "");
-  const [cashReceived, setCashReceived] = useState(draftState?.cashReceived ?? "");
-  const subtotalCents = useMemo(() => subtotalInCents ?? moneyToCents(subtotal, "subtotal"), [subtotal, subtotalInCents]);
+  const [cashReceived, setCashReceived] = useState(startsWithCash ? exactCash(subtotalCents) : draftState?.cashReceived ?? "");
   const includesCash = mode === "single" && selectedMethod === "cash";
   const cashReceivedCents = useMemo(() => {
     if (!includesCash) return null;
@@ -69,6 +76,10 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
   const cashError = includesCash && cashReceivedCents == null ? "Ingresá un importe válido." : "";
 
   useEffect(() => {
+    if (keepCashFocus.current) {
+      keepCashFocus.current = false;
+      return;
+    }
     if (compact && mode !== "method") headingRef.current?.focus();
     else firstButtonRef.current?.focus();
   }, [compact, compact ? mode : null]);
@@ -105,9 +116,7 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
   const chooseMethod = (key) => {
     setSelectedMethod(key);
     setMode("single");
-    setCashReceived(compact && key === "cash"
-      ? String(centsToMoney(buildSinglePaymentPlan({ subtotalCents, method: key }).totalCents))
-      : "");
+    setCashReceived(compact && key === "cash" ? exactCash(subtotalCents) : "");
   };
 
   const startCombined = () => {
@@ -207,7 +216,7 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
         {mode === "combined" && (
           <form className="payment-flow" onSubmit={submitPayment}>
             <div className="payment-flow-body">
-              <button className="back-link" type="button" onClick={() => setMode("method")}>Volver a métodos simples</button>
+              <button className="back-link" type="button" onClick={() => setMode("method")}>{compact ? "Cambiar método" : "Volver a métodos simples"}</button>
               <div className="combined-builder">
                 <label>
                   <span>Primer medio</span>
