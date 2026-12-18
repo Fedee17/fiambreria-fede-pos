@@ -37,12 +37,6 @@ export function confirmRealSale(client, request) {
   return client.rpc("pos_checkout_real_sale", request);
 }
 
-export async function getTestCatalog(client, signal) {
-  const { data, error } = await client.rpc("pos_test_catalog").abortSignal(signal);
-  if (error) throw error;
-  return { ...data, products: data.products.filter((product) => product.is_test === true) };
-}
-
 export async function getRealProducts(client, query, offset, signal) {
   const { data, error } = await client.rpc("pos_real_products", { p_query: query, p_offset: offset }).abortSignal(signal);
   if (error) throw error;
@@ -83,48 +77,6 @@ export function saveRealProductPrice(client, { id, revision }, price, active) {
 
 export function saveRealProduct(client, { id, revision }, form) {
   return client.rpc("pos_save_real_product", { p_id: id, p_revision: revision, p_form: form });
-}
-
-export async function getTestSuppliersWithPurchaseTotals(client, signal) {
-  const { data, error } = await client.rpc("pos_test_suppliers_with_purchase_totals").abortSignal(signal);
-  if (error) throw error;
-  return data;
-}
-
-const saveRpcs = { products: "pos_save_test_product", suppliers: "pos_save_test_supplier" };
-
-export function saveTestRecord(client, entity, id, revision, form) {
-  return client.rpc(saveRpcs[entity], { p_id: id, p_revision: revision, p_form: form });
-}
-
-export function confirmTestPurchase(client, request) {
-  return client.rpc(request.p_draft_id ? "pos_confirm_test_purchase_draft" : "pos_confirm_test_purchase", request);
-}
-
-export async function getTestPurchaseDrafts(client, signal) {
-  const { data, error } = await client.rpc("pos_test_purchase_drafts").abortSignal(signal);
-  if (error) throw error;
-  return data;
-}
-
-export function saveTestPurchaseDraft(client, editor, form) {
-  return client.rpc("pos_save_test_purchase_draft", { p_id: editor.id, p_revision: editor.revision, p_form: form });
-}
-
-export async function getTestPurchases(client, supplierId, signal) {
-  const { data, error } = await client.rpc("pos_test_purchases", { p_supplier_id: supplierId || null }).abortSignal(signal);
-  if (error) throw error;
-  return data;
-}
-
-export function adjustTestStock(client, request) {
-  return client.rpc("pos_adjust_test_stock", request);
-}
-
-export async function getTestStockHistory(client, productId, signal) {
-  const { data, error } = await client.rpc("pos_test_stock_history", { p_product_id: productId }).abortSignal(signal);
-  if (error) throw error;
-  return data;
 }
 
 export async function getTestSaleHistory(client, query, signal) {

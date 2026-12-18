@@ -1,18 +1,17 @@
 import { useEffect, useRef, useState } from "react";
 import { PAYMENT_METHOD_LABELS } from "../data/paymentLogic.js";
 import { ownerName } from "../data/cashierOwners.js";
-import { formatMoney, formatQuantity } from "./checkoutModel.js";
+import { businessDateTime, formatMoney, formatQuantity } from "./checkoutModel.js";
 import { saleNumber } from "./openSales.js";
 import { getRealSaleHistory, getTestSaleHistory } from "./supabase.js";
 
-const saleDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" });
 
 export function SaleHistoryEntry({ sale }) {
   return (
     <details>
       <summary>
         <strong>{saleNumber({ number: sale.sale_number })} · {formatMoney(sale.total_cents)}</strong>
-        <small>{saleDate.format(new Date(sale.created_at))} · {ownerName(sale.owner_slot) || "—"}
+        <small>{businessDateTime.format(new Date(sale.created_at))} · {ownerName(sale.owner_slot) || "—"}
           {sale.reference && <> · {sale.reference}</>}</small>
       </summary>
       <h3>Productos</h3>

@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { formatMoney } from "./checkoutModel.js";
+import { businessDateTime, formatMoney } from "./checkoutModel.js";
 import { findRealProductByBarcode, getRealProducts, getRealStockDetail } from "./supabase.js";
 import { useBarcodeReader } from "./useBarcodeReader.js";
 import { saleNumber } from "./openSales.js";
 import { stockAmount } from "./stockModel.js";
 
 const pageSize = 25;
-const localTime = new Intl.DateTimeFormat("es-AR", {
-  dateStyle: "short", timeStyle: "short", timeZone: "America/Argentina/Buenos_Aires",
-});
 const movementNames = { receipt: "Ingreso", sale: "Venta", adjustment: "Ajuste" };
 
 function StockDetail({ client, id, initialProduct }) {
@@ -54,7 +51,7 @@ function StockDetail({ client, id, initialProduct }) {
               <li key={movement.id}>
                 <div><strong>{movementNames[movement.kind]}{movement.reference &&
                   ` · ${movement.kind === "sale" ? saleNumber({ number: movement.reference }) : movement.reference}`}</strong>
-                  <small>{localTime.format(new Date(movement.created_at))}</small>
+                  <small>{businessDateTime.format(new Date(movement.created_at))}</small>
                   {movement.documents && <small>{movement.documents} · Recepción {movement.received_on}</small>}
                 </div>
                 <div><strong>{movement.quantity_milli > 0 ? "+" : ""}{amount(movement.quantity_milli)}</strong>

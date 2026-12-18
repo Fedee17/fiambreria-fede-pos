@@ -1,5 +1,5 @@
 import {
-  costToMicros, gainPercentToBasisPoints, salePriceCentsFromCostAndGain,
+  salePriceCentsFromCostAndGain,
 } from "../../electron/database/valueConverters.mjs";
 import { parseCostMicros, parseGainBasisPoints, parseMoneyCents, parseQuantityMilli } from "./numberInput.js";
 
@@ -138,16 +138,6 @@ export function gainCents(priceCents, costText) {
     const cost = parseCostMicros(costText, "el último costo de compra");
     if (priceCents == null || cost == null || cost <= 0) return null;
     return BigInt(priceCents) - (BigInt(cost) + 5000n) / 10000n;
-  } catch {
-    return null;
-  }
-}
-
-export function productPriceFromDraft(draft, original) {
-  if (draft.unit_type === "variable") return null;
-  try {
-    const cost = original?.last_purchase_cost_micros ?? costToMicros(draft.average_cost_micros);
-    return salePriceCentsFromCostAndGain(cost, gainPercentToBasisPoints(draft.gain_basis_points));
   } catch {
     return null;
   }

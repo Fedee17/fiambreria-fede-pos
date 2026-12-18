@@ -5,31 +5,10 @@ import {
 } from "../src/web/checkoutModel.js";
 import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
 import { catalogDraft, catalogPayload, productCategoryOptions } from "../src/web/catalogModel.js";
-import { calculatePurchaseLine, purchaseRequest } from "../src/web/purchaseModel.js";
 import { createDraft, finishSale, restoreSaleNumbers, resumeSale, saleNumber, startNextSale, switchSaleOwner } from "../src/web/openSales.js";
-import { getTestCatalog } from "../src/web/supabase.js";
 
 const unit = { id: "TEST-UNIT", code: "TEST-UNIT", barcode: "TEST-BAR-01", name: "TEST-Jamón", unit_type: "unit", price_cents: 4000005, stock_milli: 1000 };
 const weight = { id: "TEST-KG", code: "TEST-KG", barcode: null, name: "TEST-Salame", unit_type: "kg", price_cents: 19, stock_milli: null };
-
-test("gestión de prueba separa los productos del catálogo que devuelve el piloto publicado", async () => {
-  const testProduct = { ...unit, code: "0007", is_test: true };
-  const realProduct = { ...weight, active: true, is_test: false };
-  const suppliers = [{ id: "TEST-SUPPLIER" }];
-  const signal = new AbortController().signal;
-  const client = {
-    rpc(name) {
-      assert.equal(name, "pos_test_catalog");
-      return {
-        async abortSignal(actual) {
-          assert.equal(actual, signal);
-          return { data: { products: [testProduct, realProduct], suppliers } };
-        },
-      };
-    },
-  };
-  assert.deepEqual(await getTestCatalog(client, signal), { products: [testProduct], suppliers });
-});
 
 test("importe variable se ingresa una sola vez y se conserva en centavos sin cantidad editable", () => {
   const product = { ...unit, unit_type: "variable", price_cents: 0, stock_milli: null };
@@ -81,6 +60,9 @@ test("Caja encuentra nombres sin diferencias de acento y prioriza código exacto
   assert.equal(scanProduct([unit, weight], "test", 1), weight);
   assert.equal(scanProduct([unit, weight], "test-bar-01", 1), unit);
   assert.equal(scanProduct([unit], " "), null);
+  const hidden = { ...unit, code: "3f2a9c1e-0b7d-4e8a-9a51-12de00a7c4b2", barcode: null, name: "TEST-Queso" };
+  assert.deepEqual(matchProducts([hidden], "a"), []);
+  assert.deepEqual(matchProducts([hidden], hidden.code), [hidden]);
 });
 
 test("Caja encuentra un artículo de importe variable por nombre parcial y el lector requiere su código", () => {
@@ -165,24 +147,4 @@ test("Cambiar de dueño en Caja recupera su venta más reciente y mantiene los d
   const restored = restoreSaleNumbers(added);
   assert.deepEqual(switchSaleOwner(restored, 1).active, first);
   assert.equal(switchSaleOwner(restored, 3), restored);
-});
-
-test("Compras calcula precio desde el último costo efectivo y valida el total declarado", () => {
-  const line = calculatePurchaseLine(
-    { productId: unit.id, quantity: "2", cost: "700", discount: "100", gain: "25" }, { ...unit, active: true },
-  );
-  assert.equal(line.subtotal, 130000);
-  assert.equal(line.lastCost, 650000000);
-  assert.equal(line.price, 81250);
-  const draft = {
-    supplierId: "TEST-SUPPLIER", documentTypeCode: "delivery_note", externalReference: " test-remito ",
-    date: "2026-11-27", note: "", declaredTotal: "1300",
-  };
-  const request = purchaseRequest("TEST-REQUEST", draft, [{ calculated: line }]);
-  assert.equal(request.p_document.reference, "TEST-REMITO");
-  assert.equal(request.p_declared_cents, 130000);
-  assert.deepEqual(request.p_items[0], {
-    product_id: unit.id, quantity_milli: 2000, invoice_cost_micros: 700000000, discount_cents: 10000, gain_basis_points: 2500,
-  });
-  assert.throws(() => purchaseRequest("TEST-REQUEST", { ...draft, declaredTotal: "1301" }, [{ calculated: line }]), /no coincide/);
 });

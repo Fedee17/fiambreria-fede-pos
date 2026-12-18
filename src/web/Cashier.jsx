@@ -132,6 +132,8 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   }
 
   function editTicket(nextRows) {
+    // A payment typed for the previous total must not survive a ticket change (stale cash and change).
+    setPaymentDraft(defaultPaymentDraft);
     setReceipt(null);
     checkout.clearError();
     return sales.change((state) => ({

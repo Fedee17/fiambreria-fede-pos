@@ -1,6 +1,6 @@
 import { defaultOwnerSlot, ownerName } from "../data/cashierOwners.js";
 
-const time = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit" });
+const time = new Intl.DateTimeFormat("es-AR", { hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
 
 export function createDraft(id = crypto.randomUUID(), number = 1, ownerSlot = defaultOwnerSlot) {
   return { id, number, ownerSlot, openedAt: Date.now(), rows: [], reference: "" };

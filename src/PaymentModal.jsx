@@ -3,6 +3,7 @@ import { Barcode, CheckCircle, CreditCard, CurrencyDollar, Money, X } from "@pho
 import { buildCombinedPaymentPlan, buildSinglePaymentPlan, centsToMoney, moneyToCents, optionalMoneyToCents, PAYMENT_METHODS } from "./data/paymentLogic.js";
 
 const money = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS", minimumFractionDigits: 2 });
+const amount = new Intl.NumberFormat("es-AR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const paymentIcons = { cash: Money, transfer: CurrencyDollar, debit: CreditCard, credit: CreditCard, qr: Barcode };
 const paymentMethods = PAYMENT_METHODS.map((method) => ({ ...method, icon: paymentIcons[method.key] }));
 
@@ -27,7 +28,6 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
   const subtotalCents = useMemo(() => subtotalInCents ?? moneyToCents(subtotal, "subtotal"), [subtotal, subtotalInCents]);
   // Web checkout opens on cash with the exact amount, so F4 + Enter charges the most frequent case.
   const startsWithCash = compact && !draftState?.selectedMethod && (draftState?.mode ?? "method") === "method";
-  const keepCashFocus = useRef(startsWithCash);
   const [mode, setMode] = useState(startsWithCash ? "single" : draftState?.mode ?? "method");
   const [selectedMethod, setSelectedMethod] = useState(startsWithCash ? "cash" : draftState?.selectedMethod ?? null);
   const [firstMethod, setFirstMethod] = useState(draftState?.firstMethod ?? "cash");
@@ -75,14 +75,18 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
   const cashPayment = plan?.payments.find((payment) => payment.method === "cash");
   const cashError = includesCash && cashReceivedCents == null ? "Ingresá un importe válido." : "";
 
+  // Web: focus lands where Enter finishes the step (the amount to type, or Cobrar when there is none).
   useEffect(() => {
-    if (keepCashFocus.current) {
-      keepCashFocus.current = false;
+    if (!compact || mode === "method") {
+      firstButtonRef.current?.focus();
       return;
     }
-    if (compact && mode !== "method") headingRef.current?.focus();
-    else firstButtonRef.current?.focus();
-  }, [compact, compact ? mode : null]);
+    const dialog = modalRef.current;
+    const target = mode === "single" && selectedMethod !== "cash"
+      ? dialog?.querySelector(".confirm-payment")
+      : dialog?.querySelector(".amount-input input:not([readonly])");
+    (target ?? headingRef.current)?.focus();
+  }, [compact, compact ? mode : null, compact ? selectedMethod : null]);
 
   useEffect(() => {
     onDraftChange({ mode, selectedMethod, firstMethod, secondMethod, firstAmount, cashReceived });
@@ -236,7 +240,7 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
                 </label>
                 <label>
                   <span>{compact ? "Resto para el segundo medio" : "Parte de la compra del segundo medio"}</span>
-                  <div className="amount-input"><span>$</span><input readOnly value={secondAmountCents != null && secondAmountCents > 0 ? centsToMoney(secondAmountCents).toFixed(2) : ""} /></div>
+                  <div className="amount-input"><span>$</span><input readOnly value={secondAmountCents != null && secondAmountCents > 0 ? (compact ? amount.format(centsToMoney(secondAmountCents)) : centsToMoney(secondAmountCents).toFixed(2)) : ""} /></div>
                 </label>
               </div>
               {compact ? <CompactPaymentSummary plan={plan} combined /> : plan?.payments.map(renderPaymentCard)}

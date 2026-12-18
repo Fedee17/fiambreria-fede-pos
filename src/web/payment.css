@@ -188,6 +188,6 @@
 @media (max-width: 25rem) {
   .fiscal-payment-actions { grid-template-columns: 1fr; }
 }
-.web-payment-layer .fiscal-payment-actions button:disabled { border-color: var(--line); color: var(--muted); }
+.web-payment-layer .fiscal-payment-actions button:disabled { opacity: 1; border-color: var(--line); color: var(--muted); background: var(--canvas); }
 .fiscal-invoice-draft, .fiscal-invoice-draft label { display: grid; gap: .5rem; }
 .fiscal-invoice-draft .web-warning { margin: 0; }

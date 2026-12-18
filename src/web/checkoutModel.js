@@ -2,6 +2,10 @@ import { lineSubtotalCents, moneyToCents, quantityToMilli, sumSafeIntegers } fro
 
 const currency = new Intl.NumberFormat("es-AR", { style: "currency", currency: "ARS" });
 const number = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 3 });
+// Dates and times always in the shop's time zone, whatever the PC clock says.
+export const businessDateTime = new Intl.DateTimeFormat("es-AR", {
+  dateStyle: "short", timeStyle: "short", timeZone: "America/Argentina/Buenos_Aires",
+});
 const quantityInput = new Intl.NumberFormat("es-AR", { useGrouping: false, maximumFractionDigits: 3 });
 export const normalizeSearch = (text) => String(text ?? "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 
@@ -17,8 +21,10 @@ export const formatQuantity = (milli) => number.format(milli / 1000);
 export function matchProducts(products, query) {
   const term = normalizeSearch(query);
   if (!term) return products;
-  return products.filter((product) => [product.name, product.code, product.barcode]
-    .some((value) => value && normalizeSearch(value).includes(term)));
+  // The internal code is hidden (new products store their id there): it only matches exactly.
+  return products.filter((product) => [product.name, product.barcode]
+    .some((value) => value && normalizeSearch(value).includes(term))
+    || (product.code && normalizeSearch(product.code) === term));
 }
 
 export function exactScanProduct(matches, query) {

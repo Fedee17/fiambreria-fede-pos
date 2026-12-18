@@ -100,6 +100,8 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
   const pricing = roundedPrice(draft.price_cents);
   const price = pricing?.rounded;
   const changingPrice = baseline && pricing?.cents > 0 && pricing.cents !== baseline.price_cents;
+  // The shelf label prints the saved sheet: any unsaved name, unit or price change must be saved first.
+  const labelOutdated = baseline && (changingPrice || draft.name.trim() !== baseline.name || draft.unit_type !== baseline.unit_type);
 
   useEffect(() => {
     if (!productId) return;
@@ -294,8 +296,8 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
           </div>
         </section>}
         <div className="web-manage-actions">
-          {baseline && <button type="button" className="web-quiet" disabled={busy || !(baseline.price_cents > 0) || changingPrice}
-            title={changingPrice ? "Guardá el precio nuevo antes de imprimir la etiqueta." : undefined}
+          {baseline && <button type="button" className="web-quiet" disabled={busy || !(baseline.price_cents > 0) || labelOutdated}
+            title={labelOutdated ? "Guardá los cambios antes de imprimir la etiqueta." : undefined}
             onClick={() => setLabel(true)}>Imprimir etiqueta</button>}
           <button type="button" className="web-quiet" onClick={onClose} disabled={busy}>Cancelar</button>
           <button className="web-primary" disabled={busy || stale}>{busy ? "Guardando…" : "Guardar producto"}</button>
