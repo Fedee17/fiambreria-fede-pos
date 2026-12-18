@@ -1,0 +1,168 @@
+import assert from "node:assert/strict";
+import { readFile, readdir } from "node:fs/promises";
+import test from "node:test";
+import { PGlite } from "@electric-sql/pglite";
+
+const migrations = new URL("../supabase/migrations/", import.meta.url);
+const clerk = "00000000-0000-4000-8000-000000000001";
+const manager = "00000000-0000-4000-8000-000000000003";
+const cheese = "00000000-0000-4000-8000-000000000031";
+const ham = "00000000-0000-4000-8000-000000000032";
+const costsMigration = "20261218120000_pos_real_receipt_costs.sql";
+
+async function openDatabase(t, beforeMigration) {
+  const db = await PGlite.create();
+  t.after(() => db.close());
+  await db.exec(`
+    create role anon;
+    create role authenticated;
+    create role service_role bypassrls;
+    create schema auth;
+    create table auth.users (id uuid primary key);
+    create function auth.uid() returns uuid language sql stable as
+      $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+    insert into auth.users values ('${clerk}'), ('${manager}');
+  `);
+  for (const filename of (await readdir(migrations)).filter((name) => name.endsWith(".sql")).sort()) {
+    await beforeMigration?.(db, filename);
+    await db.exec(await readFile(new URL(filename, migrations), "utf8"));
+  }
+  await db.exec(`
+    insert into pos_private.staff (user_id, can_manage) values ('${clerk}', false), ('${manager}', true)
+      on conflict (user_id) do nothing;
+    insert into public.pos_products (id, code, name, unit_type, price_cents, stock_milli, average_cost_micros,
+      last_purchase_cost_micros, gain_basis_points, is_test) values
+      ('${cheese}', 'TEST-RCP-1', 'TEST-Queso de recepción', 'unit', 10000, 2000, 80000000, 80000000, 5000, false),
+      ('${ham}', 'TEST-RCP-2', 'TEST-Jamón de recepción', 'kg', 900000, null, 0, null, null, false);
+  `);
+  return db;
+}
+
+function asUser(db, user, sql, params = []) {
+  return db.transaction(async (tx) => {
+    await tx.exec("set local role authenticated");
+    await tx.query("select set_config('request.jwt.claim.sub', $1, true)", [user]);
+    return tx.query(sql, params);
+  });
+}
+
+const receive = (db, id, form, user = manager) =>
+  asUser(db, user, "select public.pos_confirm_real_receipt($1, $2) as receipt", [id, JSON.stringify(form)])
+    .then(({ rows: [{ receipt }] }) => receipt);
+
+const baseForm = (overrides = {}) => ({
+  supplier: "Distribuidora Sur", received_on: "2026-12-01", documents: ["0005-00002528"],
+  declared_total_cents: 95000, initialize_stock: false,
+  items: [{ product_id: cheese, quantity_milli: 10000, invoice_cost_micros: 100000000, discount_cents: 5000, gain_basis_points: null }],
+  ...overrides,
+});
+
+const product = async (db, id) => (await db.query(
+  "select stock_milli, average_cost_micros, last_purchase_cost_micros, gain_basis_points, price_cents from public.pos_products where id = $1",
+  [id])).rows[0];
+
+test("Recepción actualiza stock, último costo efectivo, costo promedio y precio de venta", async (t) => {
+  const db = await openDatabase(t);
+  const receipt = await receive(db, "00000000-0000-4000-8000-000000000101", baseForm());
+
+  // 10 units x $100 - $50 discount = $950; effective cost $95; price $95 x 1,50 = $142,50.
+  assert.deepEqual(await product(db, cheese), {
+    stock_milli: 12000, average_cost_micros: 92500000, last_purchase_cost_micros: 95000000,
+    gain_basis_points: 5000, price_cents: 14250,
+  });
+  const [line] = receipt.items;
+  assert.equal(line.subtotal_cents, 95000);
+  assert.equal(line.effective_cost_micros, 95000000);
+  assert.equal(line.price_before_cents, 10000);
+  assert.equal(line.price_after_cents, 14250);
+  assert.equal(line.average_before_micros, 80000000);
+  assert.equal(line.average_after_micros, 92500000);
+
+  // Retrying the same request does not receive the goods twice.
+  await receive(db, "00000000-0000-4000-8000-000000000101", baseForm());
+  assert.equal((await product(db, cheese)).stock_milli, 12000);
+});
+
+test("Recepción rechaza el mismo comprobante aunque el proveedor se escriba distinto", async (t) => {
+  const db = await openDatabase(t);
+  await receive(db, "00000000-0000-4000-8000-000000000102", baseForm());
+  for (const supplier of ["DISTRIBUIDORA SUR S.A.", "Distribuidora  Súr SA", "distribuidora sur s.r.l."]) {
+    await assert.rejects(receive(db, crypto.randomUUID(), baseForm({ supplier })), { code: "23505" });
+  }
+  assert.equal((await product(db, cheese)).stock_milli, 12000);
+});
+
+test("Recepción pide confirmar un comprobante que ya figura para otro proveedor", async (t) => {
+  const db = await openDatabase(t);
+  await receive(db, "00000000-0000-4000-8000-000000000103", baseForm());
+  const other = baseForm({ supplier: "Lácteos del Norte" });
+  await assert.rejects(receive(db, crypto.randomUUID(), other), { code: "P1403", message: /Distribuidora Sur/ });
+  assert.equal((await product(db, cheese)).stock_milli, 12000);
+  await receive(db, crypto.randomUUID(), { ...other, other_supplier_confirmed: true });
+  assert.equal((await product(db, cheese)).stock_milli, 22000);
+});
+
+test("Recepción no registra nada si el total, la ganancia o el permiso fallan", async (t) => {
+  const db = await openDatabase(t);
+  await assert.rejects(receive(db, crypto.randomUUID(), baseForm({ declared_total_cents: 95001 })), { code: "P1405" });
+  const noGain = baseForm({
+    documents: ["0005-00002529"], declared_total_cents: null, initialize_stock: true,
+    items: [{ product_id: ham, quantity_milli: 1500, invoice_cost_micros: 6000000000, discount_cents: 0 }],
+  });
+  await assert.rejects(receive(db, crypto.randomUUID(), noGain), { code: "P1404" });
+  await assert.rejects(receive(db, crypto.randomUUID(), baseForm(), clerk), { code: "42501" });
+  const repeated = baseForm({ declared_total_cents: null, items: [...baseForm().items, ...baseForm().items] });
+  await assert.rejects(receive(db, crypto.randomUUID(), repeated), { code: "22023" });
+
+  assert.equal((await product(db, cheese)).stock_milli, 2000);
+  assert.equal((await product(db, ham)).stock_milli, null);
+  assert.equal((await db.query("select count(*)::int as n from pos_private.real_receipts")).rows[0].n, 0);
+  assert.equal((await db.query("select count(*)::int as n from pos_private.real_receipt_documents")).rows[0].n, 0);
+});
+
+test("Un artículo por kilo con conteo inicial toma el costo de la factura y su ganancia", async (t) => {
+  const db = await openDatabase(t);
+  await receive(db, crypto.randomUUID(), baseForm({
+    documents: ["0005-00002530"], declared_total_cents: 900000, initialize_stock: true,
+    items: [{ product_id: ham, quantity_milli: 1500, invoice_cost_micros: 6000000000, discount_cents: 0, gain_basis_points: 4000 }],
+  }));
+  // 1,5 kg x $6.000 = $9.000; price $6.000 x 1,40 = $8.400 per kg.
+  assert.deepEqual(await product(db, ham), {
+    stock_milli: 1500, average_cost_micros: 6000000000, last_purchase_cost_micros: 6000000000,
+    gain_basis_points: 4000, price_cents: 840000,
+  });
+});
+
+test("Las tablas de recepciones no se leen directamente desde una cuenta", async (t) => {
+  const db = await openDatabase(t);
+  await receive(db, crypto.randomUUID(), baseForm());
+  for (const table of ["real_receipts", "real_receipt_documents", "real_receipt_items"]) {
+    await assert.rejects(asUser(db, manager, `select * from pos_private.${table}`), { code: "42501" });
+  }
+});
+
+test("La migración unifica los proveedores anteriores sin fallar ante duplicados ya registrados", async (t) => {
+  const db = await openDatabase(t, async (database, filename) => {
+    if (filename !== costsMigration) return;
+    await database.exec(`
+      insert into pos_private.real_receipts (id, operator_id, supplier, received_on, request) values
+        ('00000000-0000-4000-8000-000000000201', '${manager}', 'Sur S.A.', '2026-11-01', '{}'),
+        ('00000000-0000-4000-8000-000000000202', '${manager}', 'SUR SA', '2026-11-02', '{}'),
+        ('00000000-0000-4000-8000-000000000203', '${manager}', 'Norte S.R.L.', '2026-11-03', '{}');
+      insert into pos_private.real_receipt_documents (receipt_id, supplier_key, reference) values
+        ('00000000-0000-4000-8000-000000000201', 'SUR S.A.', '0001-00000001'),
+        ('00000000-0000-4000-8000-000000000202', 'SUR SA', '0001-00000001'),
+        ('00000000-0000-4000-8000-000000000203', 'NORTE S.R.L.', '0001-00000002');
+    `);
+  });
+  const { rows } = await db.query(
+    "select supplier_key, reference from pos_private.real_receipt_documents order by reference, supplier_key");
+  assert.deepEqual(rows, [
+    { supplier_key: "SUR S.A.", reference: "0001-00000001" },
+    { supplier_key: "SUR SA", reference: "0001-00000001" },
+    { supplier_key: "NORTE", reference: "0001-00000002" },
+  ]);
+  await assert.rejects(receive(db, crypto.randomUUID(), baseForm({
+    supplier: "Norte", documents: ["0001-00000002"], declared_total_cents: null,
+  })), { code: "23505" });
+});

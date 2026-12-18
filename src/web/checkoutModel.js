@@ -71,23 +71,42 @@ function quantityMilliText(milli) {
   return `${milli / 1000n},${String(milli % 1000n).padStart(3, "0")}`;
 }
 
+// Scale labels print the amount in whole pesos, rounded half-up by the scale ($2.099,90 -> $2.100).
+// A weight matches a label when its exact amount lies within half a peso of it:
+// [label - $0,50, label + $0,49]. Caja always charges weight x current price, never the label.
+const labelToleranceLow = 50n;
+const labelToleranceHigh = 49n;
+
+export function scaleAmountMatches(subtotalCents, amountCents) {
+  return subtotalCents >= amountCents - Number(labelToleranceLow) && subtotalCents <= amountCents + Number(labelToleranceHigh);
+}
+
+// Grams whose half-up line subtotal falls in [lowCents, highCents]; one gram or null.
+function uniqueGram(price, lowCents, highCents) {
+  const low = lowCents * 1000n - 500n;
+  const high = highCents * 1000n + 499n;
+  const firstGram = low <= 0n ? 1n : (low + price - 1n) / price;
+  const lastGram = high / price;
+  if (firstGram !== lastGram || firstGram <= 0n || firstGram > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  return firstGram;
+}
+
 export function inferScaleQuantity(product, amountCents) {
   const priceCents = product.price_cents;
   if (!Number.isSafeInteger(priceCents) || priceCents <= 0
     || !Number.isSafeInteger(amountCents) || amountCents <= 0) return null;
 
-  // Half-up rounding includes the lower half-cent and excludes the upper one.
   const price = BigInt(priceCents);
-  const amount = BigInt(amountCents) * 1000n;
-  const firstGram = (amount - 500n + price - 1n) / price;
-  const lastGram = (amount + 499n) / price;
-  if (firstGram !== lastGram || firstGram <= 0n || firstGram > BigInt(Number.MAX_SAFE_INTEGER)) return null;
-  return quantityMilliText(firstGram);
+  const amount = BigInt(amountCents);
+  // An exact match to the cent wins; otherwise accept the weight the scale rounded to whole pesos.
+  const gram = uniqueGram(price, amount, amount)
+    ?? uniqueGram(price, amount - labelToleranceLow, amount + labelToleranceHigh);
+  return gram == null ? null : quantityMilliText(gram);
 }
 
 export function scaleTicketQuantity(product, quantity, amountCents, previousQuantity) {
   const item = ticketItem(product, quantity);
-  if (item.subtotal !== amountCents) {
+  if (!scaleAmountMatches(item.subtotal, amountCents)) {
     throw new Error("El importe de la etiqueta no coincide con el peso y el precio vigente.");
   }
   if (previousQuantity == null) return quantity;

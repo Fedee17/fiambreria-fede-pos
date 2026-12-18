@@ -1,0 +1,70 @@
+import {
+  effectiveUnitCostMicros, purchaseSubtotalCents, salePriceCentsFromCostAndGain, sumSafeIntegers,
+} from "../../electron/database/valueConverters.mjs";
+import { scaledText } from "./catalogModel.js";
+import { parseCostMicros, parseGainBasisPoints, parseMoneyCents, parseQuantityMilli } from "./numberInput.js";
+
+// Same arithmetic as pos_private.confirm_real_receipt: the discount is part of the effective
+// unit cost, and the sale price is the effective cost plus the gain on cost (AGENTS.md §6).
+
+export function receiptLineDraft(product) {
+  return {
+    product, quantity: "", discount: "",
+    cost: scaledText(product.last_purchase_cost_micros, 1000000),
+    gain: scaledText(product.gain_basis_points, 100),
+  };
+}
+
+export function calculateReceiptLine({ product, quantity, cost, discount, gain }) {
+  const unit = product.unit_type === "kg" ? "kilo" : "unidad";
+  const quantityMilli = parseQuantityMilli(quantity, `la cantidad de ${product.name}`);
+  if (!quantityMilli || (product.unit_type === "unit" && quantityMilli % 1000)) {
+    throw new Error(`Revisá la cantidad de ${product.name}.`);
+  }
+  const costMicros = parseCostMicros(cost, `el costo por ${unit} de ${product.name}`);
+  if (costMicros == null) throw new Error(`Ingresá el costo por ${unit} de ${product.name} según la factura.`);
+  const discountCents = parseMoneyCents(discount, `el descuento de ${product.name}`) ?? 0;
+  const gross = purchaseSubtotalCents(quantityMilli, costMicros);
+  if (discountCents > gross) throw new Error(`El descuento de ${product.name} supera su importe.`);
+  const gainBasisPoints = parseGainBasisPoints(gain, `la ganancia de ${product.name}`) ?? product.gain_basis_points;
+  if (gainBasisPoints == null) throw new Error(`Ingresá la ganancia sobre costo de ${product.name}.`);
+  const subtotalCents = gross - discountCents;
+  const effectiveMicros = effectiveUnitCostMicros(quantityMilli, subtotalCents);
+  return {
+    request: {
+      product_id: product.id, quantity_milli: quantityMilli, invoice_cost_micros: costMicros,
+      discount_cents: discountCents, gain_basis_points: gainBasisPoints,
+    },
+    subtotalCents,
+    priceCents: salePriceCentsFromCostAndGain(effectiveMicros, gainBasisPoints),
+  };
+}
+
+export function buildReceiptRequest({ id, supplier, date, documents, total, initialize, otherSupplierConfirmed, lines }) {
+  const refs = documents.split(/[\n,]+/).map((ref) => ref.trim()).filter(Boolean);
+  if (!refs.length || refs.length > 15 || refs.some((ref) => !/^\d{4,5}-\d{8}$/.test(ref))) {
+    throw new Error("Ingresá de uno a quince comprobantes con formato 0005-00002528.");
+  }
+  if (!lines.length || lines.length > 150) throw new Error("Agregá entre 1 y 150 productos.");
+  if (!initialize && lines.some(({ product }) => product.stock_milli == null)) {
+    throw new Error("Confirmá el conteo inicial de los artículos sin stock configurado.");
+  }
+  const calculated = lines.map(calculateReceiptLine);
+  const itemsTotal = sumSafeIntegers(calculated.map((line) => line.subtotalCents), "Total de la recepción");
+  const declared = parseMoneyCents(total, "el total de los comprobantes");
+  if (declared != null && declared !== itemsTotal) {
+    throw new Error("El total de los comprobantes no coincide con la suma de los productos.");
+  }
+  return {
+    calculated,
+    itemsTotal,
+    request: {
+      p_request_id: id,
+      p_form: {
+        supplier: supplier.trim(), received_on: date, documents: refs, declared_total_cents: declared,
+        initialize_stock: initialize, other_supplier_confirmed: otherSupplierConfirmed,
+        items: calculated.map((line) => line.request),
+      },
+    },
+  };
+}
