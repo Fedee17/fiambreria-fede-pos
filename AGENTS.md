@@ -49,8 +49,15 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - En la Caja web, el buscador despliega el catálogo al recibir foco y filtra mientras se escribe. El desplegable se cierra al elegir un producto, pulsar Escape o salir del buscador, sin mover el ticket.
 - En Productos web, Rubro se elige de un desplegable con opciones iniciales y rubros del catálogo. El código interno lo elige el operador y conserva los ceros a la izquierda. En el piloto, la base identifica los productos de prueba por separado.
 - En Productos web, los artículos por kilo pueden tener un PLU de balanza opcional y único. El PLU se guarda con cinco dígitos y se edita de forma independiente del código interno.
+- En Productos web, la Unidad de venta (junto al nombre) ofrece Por unidad, Por kilo e Importe variable. Un artículo de Importe variable no tiene precio, costo ni stock; activo, aparece en Caja real.
 - Los dueños comparten una sola PC con Windows 11. En la app y en Caja web comparten una sesión de Caja. Cambiar de dueño o de venta abierta debe requerir un solo clic, sin PIN ni autenticación adicional.
 - En la Caja web, los tres dueños pueden ingresar el monto de un artículo configurado como Importe variable. Cada ingreso crea un renglón independiente y no genera un movimiento de stock.
+- En el POS web, la interfaz es sencilla y sin fricción: sin textos explicativos salvo que sean imprescindibles (errores y estados vacíos breves), sin confirmaciones ni pasos que el sistema pueda resolver solo. Si un dato se deduce, se completa automáticamente.
+- En el modal de cobro web, el medio de pago por defecto es Efectivo con el importe exacto: F4 y Enter cobran. Los demás medios y el pago combinado quedan a un clic.
+- En Caja web, mientras la facturación electrónica no esté habilitada, «Facturar» se muestra deshabilitado con la marca «Pendiente». Los dos botones siguen visibles.
+- En Caja web, el stock insuficiente se muestra como aviso y no exige confirmación. La base sigue rechazando el cobro si la existencia cambió desde que se mostró el aviso.
+- En Recepción de mercadería web, «Registrar recepción» registra en un solo paso; cada renglón muestra el precio nuevo de Caja mientras se carga. El tipo de comprobante por defecto es Factura.
+- Si Caja web está abierta en otra pestaña, «Usar Caja acá» la toma con un clic; la otra pestaña se detiene y ofrece el mismo botón.
 
 ## 3. Stack y arquitectura
 

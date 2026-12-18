@@ -44,13 +44,6 @@
 
 .cashier-workspace .web-cashier { padding: 1rem var(--cashier-gutter); gap: clamp(1rem, 1.65vw, 1.625rem); }
 .cashier-workspace .web-sale { gap: .75rem; }
-.cashier-catalog-choice { display: flex; flex-wrap: wrap; gap: .5rem; }
-.web-page-heading.web-catalog-choice { justify-content: flex-start; gap: .5rem; }
-.cashier-catalog-choice button[aria-pressed="true"], .web-catalog-choice button[aria-pressed="true"] {
-  color: var(--accent-strong);
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
 .cashier-search { min-width: 0; }
 .cashier-search-control { position: relative; }
 .cashier-scan-form {
@@ -88,8 +81,6 @@
   background: var(--accent-soft);
   font: 700 .875rem Inter, system-ui, sans-serif;
 }
-.cashier-scan-help { margin-top: .375rem; color: var(--muted); font-size: .875rem; }
-.cashier-search-control:has(.cashier-results) + .cashier-scan-help { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .cashier-results {
   border: 1px solid var(--accent);
   border-top: 0;
@@ -285,3 +276,10 @@
 .cashier-history-dialog form { align-items: end; }
 .cashier-history-dialog form label { flex: 1 1 14rem; min-width: 0; }
 .cashier-history-dialog h3 { margin: .375rem 0; font-size: 1rem; }
+
+/* With the side navigation, Caja fills the window: open sales take the free space and the
+   status bar sits at the bottom instead of leaving an empty band below it. */
+@media (min-width: 64rem) {
+  .cashier-workspace:not([hidden]) { display: flex; flex-direction: column; min-height: 100dvh; }
+  .cashier-workspace > .cashier-open-sales { flex: 1; }
+}

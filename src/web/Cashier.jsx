@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CashRegister, Clock } from "@phosphor-icons/react";
 import { OwnerSwitch } from "../OwnerSwitch.jsx";
-import { cashierOwners, ownerName } from "../data/cashierOwners.js";
+import { cashierOwners } from "../data/cashierOwners.js";
 import { Catalog } from "./Catalog.jsx";
 import { FiscalPaymentDialog } from "./FiscalPaymentDialog.jsx";
 import { Home } from "./Home.jsx";
@@ -26,17 +26,14 @@ function describeItem(row, products) {
   }
 }
 
-function StockWarning({ shortages, acknowledged, setAcknowledged }) {
+// Stock policy: warn and keep selling. The server still checks the stock shown here did not change.
+function StockWarning({ shortages }) {
   return (
     <div className="web-warning">
       <strong>Stock insuficiente</strong>
       <ul>{shortages.map(({ product, milli }) => (
         <li key={product.id}>{product.name} · disponible {formatQuantity(product.stock_milli)} · solicitado {formatQuantity(milli)}</li>
       ))}</ul>
-      <label className="web-check">
-        <input type="checkbox" checked={acknowledged} onChange={(event) => setAcknowledged(event.target.checked)} />
-        Confirmo continuar con la existencia indicada
-      </label>
     </div>
   );
 }
@@ -52,7 +49,6 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const [fiscalPayment, setFiscalPayment] = useState(null);
   const [ticketToPrint, setTicketToPrint] = useState(null);
   const checkoutDialogOpen = paymentOpen || fiscalPayment !== null || ticketToPrint !== null;
-  const [acknowledged, setAcknowledged] = useState(false);
   const [receipt, setReceipt] = useState(null);
   const [quantityFocus, setQuantityFocus] = useState(null);
   const [authError, setAuthError] = useState("");
@@ -76,19 +72,17 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     catalogRequest.current?.abort();
     const controller = new AbortController();
     catalogRequest.current = controller;
-    if (!background) setAcknowledged(false);
     setCatalog((previous) => ({ ...previous, loading: !background, updating: background, error: "", updateError: "" }));
     try {
       const products = await getProducts(client, controller.signal);
       if (!controller.signal.aborted) {
-        setAcknowledged(false);
         setCatalog({ products, loading: false, error: "" });
       }
     } catch {
       if (!controller.signal.aborted) setCatalog((previous) => ({
         ...previous, loading: false, updating: false,
         ...(background ? { updateError: "No se pudo actualizar el catálogo." }
-          : { error: "No se pudo cargar el catálogo. Volvé a actualizar." }),
+          : { error: "No se pudo cargar el catálogo." }),
       }));
     }
   }, [client]);
@@ -138,7 +132,8 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   }
 
   function editTicket(nextRows) {
-    setAcknowledged(false);
+    // A payment typed for the previous total must not survive a ticket change (stale cash and change).
+    setPaymentDraft(defaultPaymentDraft);
     setReceipt(null);
     checkout.clearError();
     return sales.change((state) => ({
@@ -149,7 +144,6 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   function switchSale(update) {
     if (locked || sales.error || !sales.change(update)) return false;
     setPaymentDraft(defaultPaymentDraft);
-    setAcknowledged(false);
     setReceipt(null);
     setQuantityFocus(null);
     checkout.clearError();
@@ -171,7 +165,8 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   }
 
   function discardDraft(draft) {
-    if (locked || sales.error || !window.confirm(`¿Descartar el borrador ${saleNumber(draft)}?`)) return;
+    if (locked || sales.error) return;
+    if (draft.rows.length && !window.confirm(`¿Descartar el borrador ${saleNumber(draft)}?`)) return;
     const discard = (state) => finishSale(state, draft.id, createDraft(undefined, state.nextNumber, draft.ownerSlot));
     if (draft.id === sales.active.id) switchSale(discard);
     else sales.change(discard);
@@ -256,7 +251,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   }
 
   const ready = subtotal > 0 && items.every(({ product }) => (product.real === true) === realCatalog)
-    && (!shortages.length || acknowledged) && !catalog.loading
+    && !catalog.loading
     && !catalog.error && !checkout.storageError && !sales.error && !locked;
 
   function requestPayment() {
@@ -285,7 +280,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
 
   function submitPayment(options) {
     if (!fiscalPayment || !ready || fiscalPayment.subtotalCents !== subtotal || (realCatalog && options.fiscalType != null)) return;
-    const request = checkoutRequest(sales.active.id, items, fiscalPayment, acknowledged, reference, ownerSlot);
+    const request = checkoutRequest(sales.active.id, items, fiscalPayment, true, reference, ownerSlot);
     setFiscalPayment(null);
     void checkout.submit({ ...request, ...options, ...(realCatalog && { realSale: true }) });
   }
@@ -326,20 +321,18 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
               : receipt.real_sale ? "Venta registrada" : "Venta de prueba registrada"}</strong>
             <span>Total {formatMoney(receipt.total_cents)}{receipt.change_cents != null
               ? ` · Vuelto ${formatMoney(receipt.change_cents)}` : ""}</span>
-            {receipt.owner_slot && <small>Dueño: {ownerName(receipt.owner_slot)}</small>}
-            <small>{receipt.sale_number ? `Venta ${saleNumber({ number: receipt.sale_number })}` : `Operación ${receipt.id}`}</small>
           </div>}
           {checkout.pending ? <div className="web-pending">
             <p>{checkout.pending.fiscalType
               ? "Hay una factura de prueba pendiente. Reintentá para verificar el mismo comprobante."
-              : "Hay una confirmación pendiente. Podés verificarla con el mismo ticket."}</p>
+              : "Confirmación pendiente."}</p>
             <button type="button" className="web-primary" disabled={checkout.busy || checkout.storageError}
               onClick={() => checkout.submit(checkout.pending)}>
               {checkout.busy ? "Confirmando…" : "Reintentar confirmación"}
             </button>
           </div> : (
             <div className="web-checkout">
-              {shortages.length > 0 && <StockWarning shortages={shortages} acknowledged={acknowledged} setAcknowledged={setAcknowledged} />}
+              {shortages.length > 0 && <StockWarning shortages={shortages} />}
               {totalError && <p className="web-error" role="alert">{totalError}</p>}
               <div className="cashier-charge-actions">
                 <div className="web-sale-total">
@@ -361,11 +354,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
         headingRef={openSalesHeading} onDiscard={discardDraft}
         onResume={(id) => id === sales.active.id ? searchRef.current?.focus() : switchSale((state) => resumeSale(state, id))} />
       <footer className="cashier-status">
-        <span><i aria-hidden="true" /> Caja activa</span>
         <button type="button" className="web-quiet" onClick={() => setHistoryOpen(true)}>Historial de ventas</button>
-        <span>Dueño activo: {ownerName(ownerSlot)}</span>
-        {!catalog.loading && !catalog.error && <span>Productos: {searchProducts.length}</span>}
-        {!sales.error && <span>Guardado automático activo</span>}
         <button type="button" className="web-remove" onClick={() => refresh()}
           disabled={locked || catalog.loading || catalog.updating}>Actualizar catálogo</button>
       </footer>

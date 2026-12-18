@@ -1,14 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { formatMoney } from "./checkoutModel.js";
+import { businessDateTime, formatMoney } from "./checkoutModel.js";
 import { findRealProductByBarcode, getRealProducts, getRealStockDetail } from "./supabase.js";
 import { useBarcodeReader } from "./useBarcodeReader.js";
 import { saleNumber } from "./openSales.js";
 import { stockAmount } from "./stockModel.js";
 
 const pageSize = 25;
-const localTime = new Intl.DateTimeFormat("es-AR", {
-  dateStyle: "short", timeStyle: "short", timeZone: "America/Argentina/Buenos_Aires",
-});
 const movementNames = { receipt: "Ingreso", sale: "Venta", adjustment: "Ajuste" };
 
 function StockDetail({ client, id, initialProduct }) {
@@ -33,7 +30,7 @@ function StockDetail({ client, id, initialProduct }) {
   return <>
     {product && <section className="web-stock-product" aria-labelledby="stock-found-title">
       <h2 id="stock-found-title">{product.name}</h2>
-      <p role="status">Código interno {product.code} · {product.active ? "Activo en Caja" : "Inactivo en Caja"}</p>
+      <p role="status">{product.active ? "Activo en Caja" : "Inactivo en Caja"}</p>
       <dl className="web-summary">
         <div><dt>Código de barras</dt><dd>{product.barcode || "Sin configurar"}</dd></div>
         <div><dt>Precio de venta</dt><dd>{product.price_cents > 0 ? formatMoney(product.price_cents) : "Sin precio"}</dd></div>
@@ -54,7 +51,7 @@ function StockDetail({ client, id, initialProduct }) {
               <li key={movement.id}>
                 <div><strong>{movementNames[movement.kind]}{movement.reference &&
                   ` · ${movement.kind === "sale" ? saleNumber({ number: movement.reference }) : movement.reference}`}</strong>
-                  <small>{localTime.format(new Date(movement.created_at))}</small>
+                  <small>{businessDateTime.format(new Date(movement.created_at))}</small>
                   {movement.documents && <small>{movement.documents} · Recepción {movement.received_on}</small>}
                 </div>
                 <div><strong>{movement.quantity_milli > 0 ? "+" : ""}{amount(movement.quantity_milli)}</strong>
@@ -62,7 +59,7 @@ function StockDetail({ client, id, initialProduct }) {
                 </div>
               </li>
             ))}
-          </ul> : <p className="web-muted">No hay movimientos registrados en esta página.</p>}
+          </ul> : <p className="web-muted">Sin movimientos.</p>}
           {(offset > 0 || viewed.data.has_more) && <div className="web-manage-actions">
             <button type="button" className="web-quiet" disabled={!offset} onClick={() => setOffset(offset - pageSize)}>Anterior</button>
             <button type="button" className="web-quiet" disabled={!viewed.data.has_more} onClick={() => setOffset(offset + pageSize)}>Siguiente</button>
@@ -124,7 +121,7 @@ export function StockLookup({ client, initialProductId, onCreate, onOpenReceipts
           event.preventDefault();
           void lookup(barcode);
         }}>
-          <label>Nombre, código interno o código de barras
+          <label>Nombre o código de barras
             <input ref={search} type="search" autoFocus={!initialProductId} autoComplete="off" maxLength={150}
               value={barcode} placeholder="Buscá un producto o escaneá el envase" onChange={(event) => {
                 request.current?.abort();
@@ -140,12 +137,12 @@ export function StockLookup({ client, initialProductId, onCreate, onOpenReceipts
           <ul className="web-products" aria-label="Productos encontrados">
             {result.products.map((product) => <li key={product.id}>
               <button type="button" onClick={() => setResult({ id: product.id, product })}>
-                <span><strong>{product.name}</strong><small>{product.code}</small></span>
+                <span><strong>{product.name}</strong></span>
                 <span>{product.stock_milli == null ? "Sin configurar" : stockAmount(product.stock_milli, product.unit_type)}</span>
               </button>
             </li>)}
           </ul>
-          {result.hasMore && <p className="web-muted">Quedan más coincidencias. Probá con una búsqueda más específica.</p>}
+          {result.hasMore && <p className="web-muted">Hay más coincidencias.</p>}
         </> : <div>
           <p className="web-muted" role="status">No se encontró «{result.code}» en el catálogo.</p>
           {result.canCreate && <button type="button" className="web-primary" onClick={() => onCreate(result.code)}>Crear con este código</button>}

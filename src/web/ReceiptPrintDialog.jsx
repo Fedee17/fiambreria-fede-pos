@@ -1,12 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { PAYMENT_METHOD_LABELS } from "../data/paymentLogic.js";
-import { formatMoney, formatQuantity } from "./checkoutModel.js";
+import { businessDateTime, formatMoney, formatQuantity } from "./checkoutModel.js";
 import { saleNumber } from "./openSales.js";
 import { getRealSaleHistory, getTestSaleHistory } from "./supabase.js";
 import "./receiptPrint.css";
 
-const saleDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "short", timeStyle: "short" });
 
 function PrintedReceipt({ sale, realSale }) {
   return (
@@ -14,7 +13,7 @@ function PrintedReceipt({ sale, realSale }) {
       <header>
         <strong>Fiambrería Fede</strong>
         <p>{realSale ? "Ticket no fiscal" : "Ticket no fiscal de prueba"}</p>
-        <p>{saleNumber({ number: sale.sale_number })} · {saleDate.format(new Date(sale.created_at))}</p>
+        <p>{saleNumber({ number: sale.sale_number })} · {businessDateTime.format(new Date(sale.created_at))}</p>
       </header>
       <ul>
         {sale.items.map((item, index) => (

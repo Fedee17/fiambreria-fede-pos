@@ -486,6 +486,50 @@ test("los tres dueños cobran importes variables con renglones separados y sin m
   assert.deepEqual(await counts(db), { sales: 3, items: 7, payments: 6, movements: 1, stock: 0 });
 });
 
+test("Productos crea un importe variable real, Caja lo lista y lo cobra sin precio ni stock", async (t) => {
+  const db = await openDatabase(t);
+  const call = (user, sql, params = []) => asUser(db, user, (tx) => tx.query(sql, params));
+  const save = (id, revision, form) => call(manager, "select public.pos_save_real_product($1, $2, $3) as product",
+    [id, revision, JSON.stringify(form)]).then(({ rows: [{ product }] }) => product);
+  const form = { code: "TEST-VARIOS-REAL", name: "TEST-Varios", unit_type: "variable", price_cents: 0, active: true,
+    stock_min_milli: null, last_purchase_cost_micros: null, gain_basis_points: null };
+  const varios = crypto.randomUUID();
+  for (const invalid of [{ price_cents: 10000 }, { stock_min_milli: 1000 }, { scale_plu: "00012" }]) {
+    await assert.rejects(save(varios, null, { ...form, ...invalid }), { code: "22023" });
+  }
+  const created = await save(varios, null, form);
+  assert.equal(created.price_cents, 0);
+  assert.equal(created.stock_milli, null);
+  const listed = (await call(clerk, "select * from public.pos_cashier_real_products(0)")).rows;
+  assert.ok(listed.some(({ id, unit_type }) => id === varios && unit_type === "variable"));
+
+  const line = (cents) => ({ product_id: varios, quantity_milli: 1000, variable_amount_cents: cents });
+  const sell = (id, items, subtotal) => call(clerk,
+    "select public.pos_checkout_real_sale($1, $2, $3, 'cash', null, null, null, null, 2::smallint) as receipt",
+    [id, JSON.stringify(items), subtotal]).then(({ rows: [{ receipt }] }) => receipt);
+  await assert.rejects(sell(crypto.randomUUID(), [{ ...line(500), price_cents: 0 }], 500), { code: "22023" });
+  const request = crypto.randomUUID();
+  const receipt = await sell(request, [line(350005), line(495)], 350500);
+  assert.equal(receipt.total_cents, 350500);
+  assert.deepEqual(await sell(request, [line(350005), line(495)], 350500), receipt);
+  const history = (await call(clerk, "select public.pos_real_sale_history('') as sales")).rows[0].sales;
+  assert.deepEqual(history[0].items.map(({ subtotal_cents }) => Number(subtotal_cents)).sort((a, b) => a - b), [495, 350005]);
+  assert.equal((await db.query("select count(*)::int as n from pos_private.stock_movements where product_id = $1", [varios])).rows[0].n, 0);
+
+  // A unit product without stock can become variable; its price goes to 0 and it stops counting stock.
+  const loose = crypto.randomUUID();
+  await db.query(`insert into public.pos_products (id, code, name, unit_type, price_cents, stock_milli, is_test, active)
+    values ($1, 'TEST-SUELTO', 'TEST-Suelto', 'unit', 20000, 0, false, true)`, [loose]);
+  const { rows: [{ revision }] } = await db.query("select revision::int from public.pos_products where id = $1", [loose]);
+  const switched = await save(loose, revision, { ...form, code: "TEST-SUELTO", name: "TEST-Suelto" });
+  assert.equal(switched.unit_type, "variable");
+  assert.equal(switched.price_cents, 0);
+  assert.equal(switched.stock_milli, null);
+  const back = await save(loose, switched.revision, { ...form, code: "TEST-SUELTO", name: "TEST-Suelto", unit_type: "unit", price_cents: 30000 });
+  assert.equal(back.unit_type, "unit");
+  assert.equal(back.price_cents, 30000);
+});
+
 test("la referencia de venta se valida, se guarda con el cobro y se conserva en reintentos", async (t) => {
   const db = await openDatabase(t);
   const id = crypto.randomUUID();

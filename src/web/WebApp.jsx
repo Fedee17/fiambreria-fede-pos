@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Archive, CashRegister, ClipboardText, House, Package, Stack, Truck } from "@phosphor-icons/react";
+import { Archive, CashRegister, ClipboardText, House, Package, Stack } from "@phosphor-icons/react";
 import { CashierTab } from "./CashierTab.jsx";
 import { DriveBackups } from "./DriveBackups.jsx";
 import { NewRealProduct, RealProducts } from "./RealProducts.jsx";
@@ -42,11 +42,9 @@ function SignIn({ client }) {
   );
 }
 
-const catalogViews = [["products", "Productos", Package], ["suppliers", "Proveedores", Truck]];
 const cashierViews = [["home", "Inicio", House], ["cashier", "Caja", CashRegister]];
-const managementViews = [...catalogViews, ["purchases", "Compras", ClipboardText], ["stock", "Stock", Stack]];
+const managementViews = [["products", "Productos", Package], ["purchases", "Compras", ClipboardText], ["stock", "Stock", Stack]];
 const backupView = ["backups", "Respaldos", Archive];
-const pendingViews = new Set(["suppliers"]);
 
 function PosIdentity({ showTrialMode = false }) {
   return (
@@ -74,7 +72,7 @@ function PosNavigation({ view, onSelect, canManage, showBackups }) {
             <li key={id}>
               <button type="button" aria-current={view === id ? "page" : undefined} onClick={() => onSelect(id)}>
                 <Icon size={21} aria-hidden="true" />
-                <span>{label}{pendingViews.has(id) && <small className="web-nav-status">Pendiente</small>}</span>
+                <span>{label}</span>
               </button>
             </li>
           ))}
@@ -90,7 +88,6 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
   const [stockTarget, setStockTarget] = useState(null);
   const [creations, setCreations] = useState({});
   const showingCreation = Object.hasOwn(creations, view);
-  const pendingModule = pendingViews.has(view) && managementViews.find(([id]) => id === view);
 
   function openCreation(origin, barcode = "") {
     setCreations((current) => ({ ...current, [origin]: barcode }));
@@ -135,10 +132,6 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
         {canManage && view === "stock" && !showingCreation && <StockLookup key={stockTarget ?? "search"} client={client} initialProductId={stockTarget}
           onCreate={(barcode) => openCreation("stock", barcode)} onOpenReceipts={() => setView("purchases")} />}
         {canManage && <RealReceipts client={client} userId={userId} visible={view === "purchases"} />}
-        {canManage && pendingModule && <section aria-labelledby="pending-module">
-          <div className="web-page-heading"><h1 id="pending-module">{pendingModule[1]}</h1></div>
-          <p className="web-warning">Este módulo está pendiente de conexión con los datos reales.</p>
-        </section>}
         {canManage && Object.entries(creations).map(([origin, barcode]) => (
           <div key={origin} className="web-new-product" hidden={view !== origin}>
             <NewRealProduct client={client} initialBarcode={barcode} onClose={() => closeCreation(origin)} />
