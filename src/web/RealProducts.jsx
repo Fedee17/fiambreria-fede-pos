@@ -37,12 +37,16 @@ const newProductDraft = (fields) => productDraft({ active: false, ...fields, cod
 // What a product sheet sends to pos_save_real_product, with the same checks for every form.
 function productForm(draft) {
   const form = catalogPayload("products", draft);
+  if (!form.name.trim()) throw new Error("Ingresá el nombre del producto.");
+  // Importe variable: the amount is typed in Caja, so it has no price, cost or stock.
+  if (form.unit_type === "variable") return {
+    ...form, price_cents: 0, last_purchase_cost_micros: null, gain_basis_points: null, stock_min_milli: null,
+  };
   // Save exactly the "Precio final en Caja" shown, not the unrounded figure typed.
   form.price_cents = roundUpToHundredPesos(form.price_cents ?? 0);
   form.last_purchase_cost_micros = parseCostMicros(draft.last_purchase_cost_micros, "el último costo de compra");
   // The average cost comes only from receipts; the database keeps the current one.
   delete form.average_cost_micros;
-  if (!form.name.trim()) throw new Error("Ingresá el nombre del producto.");
   if (form.active && form.price_cents <= 0) throw new Error("Ingresá un precio mayor que cero para activar el producto.");
   if (form.unit_type === "unit" && form.stock_min_milli % 1000 !== 0) {
     throw new Error("Ingresá el stock mínimo en unidades enteras.");
@@ -63,6 +67,8 @@ function saveErrorMessage(code, editing) {
   return messages[code] ?? "No se pudo guardar el producto. Actualizá antes de reintentar.";
 }
 
+const unitNames = { unit: "Por unidad", kg: "Por kilo", variable: "Importe variable" };
+
 const fieldLabels = Object.fromEntries([
   ...productFields,
   ["active", "Activo en Caja"],
@@ -73,7 +79,7 @@ const fieldLabels = Object.fromEntries([
 ]);
 
 function displayedValue(key, value) {
-  if (key === "unit_type") return value === "kg" ? "Por kilo" : "Por unidad";
+  if (key === "unit_type") return unitNames[value] ?? unitNames.unit;
   if (key === "active") return value ? "Sí" : "No";
   return value || "Sin valor";
 }
@@ -101,6 +107,7 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
   const price = pricing?.rounded;
   const changingPrice = baseline && pricing?.cents > 0 && pricing.cents !== baseline.price_cents;
   // The shelf label prints the saved sheet: any unsaved name, unit or price change must be saved first.
+  const variable = draft.unit_type === "variable";
   const labelOutdated = baseline && (changingPrice || draft.name.trim() !== baseline.name || draft.unit_type !== baseline.unit_type);
 
   useEffect(() => {
@@ -211,8 +218,14 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
         <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
           <legend>Principal</legend>
           {fields(["name"])}
+          <label>Unidad de venta
+            <select value={draft.unit_type} onChange={(event) => change("unit_type", event.target.value)}>
+              {Object.entries(unitNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+            </select>
+          </label>
           <label className="web-check product-active"><input type="checkbox" checked={draft.active}
             onChange={(event) => change("active", event.target.checked)} />Activo en Caja</label>
+          {!variable && <>
           <label>Último costo de compra
             <input inputMode="decimal" value={draft.last_purchase_cost_micros}
               onChange={(event) => change("last_purchase_cost_micros", event.target.value)} />
@@ -250,26 +263,21 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
             <span>Costo promedio</span>
             <output>{baseline?.average_cost_micros > 0 ? formatCostMicros(baseline.average_cost_micros) : "Sin compras registradas"}</output>
           </div>}
+          </>}
         </fieldset>
         <div className="product-sections">
           <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
             <legend>Código de barras y rubro</legend>
             {fields(["barcode", "category"])}
           </fieldset>
-          <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
+          {!variable && <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
             <legend>Inventario</legend>
-            <label>Unidad de venta
-              <select value={draft.unit_type} onChange={(event) => change("unit_type", event.target.value)}>
-                <option value="unit">Por unidad</option>
-                <option value="kg">Por kilo</option>
-              </select>
-            </label>
             {draft.unit_type === "kg" && <label>PLU de balanza
               <input inputMode="numeric" maxLength={5} value={draft.scale_plu}
                 onChange={(event) => change("scale_plu", event.target.value)} />
             </label>}
             {fields(["stock_min_milli"])}
-          </fieldset>
+          </fieldset>}
         </div>
         {receipts?.length > 0 && <section className="product-receipts" aria-labelledby={`${headingId}-receipts`}>
           <h3 id={`${headingId}-receipts`}>Últimas recepciones</h3>
@@ -296,7 +304,7 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
           </div>
         </section>}
         <div className="web-manage-actions">
-          {baseline && <button type="button" className="web-quiet" disabled={busy || !(baseline.price_cents > 0) || labelOutdated}
+          {baseline && !variable && <button type="button" className="web-quiet" disabled={busy || !(baseline.price_cents > 0) || labelOutdated}
             title={labelOutdated ? "Guardá los cambios antes de imprimir la etiqueta." : undefined}
             onClick={() => setLabel(true)}>Imprimir etiqueta</button>}
           <button type="button" className="web-quiet" onClick={onClose} disabled={busy}>Cancelar</button>
@@ -332,7 +340,8 @@ export function NewRealProduct({ client, initialBarcode, onClose }) {
       <h1 id={headingId}>Producto creado</h1>
       <p className="web-success" role="status">
         <strong>{saved.name}</strong>
-        <span>{saved.active ? `Activo en Caja · ${formatMoney(saved.price_cents)}` : "Inactivo en Caja"}</span>
+        <span>{!saved.active ? "Inactivo en Caja"
+          : `Activo en Caja · ${saved.unit_type === "variable" ? unitNames.variable : formatMoney(saved.price_cents)}`}</span>
       </p>
       <div className="web-manage-actions">
         <button type="button" className="web-quiet" onClick={onClose}>Volver</button>
@@ -414,7 +423,8 @@ export function RealProducts({ client, visible, onCreate }) {
                     <span><strong>{product.name}</strong>
                       <small>{product.active ? "Activo" : "Inactivo"}{product.usual_supplier && ` · ${product.usual_supplier}`}</small></span>
                     <span className="web-product-price">
-                      <strong>{product.price_cents > 0 ? formatMoney(product.price_cents) : "Sin precio"}</strong>
+                      <strong>{product.unit_type === "variable" ? unitNames.variable
+                        : product.price_cents > 0 ? formatMoney(product.price_cents) : "Sin precio"}</strong>
                     </span>
                   </button>
                 </li>
