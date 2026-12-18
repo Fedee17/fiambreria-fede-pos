@@ -34,6 +34,13 @@ export function isNewSupplier(name, knownSuppliers) {
   return key !== "" && !knownSuppliers.some((known) => supplierKey(known) === key);
 }
 
+// Products created from this receipt start inactive (they had no price yet). Once the receipt
+// gives them a sale price they are activated for Caja.
+export function productsToActivate(items, createdIds) {
+  return items.filter((item) => createdIds.includes(item.product_id) && item.price_after_cents > 0)
+    .map((item) => item.product_id);
+}
+
 export function calculateReceiptLine({ product, quantity, cost, discount, gain, initialize = false }) {
   const unit = product.unit_type === "kg" ? "kilo" : "unidad";
   const quantityMilli = parseQuantityMilli(quantity, `la cantidad de ${product.name}`);

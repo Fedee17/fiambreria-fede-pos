@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
-import { isNewSupplier, supplierKey } from "../src/web/receiptModel.js";
+import { isNewSupplier, productsToActivate, supplierKey } from "../src/web/receiptModel.js";
 
 const migrations = new URL("../supabase/migrations/", import.meta.url);
 const clerk = "00000000-0000-4000-8000-000000000001";
@@ -378,4 +378,14 @@ test("Un producto creado desde Compras, sin código interno visible, entra en la
     stock_milli: 2500, average_cost_micros: 1000000000, last_purchase_cost_micros: 1000000000,
     gain_basis_points: 4000, price_cents: 140000,
   });
+
+  // With its price set by the receipt, the new product is activated for Caja; others are left as they are.
+  const ids = productsToActivate(receipt.items, [id]);
+  assert.deepEqual(ids, [id]);
+  assert.deepEqual(productsToActivate([{ product_id: id, price_after_cents: 0 }, { product_id: cheese, price_after_cents: 9000 }], [id]), []);
+  const details = (await asUser(db, manager, "select public.pos_real_product_details($1) as d", [id])).rows[0].d;
+  assert.equal(details.active, false);
+  const activated = (await asUser(db, manager, "select public.pos_save_real_product_price($1, $2, $3, true) as p",
+    [id, details.revision, details.price_cents])).rows[0].p;
+  assert.deepEqual([activated.active, activated.price_cents], [true, 140000]);
 });

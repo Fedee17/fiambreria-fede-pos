@@ -1,8 +1,8 @@
 import { useEffect, useId, useState } from "react";
 import { formatMoney, formatQuantity } from "./checkoutModel.js";
 import { ReceiptProductEditor } from "./RealProducts.jsx";
-import { buildReceiptRequest, isNewSupplier, receiptDocumentTypes, receiptLineDraft } from "./receiptModel.js";
-import { getRealProducts } from "./supabase.js";
+import { buildReceiptRequest, isNewSupplier, productsToActivate, receiptDocumentTypes, receiptLineDraft } from "./receiptModel.js";
+import { getRealProductDetails, getRealProducts, saveRealProductPrice } from "./supabase.js";
 import { usePendingOperation } from "./usePendingOperation.js";
 
 const messages = {
@@ -51,6 +51,7 @@ export function RealReceipts({ client, userId, visible }) {
   const suppliersId = useId();
   const [catalog, setCatalog] = useState(null);
   const [creating, setCreating] = useState(null);
+  const [createdIds, setCreatedIds] = useState([]);
   const [supplier, setSupplier] = useState("");
   const [date, setDate] = useState("");
   const [documentType, setDocumentType] = useState("");
@@ -124,7 +125,10 @@ export function RealReceipts({ client, userId, visible }) {
     messages,
     uncertainMessage: "No se pudo verificar la recepción. Reintentá la misma operación.",
     onSuccess(result) {
-      setNotice(`Recepción de ${result.supplier} registrada. Se actualizaron ${result.items.length} productos.`);
+      const registered = `Recepción de ${result.supplier} registrada. Se actualizaron ${result.items.length} productos.`;
+      setNotice(registered);
+      void activateCreated(productsToActivate(result.items, createdIds), registered);
+      setCreatedIds([]);
       setReview(null);
       setLines([]);
       setSupplier("");
@@ -148,9 +152,26 @@ export function RealReceipts({ client, userId, visible }) {
     setValidation("");
   }
 
+  // The receipt is already registered: a failure here only leaves the product inactive.
+  async function activateCreated(ids, registered) {
+    const failed = [];
+    for (const id of ids) {
+      try {
+        const product = await getRealProductDetails(client, id);
+        if (!product || product.active) continue;
+        const { error } = await saveRealProductPrice(client, product, product.price_cents, true);
+        if (error) throw error;
+      } catch {
+        failed.push(id);
+      }
+    }
+    if (failed.length) setNotice(`${registered} ${failed.length === 1 ? "Un producto nuevo quedó inactivo" : `${failed.length} productos nuevos quedaron inactivos`}: activalo en Productos.`);
+  }
+
   function productCreated(product) {
     setCreating(null);
     if (product.unit_type === "variable") return;
+    setCreatedIds((current) => [...current, product.id]);
     addProduct(product);
     setNotice(`${product.name} se creó y se agregó a la recepción.`);
   }
