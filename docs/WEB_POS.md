@@ -122,3 +122,12 @@ En Windows se ensayó la copia con `pg_dump` y `pg_restore` 17.12, `age` 1.4.0 y
 **Copia diaria.** Usar una fecha de Buenos Aires y admitir un solo respaldo verificado por negocio por día. Registrar el resultado en el servidor y mostrar la última copia verificada en Configuración. Reintentar fallos transitorios sin duplicar archivos. Enviar las copias sobrantes a la papelera únicamente después de verificar la nueva y conservar las últimas 30. El estado de copia verificada requiere comprobar el contenido descargado de Drive.
 
 **Activación.** Antes de habilitar el horario, comprobar el acceso concedido y revocado con dos cuentas de prueba, restaurar una copia del piloto descargada de Drive en una instancia separada, verificar la recuperación de la clave privada y observar una ejecución programada con la PC apagada. La clave privada queda fuera de la carpeta de respaldos. Acordar quién revisa los fallos. [Restauración en Supabase](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
+
+## Base de Supabase y migraciones
+
+- El proyecto vigente es `qcnqhjhuagcxxnmotwxx`. El 18/12/2026 se comparó su estructura con el repositorio (solo lectura).
+- Tres migraciones se habían aplicado directo en la base y ahora están en el repo: preparación del catálogo desde la web, precio de la unidad según su pack (`product_pack_links`) y redondeo a la centena de todo precio real (trigger). Las partes que tocaban productos reales no se copiaron.
+- Cuatro migraciones se renombraron para coincidir con la versión aplicada en la base (reserva fiscal, liquidación fiscal de prueba, gestión de productos reales y cobro real).
+- Las tres migraciones de copias en Google Drive (`20261204*_pos_drive_*`) no están aplicadas en la base.
+- Si una recepción trae un pack y su unidad, la unidad conserva el precio calculado con su propio costo de factura; si trae solo el pack, la unidad sigue al pack como antes.
+- Las migraciones nuevas se aplican una por una desde el editor SQL; no usar `supabase db push` sin revisar antes qué aplicaría.

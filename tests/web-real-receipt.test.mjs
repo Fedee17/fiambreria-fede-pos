@@ -195,3 +195,38 @@ test("Un comprobante anterior a la migración, sin tipo, bloquea factura y remit
   }
   assert.equal((await product(db, cheese)).stock_milli, 2000);
 });
+
+test("Si entran un pack y su unidad, la unidad conserva el precio de su propia factura", async (t) => {
+  const unit = "00000000-0000-4000-8000-000000000041";
+  const pack = "00000000-0000-4000-8000-000000000042";
+  const db = await openDatabase(t);
+  await db.exec(`
+    insert into public.pos_products (id, code, name, unit_type, price_cents, stock_milli, average_cost_micros,
+      last_purchase_cost_micros, gain_basis_points, is_test) values
+      ('${unit}', 'TEST-RCP-UNI', 'TEST-Unidad de pack', 'unit', 10000, 0, 0, null, 5000, false),
+      ('${pack}', 'TEST-RCP-PACK', 'TEST-Pack de 3', 'unit', 30000, 0, 0, null, 5000, false);
+    insert into pos_private.product_pack_links (pack_product_id, unit_product_id, units_per_pack)
+      values ('${pack}', '${unit}', 3);
+  `);
+  const prices = async () => (await db.query(
+    "select id, price_cents from public.pos_products where id in ($1, $2) order by id", [unit, pack])).rows
+    .map((row) => row.price_cents);
+
+  // Only the pack: $500 x 1,50 = $750 -> $800, and the existing link sets the unit to $800 / 3 -> $300.
+  await receive(db, crypto.randomUUID(), baseForm({
+    documents: ["0005-00000001"], declared_total_cents: 100000,
+    items: [{ product_id: pack, quantity_milli: 2000, invoice_cost_micros: 500000000, gain_basis_points: null }],
+  }));
+  assert.deepEqual(await prices(), [30000, 80000]);
+
+  // Pack and unit together: the unit keeps $100 x 1,50 = $150 -> $200 from its own invoice line.
+  const receipt = await receive(db, crypto.randomUUID(), baseForm({
+    documents: ["0005-00000002"], declared_total_cents: 160000,
+    items: [
+      { product_id: unit, quantity_milli: 6000, invoice_cost_micros: 100000000, gain_basis_points: null },
+      { product_id: pack, quantity_milli: 2000, invoice_cost_micros: 500000000, gain_basis_points: null },
+    ],
+  }));
+  assert.deepEqual(await prices(), [20000, 80000]);
+  assert.equal(receipt.items.find((line) => line.product_id === unit).price_after_cents, 20000);
+});

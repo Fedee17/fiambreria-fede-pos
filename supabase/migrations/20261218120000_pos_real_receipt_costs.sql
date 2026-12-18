@@ -169,10 +169,15 @@ begin
       greatest(4,length(ltrim(split_part(btrim(d),'-',1),'0'))),'0') || '-' || split_part(btrim(d),'-',2)
   from unnest(form.documents) d order by 4;
 
+  -- Packs go first: their price update also sets the price of the linked unit
+  -- (pos_products_sync_unit_price_from_pack), so a unit received in the same receipt
+  -- keeps the price calculated from its own invoice line.
   for item in
     select * from jsonb_to_recordset(form.items) as i(
       product_id uuid, quantity_milli bigint, invoice_cost_micros bigint, discount_cents bigint, gain_basis_points bigint
-    ) order by product_id
+    ) order by exists (
+      select 1 from pos_private.product_pack_links l where l.pack_product_id = i.product_id
+    ) desc, product_id
   loop
     if item.product_id is null or item.product_id = any(seen) then
       raise exception 'Hay un producto repetido en la recepción.' using errcode='22023';
