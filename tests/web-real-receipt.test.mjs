@@ -266,25 +266,29 @@ const productForm = async (db, id, overrides = {}) => {
   };
 };
 
-test("Un cambio manual de costo queda registrado y el costo promedio no se borra por error", async (t) => {
+test("El costo promedio no se cambia a mano y los cambios de costo o ganancia quedan registrados", async (t) => {
   const db = await openDatabase(t);
-  const empty = await productForm(db, cheese, { average_cost_micros: null });
-  await saveProduct(db, cheese, empty.revision, empty.form);
-  assert.equal((await product(db, cheese)).average_cost_micros, 80000000);
+  for (const average of [null, 0, 99000000]) {
+    const draft = await productForm(db, cheese, { average_cost_micros: average });
+    await saveProduct(db, cheese, draft.revision, draft.form);
+    assert.equal((await product(db, cheese)).average_cost_micros, 80000000);
+  }
   assert.equal((await db.query("select count(*)::int as n from pos_private.product_cost_changes")).rows[0].n, 0);
 
-  const zero = await productForm(db, cheese, { average_cost_micros: 0 });
-  await assert.rejects(saveProduct(db, cheese, zero.revision, zero.form), { code: "P1007" });
-
-  const changed = await productForm(db, cheese, { average_cost_micros: 90000000, gain_basis_points: 6000 });
+  const changed = await productForm(db, cheese, { last_purchase_cost_micros: 90000000, gain_basis_points: 6000 });
   await saveProduct(db, cheese, changed.revision, changed.form);
   const { rows: [audit] } = await db.query("select * from pos_private.product_cost_changes");
   assert.equal(audit.changed_by, manager);
-  assert.equal(Number(audit.average_before_micros), 80000000);
-  assert.equal(Number(audit.average_after_micros), 90000000);
+  assert.equal(Number(audit.last_cost_before_micros), 80000000);
+  assert.equal(Number(audit.last_cost_after_micros), 90000000);
   assert.equal(Number(audit.gain_before_basis_points), 5000);
   assert.equal(Number(audit.gain_after_basis_points), 6000);
+  assert.equal((await product(db, cheese)).average_cost_micros, 80000000);
   await assert.rejects(asUser(db, manager, "select * from pos_private.product_cost_changes"), { code: "42501" });
+
+  const created = crypto.randomUUID();
+  await saveProduct(db, created, null, { ...changed.form, code: "TEST-RCP-ALTA", barcode: null, average_cost_micros: 50000000 });
+  assert.equal((await product(db, created)).average_cost_micros, 0);
 });
 
 test("Un código interno o de barras repetido se informa por su nombre", async (t) => {

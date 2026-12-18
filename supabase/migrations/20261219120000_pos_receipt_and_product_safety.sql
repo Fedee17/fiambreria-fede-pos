@@ -1,7 +1,7 @@
 -- Receipts and products, safer manual work:
 -- * The initial count of a product without configured stock is confirmed line by line.
--- * Manual changes to cost or gain in Productos are recorded with who and when, and an
---   empty average cost no longer turns into zero.
+-- * The average cost is calculated only by receipts: Productos shows it but cannot change it.
+--   Manual changes to the last purchase cost or the gain are recorded with who and when.
 -- * A repeated internal code, barcode or scale PLU is reported by name.
 
 create table pos_private.product_cost_changes (
@@ -9,8 +9,6 @@ create table pos_private.product_cost_changes (
   product_id uuid not null references public.pos_products(id) on delete cascade,
   changed_by uuid not null,
   changed_at timestamptz not null default now(),
-  average_before_micros bigint,
-  average_after_micros bigint,
   last_cost_before_micros bigint,
   last_cost_after_micros bigint,
   gain_before_basis_points bigint,
@@ -69,7 +67,7 @@ begin
       average_cost_micros, last_purchase_cost_micros, gain_basis_points, stock_min_milli, is_test
     ) values (
       p_id, form.code, form.name, form.barcode, form.category, form.unit_type, form.scale_plu,
-      form.price_cents, form.active, coalesce(form.average_cost_micros, 0), form.last_purchase_cost_micros,
+      form.price_cents, form.active, 0, form.last_purchase_cost_micros,
       form.gain_basis_points, form.stock_min_milli, false
     )
     on conflict (id) do nothing
@@ -99,28 +97,18 @@ begin
       end if;
     end if;
   end if;
-  -- An empty average cost keeps the current one; it never silently becomes zero.
-  form.average_cost_micros := coalesce(form.average_cost_micros, product.average_cost_micros, 0);
-  if form.average_cost_micros = 0 and coalesce(product.average_cost_micros, 0) > 0
-     and coalesce(product.stock_milli, 0) > 0 then
-    raise exception 'El costo promedio no puede quedar en cero mientras el producto tenga existencias.'
-      using errcode = 'P1007';
-  end if;
-  if form.average_cost_micros is distinct from product.average_cost_micros
-     or form.last_purchase_cost_micros is distinct from product.last_purchase_cost_micros
+  if form.last_purchase_cost_micros is distinct from product.last_purchase_cost_micros
      or form.gain_basis_points is distinct from product.gain_basis_points then
     insert into pos_private.product_cost_changes (
-      product_id, changed_by, average_before_micros, average_after_micros,
-      last_cost_before_micros, last_cost_after_micros, gain_before_basis_points, gain_after_basis_points
+      product_id, changed_by, last_cost_before_micros, last_cost_after_micros, gain_before_basis_points, gain_after_basis_points
     ) values (
-      product.id, auth.uid(), product.average_cost_micros, form.average_cost_micros,
-      product.last_purchase_cost_micros, form.last_purchase_cost_micros, product.gain_basis_points, form.gain_basis_points
+      product.id, auth.uid(), product.last_purchase_cost_micros, form.last_purchase_cost_micros, product.gain_basis_points, form.gain_basis_points
     );
   end if;
   update public.pos_products
   set code=form.code, name=form.name, barcode=form.barcode, category=form.category,
       unit_type=form.unit_type, scale_plu=form.scale_plu,
-      active=form.active, average_cost_micros=coalesce(form.average_cost_micros,0),
+      active=form.active,
       last_purchase_cost_micros=form.last_purchase_cost_micros, gain_basis_points=form.gain_basis_points,
       stock_min_milli=form.stock_min_milli, revision=revision+1
   where id=product.id returning * into saved;

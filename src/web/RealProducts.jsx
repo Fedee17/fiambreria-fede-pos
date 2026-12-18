@@ -13,6 +13,9 @@ function productDraft(product = { active: false }) {
   return { ...fields, last_purchase_cost_micros: scaledText(product.last_purchase_cost_micros, 1000000) };
 }
 
+// Costs are stored in millionths of a peso; show them as money, rounded half-up to cents.
+const formatCostMicros = (micros) => formatMoney((BigInt(micros) + 5000n) / 10000n);
+
 function roundedPrice(value) {
   try {
     const cents = parseMoneyCents(value);
@@ -113,6 +116,8 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
       // Save exactly the "Precio final en Caja" shown above, not the unrounded figure typed.
       form.price_cents = roundUpToHundredPesos(form.price_cents ?? 0);
       form.last_purchase_cost_micros = parseCostMicros(draft.last_purchase_cost_micros, "el último costo de compra");
+      // The average cost comes only from receipts; the database keeps the current one.
+      delete form.average_cost_micros;
       if (!form.name.trim()) throw new Error("Ingresá el nombre del producto.");
       if (form.active && form.price_cents <= 0) throw new Error("Ingresá un precio mayor que cero para activar el producto.");
       if (form.unit_type === "unit" && form.stock_min_milli % 1000 !== 0) {
@@ -135,7 +140,6 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
           : "No se pudo confirmar el alta. Buscá el producto por su código antes de volver a crearlo.",
         P1004: "La unidad de venta está asociada a existencias o a un pack.",
         P1006: "Otro producto ya tiene ese PLU de balanza.",
-        P1007: "El costo promedio no puede quedar en cero mientras el producto tenga existencias.",
         P1008: "Otro producto ya usa ese código interno.",
         P1009: "Otro producto ya usa ese código de barras.",
         23505: "El código interno, el código de barras o el PLU ya está en uso.",
@@ -186,7 +190,11 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
               return <p key={name}>{name} quedará a <strong>{formatMoney(unitPrice)}</strong>.</p>;
             })}
           </div>
-          {fields(["average_cost_micros"])}
+          <div className="web-amount-preview">
+            <span>Costo promedio</span>
+            <output>{baseline?.average_cost_micros > 0 ? formatCostMicros(baseline.average_cost_micros) : "Sin compras registradas"}</output>
+            <small>Se calcula solo con cada recepción de mercadería.</small>
+          </div>
           <label>Último costo de compra
             <input inputMode="decimal" value={draft.last_purchase_cost_micros}
               onChange={(event) => change("last_purchase_cost_micros", event.target.value)} />

@@ -108,6 +108,7 @@ No uses números de punto flotante para persistir o calcular dinero crítico.
 - Debe impedir duplicados del mismo comprobante para el mismo proveedor.
 - Un fallo debe hacer rollback completo: no pueden quedar compra, stock, costos o movimientos parciales.
 - El costo promedio se conserva para valuación del stock.
+- En el POS web, el costo promedio lo calcula solamente Recepción de mercadería. Productos lo muestra y no permite editarlo.
 - El precio de venta se forma con el **último costo unitario efectivo de la factura**, no con el costo promedio.
 - Fórmula confirmada:
 

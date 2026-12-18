@@ -136,5 +136,6 @@ En Windows se ensayó la copia con `pg_dump` y `pg_restore` 17.12, `age` 1.4.0 y
 
 - El conteo inicial se confirma con una casilla en cada producto sin stock configurado. La base sigue aceptando la confirmación general que enviaba la versión anterior de la web.
 - Una recepción que no se pudo verificar queda guardada en el navegador aunque se cierre la pestaña, para reintentarla con el mismo número de operación.
-- Cada cambio manual de costo promedio, último costo o ganancia en Productos queda en `pos_private.product_cost_changes` con quién y cuándo. Si el costo promedio se deja vacío, se conserva el actual; no puede pasar a cero mientras el producto tenga existencias.
+- El costo promedio lo calcula solamente Recepción de mercadería. Productos lo muestra, pero no permite cambiarlo; un alta nueva empieza en cero hasta la primera recepción.
+- Cada cambio manual de último costo o ganancia en Productos queda en `pos_private.product_cost_changes` con quién y cuándo.
 - Un código interno, código de barras o PLU repetido se informa por su nombre.
