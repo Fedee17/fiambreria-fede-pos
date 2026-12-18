@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Archive, CashRegister, ClipboardText, House, Package, Stack } from "@phosphor-icons/react";
+import { Archive, CashRegister, ClipboardText, House, Package, Stack, Truck } from "@phosphor-icons/react";
 import { CashierTab } from "./CashierTab.jsx";
 import { DriveBackups } from "./DriveBackups.jsx";
 import { NewRealProduct, RealProducts } from "./RealProducts.jsx";
 import { RealReceipts } from "./RealReceipts.jsx";
+import { RealSuppliers } from "./RealSuppliers.jsx";
 import { StockLookup } from "./StockLookup.jsx";
 import logo from "./fiambreria-fede-logo.png";
 
@@ -43,7 +44,7 @@ function SignIn({ client }) {
 }
 
 const cashierViews = [["home", "Inicio", House], ["cashier", "Caja", CashRegister]];
-const managementViews = [["products", "Productos", Package], ["purchases", "Compras", ClipboardText], ["stock", "Stock", Stack]];
+const managementViews = [["products", "Productos", Package], ["suppliers", "Proveedores", Truck], ["purchases", "Compras", ClipboardText], ["stock", "Stock", Stack]];
 const backupView = ["backups", "Respaldos", Archive];
 
 function PosIdentity({ showTrialMode = false }) {
@@ -131,6 +132,7 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
         </div>}
         {canManage && view === "stock" && !showingCreation && <StockLookup key={stockTarget ?? "search"} client={client} initialProductId={stockTarget}
           onCreate={(barcode) => openCreation("stock", barcode)} onOpenReceipts={() => setView("purchases")} />}
+        {canManage && <div hidden={view !== "suppliers"}><RealSuppliers client={client} visible={view === "suppliers"} /></div>}
         {canManage && <RealReceipts client={client} userId={userId} visible={view === "purchases"} />}
         {canManage && Object.entries(creations).map(([origin, barcode]) => (
           <div key={origin} className="web-new-product" hidden={view !== origin}>

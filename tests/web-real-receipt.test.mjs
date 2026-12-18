@@ -389,3 +389,59 @@ test("Un producto creado desde Compras, sin código interno visible, entra en la
     [id, details.revision, details.price_cents])).rows[0].p;
   assert.deepEqual([activated.active, activated.price_cents], [true, 140000]);
 });
+
+const suppliers = (db, query = "", user = manager) =>
+  asUser(db, user, "select public.pos_real_suppliers($1) as list", [query]).then(({ rows: [{ list }] }) => list);
+const saveSupplier = (db, revision, form) =>
+  asUser(db, manager, "select public.pos_save_real_supplier($1, $2) as supplier", [revision, JSON.stringify(form)])
+    .then(({ rows: [{ supplier }] }) => supplier);
+
+test("Proveedores lista los proveedores reales y guarda su ficha", async (t) => {
+  const db = await openDatabase(t);
+  await receive(db, "00000000-0000-4000-8000-000000000171", baseForm({ supplier: "TEST-Rim S.A.", received_on: "2026-12-01" }));
+  await receive(db, "00000000-0000-4000-8000-000000000172", baseForm({
+    supplier: "TEST-Rim S.A.", received_on: "2026-12-07", documents: ["0005-00007777"],
+  }));
+
+  // A supplier known from receipts is listed without a sheet, with its receipts.
+  let [rim] = await suppliers(db);
+  assert.equal(rim.name, "TEST-Rim S.A.");
+  assert.equal(rim.revision, null);
+  assert.equal(rim.receipt_count, 2);
+  assert.equal(rim.last_received_on, "2026-12-07");
+
+  // Its sheet keeps the spelling in use, cleans the CUIT and is idempotent on retry.
+  const sheet = { name: "test-rim sa", legal_name: "TEST-Rim Sociedad Anónima", cuit: "20-11111111-2", phone: "1100000000",
+    email: "Compras@Rim.test", contact_name: "TEST-Contacto", address: "", notes: "" };
+  const saved = await saveSupplier(db, null, sheet);
+  assert.equal(saved.name, "TEST-Rim S.A.");
+  assert.equal(saved.cuit, "20111111112");
+  assert.equal(saved.email, "compras@rim.test");
+  assert.equal(saved.address, null);
+  assert.equal((await saveSupplier(db, null, sheet)).revision, saved.revision);
+  await assert.rejects(saveSupplier(db, null, { ...sheet, phone: "1199999999" }), { code: "P1203" });
+
+  // Edit with the current revision; a stale revision is rejected.
+  const edited = await saveSupplier(db, Number(saved.revision), { ...sheet, phone: "1122222222" });
+  assert.equal(edited.phone, "1122222222");
+  await assert.rejects(saveSupplier(db, Number(saved.revision), sheet), { code: "P1003" });
+
+  // Invalid CUIT or email, a CUIT in use by another supplier, and a clerk are rejected.
+  await assert.rejects(saveSupplier(db, null, { name: "TEST-Otro", cuit: "20-11111111-3" }), { code: "P1201" });
+  await assert.rejects(saveSupplier(db, null, { name: "TEST-Otro", cuit: "123" }), { code: "P1201" });
+  await assert.rejects(saveSupplier(db, null, { name: "TEST-Otro", email: "sin-arroba" }), { code: "P1202" });
+  await assert.rejects(saveSupplier(db, null, { name: "TEST-Otro", cuit: "20111111112" }), { code: "P1204" });
+  await assert.rejects(saveSupplier(db, null, { name: "  " }), { code: "22023" });
+  await assert.rejects(suppliers(db, "", clerk), { code: "42501" });
+
+  // A supplier created in Proveedores is offered in Compras and Productos, and found by CUIT or name.
+  await saveSupplier(db, null, { name: "TEST-Lácteos Nuevos" });
+  const page = (await asUser(db, manager, "select public.pos_real_products('', 0) as p")).rows[0].p;
+  assert.deepEqual(page.suppliers, ["TEST-Lácteos Nuevos", "TEST-Rim S.A."]);
+  assert.deepEqual((await suppliers(db, "2011111")).map(({ name }) => name), ["TEST-Rim S.A."]);
+  assert.deepEqual((await suppliers(db, "lacteos")).map(({ name, receipt_count: count }) => [name, count]), [["TEST-Lácteos Nuevos", 0]]);
+  const draft = await productForm(db, cheese, { usual_supplier: "test lacteos nuevos" });
+  assert.equal((await saveProduct(db, cheese, draft.revision, draft.form)).usual_supplier, "TEST-Lácteos Nuevos");
+  [rim] = (await suppliers(db, "lacteos"));
+  assert.equal(rim.product_count, 1);
+});
