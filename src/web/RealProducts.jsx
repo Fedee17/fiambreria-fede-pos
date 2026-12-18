@@ -221,12 +221,12 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
               placeholder="Elegí o escribí un proveedor" onChange={(event) => change("usual_supplier", event.target.value)} />
             <datalist id={suppliersId}>{suppliers.map((name) => <option key={name} value={name} />)}</datalist>
           </label>
-          <div className="web-amount-preview">
+          {baseline && <div className="web-amount-preview">
             <span>Último proveedor que lo entregó</span>
             <output>{receipts == null ? (linkError ? "No se pudo consultar" : "Consultando…")
               : receipts.length ? receipts[0].supplier : "Sin recepciones"}</output>
             {receipts?.length > 0 && <small>{receiptDateText(receipts[0].received_on)}</small>}
-          </div>
+          </div>}
           {fields(["price_cents"])}
           <div className="web-amount-preview product-price-preview">
             <span>Precio final en Caja</span>
@@ -244,10 +244,10 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
             <span>Ganancia en pesos</span>
             <output>{gain == null ? "—" : formatMoney(gain)}</output>
           </div>
-          <div className="web-amount-preview">
+          {baseline && <div className="web-amount-preview">
             <span>Costo promedio</span>
             <output>{baseline?.average_cost_micros > 0 ? formatCostMicros(baseline.average_cost_micros) : "Sin compras registradas"}</output>
-          </div>
+          </div>}
         </fieldset>
         <div className="product-sections">
           <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
@@ -429,7 +429,7 @@ export function RealProducts({ client, visible, onCreate }) {
           onClose={() => setEditor(null)}
           onSaved={(saved) => {
             setEditor(null);
-            setNotice(`${saved.name} guardado.${saved.price_cents > 0 ? ` Precio de venta: ${formatMoney(saved.price_cents)}.` : ""}`);
+            setNotice(`${saved.name} guardado.`);
             loadPage(offset);
           }} />}
       </div>

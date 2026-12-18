@@ -8,7 +8,6 @@ export function OpenSales({ active, parked, totalFor, onResume, onDiscard, disab
     <section className="web-open-sales cashier-open-sales" aria-labelledby="open-sales-title">
       <header>
         <h2 id="open-sales-title" ref={headingRef} tabIndex={-1} aria-keyshortcuts="F3">Ventas abiertas</h2>
-        <p>Seleccioná una venta para continuar.</p>
       </header>
       <ul className="cashier-sale-cards">
         {[active, ...parked].map((draft) => {

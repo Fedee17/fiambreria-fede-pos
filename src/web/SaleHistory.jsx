@@ -12,7 +12,7 @@ export function SaleHistoryEntry({ sale }) {
     <details>
       <summary>
         <strong>{saleNumber({ number: sale.sale_number })} · {formatMoney(sale.total_cents)}</strong>
-        <small>{saleDate.format(new Date(sale.created_at))} · {ownerName(sale.owner_slot) || "Sin dueño registrado"}
+        <small>{saleDate.format(new Date(sale.created_at))} · {ownerName(sale.owner_slot) || "—"}
           {sale.reference && <> · {sale.reference}</>}</small>
       </summary>
       <h3>Productos</h3>
@@ -61,7 +61,7 @@ export function SaleHistory({ client, onClose, realCatalog }) {
         <button className="web-quiet" type="button" onClick={() => dialog.current.close()}>Cerrar</button>
       </header>
       <form onSubmit={(event) => { event.preventDefault(); setSearch({ value: query.trim() }); }}>
-        <label>Número de venta o referencia
+        <label>Número de venta
           <input value={query} onChange={(event) => setQuery(event.target.value)} maxLength={36}
             placeholder={realCatalog ? "#0001" : "#0001 o TEST-PEDIDO"} ref={searchInput} />
         </label>
@@ -69,7 +69,7 @@ export function SaleHistory({ client, onClose, realCatalog }) {
       </form>
       {!currentResult ? <p role="status">Buscando ventas…</p>
         : currentResult.error ? <p className="web-error" role="alert">No se pudo consultar el historial. Volvé a buscar.</p>
-        : !currentResult.sales.length ? <p role="status">{search.value || realCatalog ? "No se encontraron ventas." : "Todavía no hay ventas de prueba."}</p>
+        : !currentResult.sales.length ? <p role="status">{search.value ? "No se encontraron ventas." : "Todavía no hay ventas."}</p>
         : <ul className="web-history">{currentResult.sales.map((sale) => <li key={sale.id}>
           <SaleHistoryEntry sale={sale} />
         </li>)}</ul>}

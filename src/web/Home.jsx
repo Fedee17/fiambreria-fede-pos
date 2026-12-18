@@ -72,12 +72,11 @@ function RestockPanel({ client, onOpenStock }) {
               <ArrowRight size={18} aria-hidden="true" />
             </button>
           </li>
-        ))}</ul> : <p className="web-muted">{offset ? "No hay más productos en esta página."
-          : data.with_minimum === 0 ? "Todavía no hay mínimos configurados para los productos activos. Podés cargarlos en Productos."
-          : "No hay productos activos con existencias en el mínimo o por debajo."}</p>}
+        ))}</ul> : <p className="web-muted">{offset ? "Sin más productos."
+          : data.with_minimum === 0 ? "Sin mínimos configurados."
+          : "Nada por debajo del mínimo."}</p>}
         {data.without_stock > 0 && <p className="web-muted">
-          {data.without_stock === 1 ? "1 producto con mínimo sigue sin existencias configuradas." :
-            `${data.without_stock} productos con mínimo siguen sin existencias configuradas.`}
+          {data.without_stock === 1 ? "1 sin existencia cargada." : `${data.without_stock} sin existencia cargada.`}
         </p>}
         {(offset > 0 || data.count > homeLimit) && <div className="web-manage-actions">
           <button type="button" className="web-quiet" disabled={!offset} onClick={() => setOffset(offset - homeLimit)}>Anterior</button>

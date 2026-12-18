@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { CashRegister, Clock } from "@phosphor-icons/react";
 import { OwnerSwitch } from "../OwnerSwitch.jsx";
-import { cashierOwners, ownerName } from "../data/cashierOwners.js";
+import { cashierOwners } from "../data/cashierOwners.js";
 import { Catalog } from "./Catalog.jsx";
 import { FiscalPaymentDialog } from "./FiscalPaymentDialog.jsx";
 import { Home } from "./Home.jsx";
@@ -88,7 +88,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       if (!controller.signal.aborted) setCatalog((previous) => ({
         ...previous, loading: false, updating: false,
         ...(background ? { updateError: "No se pudo actualizar el catálogo." }
-          : { error: "No se pudo cargar el catálogo. Volvé a actualizar." }),
+          : { error: "No se pudo cargar el catálogo." }),
       }));
     }
   }, [client]);
@@ -171,7 +171,8 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   }
 
   function discardDraft(draft) {
-    if (locked || sales.error || !window.confirm(`¿Descartar el borrador ${saleNumber(draft)}?`)) return;
+    if (locked || sales.error) return;
+    if (draft.rows.length && !window.confirm(`¿Descartar el borrador ${saleNumber(draft)}?`)) return;
     const discard = (state) => finishSale(state, draft.id, createDraft(undefined, state.nextNumber, draft.ownerSlot));
     if (draft.id === sales.active.id) switchSale(discard);
     else sales.change(discard);
@@ -326,13 +327,11 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
               : receipt.real_sale ? "Venta registrada" : "Venta de prueba registrada"}</strong>
             <span>Total {formatMoney(receipt.total_cents)}{receipt.change_cents != null
               ? ` · Vuelto ${formatMoney(receipt.change_cents)}` : ""}</span>
-            {receipt.owner_slot && <small>Dueño: {ownerName(receipt.owner_slot)}</small>}
-            <small>{receipt.sale_number ? `Venta ${saleNumber({ number: receipt.sale_number })}` : `Operación ${receipt.id}`}</small>
           </div>}
           {checkout.pending ? <div className="web-pending">
             <p>{checkout.pending.fiscalType
               ? "Hay una factura de prueba pendiente. Reintentá para verificar el mismo comprobante."
-              : "Hay una confirmación pendiente. Podés verificarla con el mismo ticket."}</p>
+              : "Confirmación pendiente."}</p>
             <button type="button" className="web-primary" disabled={checkout.busy || checkout.storageError}
               onClick={() => checkout.submit(checkout.pending)}>
               {checkout.busy ? "Confirmando…" : "Reintentar confirmación"}
@@ -361,11 +360,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
         headingRef={openSalesHeading} onDiscard={discardDraft}
         onResume={(id) => id === sales.active.id ? searchRef.current?.focus() : switchSale((state) => resumeSale(state, id))} />
       <footer className="cashier-status">
-        <span><i aria-hidden="true" /> Caja activa</span>
         <button type="button" className="web-quiet" onClick={() => setHistoryOpen(true)}>Historial de ventas</button>
-        <span>Dueño activo: {ownerName(ownerSlot)}</span>
-        {!catalog.loading && !catalog.error && <span>Productos: {searchProducts.length}</span>}
-        {!sales.error && <span>Guardado automático activo</span>}
         <button type="button" className="web-remove" onClick={() => refresh()}
           disabled={locked || catalog.loading || catalog.updating}>Actualizar catálogo</button>
       </footer>

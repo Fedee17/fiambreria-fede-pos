@@ -130,7 +130,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
       if (inSearch && !retailBarcode.test(code)) return false;
       clearSearch();
       setMissingScan(code);
-      setScanError(`El código ${code} no está en el catálogo ${realCatalog ? "real" : "de prueba"}.`);
+      setScanError(`Código ${code} no encontrado.`);
       focusWithSearchClosed();
       return true;
     },
@@ -183,7 +183,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
         <form className="cashier-scan-form" onSubmit={submit}>
           <Barcode size={34} aria-hidden="true" />
           <input ref={searchRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={expanded}
-            aria-label="Nombre o código de barras" aria-describedby="cashier-scan-help"
+            aria-label="Nombre o código de barras"
             aria-controls={expanded ? "cashier-search-results" : undefined}
             aria-activedescendant={activeResult ? `cashier-product-${activeResult.id}` : undefined}
             value={query} onFocus={() => setSearchOpen(true)} onClick={() => setSearchOpen(true)}
@@ -199,12 +199,10 @@ export function Catalog({ products, loading, updating, error, updateError, disab
               setMissingScan("");
             }}
             autoComplete="off" placeholder="Nombre o código de barras" disabled={loading || disabled || !!error} />
-          <kbd>Enter</kbd>
         </form>
         {expanded && <SearchResults matches={matches} activeId={activeResult?.id}
           listRef={resultList} disabled={disabled} onSelect={add} />}
       </div>
-      <p className="cashier-scan-help" id="cashier-scan-help">Escaneá con el buscador vacío o buscá por código o nombre.</p>
       {scanError && <p className="web-error" role="alert">{scanError}</p>}
       {missingScan && <button type="button" className="web-quiet" disabled={!canSearch || updating} onClick={() => {
         setQuery(missingScan);

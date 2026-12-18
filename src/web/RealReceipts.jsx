@@ -14,7 +14,7 @@ const messages = {
   P1102: "Un producto ya no está disponible. Revisá los renglones.",
   P1401: "Esta recepción ya se registró con otros datos.",
   P1402: "Confirmá el conteo inicial de cada artículo sin stock configurado.",
-  P1403: "Ese comprobante ya figura en una recepción de otro proveedor. Si es otro proveedor con la misma numeración, marcá la confirmación y volvé a revisar.",
+  P1403: "Ese comprobante figura en otro proveedor.",
   P1404: "Completá la ganancia sobre costo de cada producto.",
   P1405: "El total de los comprobantes no coincide con la suma de los productos.",
 };
@@ -53,13 +53,17 @@ export function RealReceipts({ client, userId, visible }) {
   const [creating, setCreating] = useState(null);
   const [createdIds, setCreatedIds] = useState([]);
   const [supplier, setSupplier] = useState("");
-  const [date, setDate] = useState("");
+  const [date, setDate] = useState(() => {
+    const now = new Date();
+    return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  });
   const [documentType, setDocumentType] = useState("");
   const [documents, setDocuments] = useState("");
   const [total, setTotal] = useState("");
   const [otherSupplier, setOtherSupplier] = useState(false);
   const [askOtherSupplier, setAskOtherSupplier] = useState(false);
   const [query, setQuery] = useState("");
+  const [addOnResults, setAddOnResults] = useState(false);
   const [matches, setMatches] = useState(null);
   const [searchError, setSearchError] = useState(false);
   const [lines, setLines] = useState([]);
@@ -116,6 +120,20 @@ export function RealReceipts({ client, userId, visible }) {
     }, 180);
     return () => { clearTimeout(timer); control.abort(); };
   }, [client, query, visible]);
+
+  // A scanner sends Enter before the search answers: add the product once the results arrive.
+  useEffect(() => {
+    if (!addOnResults || matches === null) return;
+    setAddOnResults(false);
+    addSearchMatch();
+  }, [addOnResults, matches]);
+
+  function addSearchMatch() {
+    const term = query.trim();
+    const available = (matches ?? []).filter((product) => !lines.some((line) => line.product.id === product.id));
+    const match = available.find((product) => product.barcode === term) ?? (available.length === 1 ? available[0] : null);
+    if (match) addProduct(match);
+  }
 
   const operation = usePendingOperation({
     key: `pos-real-receipt:${client.supabaseUrl}:${userId}`,
@@ -243,8 +261,15 @@ export function RealReceipts({ client, userId, visible }) {
             <label>Total de los comprobantes<input inputMode="decimal" value={total} onChange={(event) => setTotal(event.target.value)} /></label>
           </fieldset>
           <label>Buscar producto por nombre o código de barras
-            <input type="search" maxLength={150} value={query} onChange={(event) => {
+            <input type="search" maxLength={150} value={query} onKeyDown={(event) => {
+              // Enter (or a scanner) adds the product instead of submitting the receipt.
+              if (event.key !== "Enter") return;
+              event.preventDefault();
+              if (matches === null && query.trim()) setAddOnResults(true);
+              else addSearchMatch();
+            }} onChange={(event) => {
               setQuery(event.target.value);
+              setAddOnResults(false);
               setMatches(null);
               setSearchError(false);
             }} />
@@ -260,8 +285,7 @@ export function RealReceipts({ client, userId, visible }) {
                 </li>)}
                 <li>
                   <button type="button" onClick={() => setCreating(newProductFields(query.trim(), supplier))}>
-                    <span><strong>{matches.length ? "Crear otro producto" : "Sin resultados"}</strong>
-                      <small>Crear «{query.trim()}» sin salir de la recepción</small></span>Crear producto
+                    <span><strong>Crear «{query.trim()}»</strong></span>Crear producto
                   </button>
                 </li>
               </ul>}
@@ -271,19 +295,19 @@ export function RealReceipts({ client, userId, visible }) {
             {!createdIds.includes(product.id) && <p className="web-muted">Existencia actual: {stockLabel(product.stock_milli, product.unit_type)}
               {" · "}Precio en Caja: {formatMoney(product.price_cents ?? 0)}</p>}
             <div className="web-card-heading">
-              <label>Cantidad recibida {product.unit_type === "kg" ? "(kg)" : "(unidades)"}
+              <label>Cantidad {product.unit_type === "kg" ? "(kg)" : "(u.)"}
                 <input required inputMode={product.unit_type === "kg" ? "decimal" : "numeric"} value={quantity}
                   onChange={(event) => updateLine(product.id, "quantity", event.target.value)} />
               </label>
-              <label>Costo por {product.unit_type === "kg" ? "kilo" : "unidad"} (factura)
+              <label>Costo {product.unit_type === "kg" ? "por kilo" : "unitario"}
                 <input required inputMode="decimal" value={cost}
                   onChange={(event) => updateLine(product.id, "cost", event.target.value)} />
               </label>
-              <label>Descuento del renglón ($)
+              <label>Descuento $
                 <input inputMode="decimal" value={discount} placeholder="0"
                   onChange={(event) => updateLine(product.id, "discount", event.target.value)} />
               </label>
-              <label>Ganancia sobre costo (%)
+              <label>Ganancia %
                 <input required inputMode="decimal" value={gain}
                   onChange={(event) => updateLine(product.id, "gain", event.target.value)} />
               </label>
@@ -303,9 +327,7 @@ export function RealReceipts({ client, userId, visible }) {
         </form>}
       </section>
       <section className="web-card" aria-labelledby="real-receipt-history-title">
-        <div className="web-card-heading"><h2 id="real-receipt-history-title">Recepciones recientes</h2>
-          <button type="button" className="web-quiet" onClick={() => setRefresh((previous) => previous + 1)}>Actualizar</button>
-        </div>
+        <h2 id="real-receipt-history-title">Recepciones recientes</h2>
         {historyError ? <p className="web-error" role="alert">No se pudo consultar el historial.</p> : <ReceiptHistory receipts={history} />}
       </section>
     </div>

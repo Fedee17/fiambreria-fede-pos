@@ -62,7 +62,7 @@ function StockDetail({ client, id, initialProduct }) {
                 </div>
               </li>
             ))}
-          </ul> : <p className="web-muted">No hay movimientos registrados en esta página.</p>}
+          </ul> : <p className="web-muted">Sin movimientos.</p>}
           {(offset > 0 || viewed.data.has_more) && <div className="web-manage-actions">
             <button type="button" className="web-quiet" disabled={!offset} onClick={() => setOffset(offset - pageSize)}>Anterior</button>
             <button type="button" className="web-quiet" disabled={!viewed.data.has_more} onClick={() => setOffset(offset + pageSize)}>Siguiente</button>
