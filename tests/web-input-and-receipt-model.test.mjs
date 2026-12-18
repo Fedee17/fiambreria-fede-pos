@@ -84,3 +84,35 @@ test("Caja libera una operación que la base rechazó y conserva la incierta", (
   assert.equal(serverRejected({ message: "TypeError: Failed to fetch" }), false);
   assert.equal(serverRejected({ code: "FISCAL_REJECTED" }), false);
 });
+
+test("Productos recalcula en vivo el precio y la ganancia en pesos desde el último costo y la ganancia", async () => {
+  const { suggestedRealPrice, gainCents } = await import("../src/web/catalogModel.js");
+  // $940,33 × 1,5 = $1.410,495 → $1.410,50 → redondeado hacia arriba a $1.500.
+  assert.equal(suggestedRealPrice("940,33", "50"), 150000);
+  assert.equal(suggestedRealPrice("1000", "0"), 100000);
+  assert.equal(suggestedRealPrice("1000", "0,01"), 110000);
+  assert.equal(suggestedRealPrice("", "50"), null);
+  assert.equal(suggestedRealPrice("940,33", ""), null);
+  assert.equal(suggestedRealPrice("0", "50"), null);
+  assert.equal(suggestedRealPrice("940,33", "abc"), null);
+  assert.equal(gainCents(150000n, "940,33"), 55967n);
+  assert.equal(gainCents(150000n, "940,335"), 55966n);
+  assert.equal(gainCents(150000n, ""), null);
+  assert.equal(gainCents(null, "940,33"), null);
+});
+
+test("Al borrar o dejar a medias la ganancia o el costo, el precio vuelve al último que se escribió", async () => {
+  const { changeProductDraft } = await import("../src/web/catalogModel.js");
+  const start = { last_purchase_cost_micros: "940,33", gain_basis_points: "50", price_cents: "1500" };
+  let draft = changeProductDraft(start, "gain_basis_points", "60", "1500");
+  assert.equal(draft.price_cents, "1600");
+  draft = changeProductDraft(draft, "gain_basis_points", "", "1500");
+  assert.equal(draft.price_cents, "1500");
+  draft = changeProductDraft(draft, "last_purchase_cost_micros", "9", "1500");
+  assert.equal(draft.price_cents, "1500");
+  draft = changeProductDraft(draft, "gain_basis_points", "5", "1500");
+  assert.equal(draft.price_cents, "100");
+  draft = changeProductDraft(draft, "price_cents", "2500", "2500");
+  assert.equal(draft.price_cents, "2500");
+  assert.equal(changeProductDraft(draft, "name", "TEST-Otro", "2500").price_cents, "2500");
+});
