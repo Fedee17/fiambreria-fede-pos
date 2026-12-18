@@ -122,6 +122,16 @@ export function changeProductDraft(draft, field, value, typedPrice) {
   return next;
 }
 
+// A receipt line in the product sheet: "05/12/2026" and "10 u." or "1,5 kg".
+export function receiptDateText(isoDate) {
+  const [year, month, day] = String(isoDate).split("-");
+  return `${day}/${month}/${year}`;
+}
+
+export function receiptQuantityText(quantityMilli, unitType) {
+  return `${scaledText(quantityMilli, 1000)} ${unitType === "kg" ? "kg" : "u."}`;
+}
+
 // Gain in pesos per unit (or per kilo): final price minus the last cost, half-up to cents.
 export function gainCents(priceCents, costText) {
   try {

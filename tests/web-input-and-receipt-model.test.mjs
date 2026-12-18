@@ -116,3 +116,11 @@ test("Al borrar o dejar a medias la ganancia o el costo, el precio vuelve al úl
   assert.equal(draft.price_cents, "2500");
   assert.equal(changeProductDraft(draft, "name", "TEST-Otro", "2500").price_cents, "2500");
 });
+
+test("La ficha muestra fecha y cantidad de cada recepción en formato argentino", async () => {
+  const { receiptDateText, receiptQuantityText } = await import("../src/web/catalogModel.js");
+  assert.equal(receiptDateText("2026-12-05"), "05/12/2026");
+  assert.equal(receiptQuantityText(10000, "unit"), "10 u.");
+  assert.equal(receiptQuantityText(1500, "kg"), "1,5 kg");
+  assert.equal(receiptQuantityText(250, "kg"), "0,25 kg");
+});
