@@ -3,6 +3,8 @@ import { createRepositories } from "./database/repositories/index.mjs";
 import { createServices } from "./services/index.mjs";
 import { assertExternalEffectAllowed } from "./testing/temporaryMode.mjs";
 import { quantityToMilli } from "./database/valueConverters.mjs";
+import { INVALID_ADJUSTMENT_TYPE_MESSAGE, stockAdjustmentDirection } from "./services/stockAdjustmentTypes.mjs";
+import { INVALID_ADJUSTMENT_QUANTITY_MESSAGE } from "./services/stockService.mjs";
 
 function assertNoExtraArgs(args) {
   if (args.length > 0) throw new Error("Unexpected IPC arguments.");
@@ -38,9 +40,11 @@ function validateStockAdjustment(payload) {
   };
   if (typeof payload.quantity !== "number" || !Number.isFinite(payload.quantity) ||
       payload.quantity <= 0 || quantityToMilli(payload.quantity) <= 0) throw new Error("Invalid adjustment quantity.");
+  const type = text("type", 100, false);
+  stockAdjustmentDirection(type);
   return {
     id: text("id", 100), productId: text("productId", 100), quantity: payload.quantity,
-    reason: text("reason", 500), ownerName: text("ownerName", 100, false), type: text("type", 100, false),
+    reason: text("reason", 500), ownerName: text("ownerName", 100, false), type,
   };
 }
 
@@ -62,14 +66,18 @@ export function registerRepositoryIpcHandlers(ipcMain, database, { trustedSender
     try {
       if (!trustedSender(event) || args.length !== 1) return rejected();
       payload = validateStockAdjustment(args[0]);
-    } catch {
+    } catch (error) {
+      if (error?.code === "INVALID_ADJUSTMENT_TYPE") return { ok: false, code: "INVALID_ADJUSTMENT_TYPE", error: INVALID_ADJUSTMENT_TYPE_MESSAGE };
       return rejected();
     }
     try {
       const { services } = context();
       return { ok: true, value: services.stock.registerAdjustment(payload) };
     } catch (error) {
+      if (error?.code === "INVALID_ADJUSTMENT_QUANTITY") return { ok: false, code: "INVALID_ADJUSTMENT_QUANTITY", error: INVALID_ADJUSTMENT_QUANTITY_MESSAGE };
+      if (error?.code === "INVALID_ADJUSTMENT_TYPE") return { ok: false, code: "INVALID_ADJUSTMENT_TYPE", error: INVALID_ADJUSTMENT_TYPE_MESSAGE };
       if (error?.code === "PRODUCT_NOT_FOUND") return { ok: false, code: "PRODUCT_NOT_FOUND", error: "El producto ya no está disponible. Volvé a seleccionarlo." };
+      if (error?.code === "STOCK_NOT_CONTROLLED") return { ok: false, code: "STOCK_NOT_CONTROLLED", error: "Este producto no controla stock. No se puede registrar el ajuste." };
       if (error?.code === "VALIDATION_ERROR") return { ok: false, code: "VALIDATION_ERROR", error: "Este identificador ya se usó para otro movimiento. Revisá el ajuste original." };
       return { ok: false, code: "INTERNAL_ERROR", error: "No pudimos guardar el ajuste. El stock no se modificó. Intentá nuevamente." };
     }

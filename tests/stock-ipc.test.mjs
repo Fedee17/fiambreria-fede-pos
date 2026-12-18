@@ -8,6 +8,8 @@ import { DatabaseSync } from "node:sqlite";
 import { runMigrations } from "../electron/database/migrations.mjs";
 import { createRepositories } from "../electron/database/repositories/index.mjs";
 import { registerRepositoryIpcHandlers } from "../electron/ipcHandlers.mjs";
+import { createStockService } from "../electron/services/stockService.mjs";
+import { stockAdjustmentDirections } from "../electron/services/stockAdjustmentTypes.mjs";
 import { inventorySeed } from "../src/data/inventorySeed.example.js";
 import { adjustmentTypes } from "../src/data/inventoryStore.js";
 
@@ -35,6 +37,173 @@ function fixture(t, file = ":memory:", seed = true) {
   const stock = () => repositories.products.get("test-stock-product").stock;
   const movements = () => repositories.stockMovements.list();
   return { db, close, repositories, handlers, event, invoke, stock, movements, transactions: () => transactions };
+}
+
+function stockWriteSnapshot(f) {
+  return {
+    product: f.repositories.products.getRow("test-stock-product"),
+    movements: f.movements(),
+    owners: f.repositories.owners.list({ includeInactive: true }),
+    changes: f.db.prepare("SELECT total_changes() AS count").get().count,
+  };
+}
+
+function assertStockIntegrity(f) {
+  assert.equal(f.db.isTransaction, false);
+  assert.equal(Object.values(f.db.prepare("PRAGMA integrity_check").get())[0], "ok");
+  assert.deepEqual(f.db.prepare("PRAGMA foreign_key_check").all(), []);
+}
+
+for (const boundary of ["service", "IPC"]) {
+  const call = (f, payload) => {
+    if (boundary === "IPC") return f.invoke(payload);
+    try {
+      return { ok: true, value: createStockService(f.db, f.repositories).registerAdjustment(payload) };
+    } catch (error) {
+      return { ok: false, code: error.code, error: error.message };
+    }
+  };
+
+  test(`stock ${boundary} rejects new adjustments for products without stock control before any write`, (t) => {
+    const f = fixture(t);
+    f.repositories.products.save({ ...f.repositories.products.get("test-stock-product"), controlsStock: false });
+    const before = stockWriteSnapshot(f);
+    const result = call(f, request());
+    assert.deepEqual(result, {
+      ok: false,
+      code: "STOCK_NOT_CONTROLLED",
+      error: "Este producto no controla stock. No se puede registrar el ajuste.",
+    });
+    assert.deepEqual(stockWriteSnapshot(f), before);
+    assert.equal(f.movements().length, 0);
+    assert.equal(f.repositories.owners.list().length, 0);
+    assert.doesNotMatch(JSON.stringify(result), /SQLITE|stack|business\.sqlite|Error invoking remote method|[\\/]/);
+    assertStockIntegrity(f);
+  });
+
+  test(`stock ${boundary} replays confirmed history after stock control is disabled but rejects a new id`, (t) => {
+    const f = fixture(t);
+    const payload = request({ type: "initial" });
+    const first = call(f, payload);
+    assert.equal(first.ok, true);
+    assert.equal(f.stock(), 12);
+    assert.equal(first.value.stockBefore, 10);
+    assert.equal(first.value.stockAfter, 12);
+    f.repositories.products.save({ ...f.repositories.products.get("test-stock-product"), controlsStock: false });
+    const before = stockWriteSnapshot(f);
+    assert.deepEqual(call(f, payload), first);
+    assert.equal(f.stock(), null);
+    assert.equal(f.movements().length, 1);
+    assert.deepEqual(stockWriteSnapshot(f), before);
+    assert.equal(call(f, { ...payload, id: "TEST-DISABLED-NEW" }).code, "STOCK_NOT_CONTROLLED");
+    assert.equal(call(f, { ...payload, quantity: 3 }).code, "VALIDATION_ERROR");
+    assert.deepEqual(stockWriteSnapshot(f), before);
+    assertStockIntegrity(f);
+  });
+
+  test(`stock ${boundary} rejects unknown adjustment types without any writes`, (t) => {
+    const f = fixture(t);
+    const before = stockWriteSnapshot(f);
+    for (const type of ["correction_oot", "unknown", "INITIAL", "constructor", "__proto__", "toString", "SQLITE secret /private/business.sqlite stack"]) {
+      const result = call(f, request({ type }));
+      assert.deepEqual(result, {
+        ok: false, code: "INVALID_ADJUSTMENT_TYPE",
+        error: "El tipo de ajuste no es válido. Seleccioná una opción disponible.",
+      });
+      assert.deepEqual(stockWriteSnapshot(f), before);
+      assert.equal(f.transactions(), 0);
+      assertStockIntegrity(f);
+    }
+  });
+
+  test(`stock ${boundary} preserves explicit directions and idempotency for every admitted type`, (t) => {
+    const f = fixture(t);
+    const expectedTypes = [
+      ["initial", "in"], ["correction_in", "in"], ["correction_out", "out"],
+      ["waste", "out"], ["own_use", "out"], ["breakage", "out"], ["shortage", "out"],
+      ["customer_return", "in"], ["supplier_return", "out"], ["Ajuste manual", "in"],
+    ];
+    assert.deepEqual(adjustmentTypes.map(({ key, direction }) => [key, direction]), expectedTypes.slice(0, -1));
+    assert.deepEqual(Object.entries(stockAdjustmentDirections), expectedTypes);
+    let stock = 10;
+    for (const [type, direction] of expectedTypes) {
+      const payload = request({ id: `TEST-ALL-TYPES-${type}`, type });
+      const result = call(f, payload);
+      assert.equal(result.ok, true);
+      assert.equal(result.value.stockBefore, stock);
+      stock += direction === "in" ? 2 : -2;
+      assert.equal(result.value.stockAfter, stock);
+      assert.equal(result.value.quantity, direction === "in" ? 2 : -2);
+      assert.equal(result.value.type, type);
+      assert.equal(f.stock(), stock);
+      const beforeReplay = stockWriteSnapshot(f);
+      assert.deepEqual(call(f, payload), result);
+      assert.deepEqual(stockWriteSnapshot(f), beforeReplay);
+      assertStockIntegrity(f);
+    }
+    assert.equal(f.movements().length, expectedTypes.length);
+  });
+
+  test(`stock ${boundary} accepts unit integers and weight quantities of up to three decimals`, (t) => {
+    const f = fixture(t);
+    for (const [unitType, quantities] of [["unit", [1, 2]], ["kg", [0.001, 0.5, 1.125]]]) {
+      f.repositories.products.save({ ...f.repositories.products.get("test-stock-product"), unitType, stock: 10 });
+      let stockMilli = 10000;
+      for (const quantity of quantities) {
+        const payload = request({ id: `TEST-QTY-${unitType}-${quantity}`, quantity, type: "correction_in" });
+        const result = call(f, payload);
+        assert.equal(result.ok, true);
+        assert.equal(result.value.stockBefore, stockMilli / 1000);
+        stockMilli += Math.round(quantity * 1000);
+        assert.equal(result.value.stockAfter, stockMilli / 1000);
+        assert.equal(result.value.quantity, quantity);
+        assert.equal(f.stock(), stockMilli / 1000);
+        const beforeReplay = stockWriteSnapshot(f);
+        assert.deepEqual(call(f, payload), result);
+        assert.deepEqual(stockWriteSnapshot(f), beforeReplay);
+        assertStockIntegrity(f);
+      }
+    }
+    assert.equal(f.movements().length, 5);
+  });
+
+  test(`stock ${boundary} rejects invalid quantities without partial stock, owner or movement writes`, (t) => {
+    const f = fixture(t);
+    for (const unitType of ["unit", "kg"]) {
+      f.repositories.products.save({ ...f.repositories.products.get("test-stock-product"), unitType });
+      const before = stockWriteSnapshot(f);
+      const invalid = [1.0001, 0.0009, 0, -1, NaN, Infinity, -Infinity, Number.MAX_SAFE_INTEGER];
+      if (unitType === "unit") invalid.push(0.5, 1.001);
+      for (const quantity of invalid) {
+        const result = call(f, request({ quantity }));
+        const structuralRejection = !Number.isFinite(quantity) || quantity <= 0 || quantity === Number.MAX_SAFE_INTEGER;
+        assert.equal(result.ok, false);
+        assert.equal(result.code, boundary === "IPC" && structuralRejection ? "VALIDATION_ERROR" : "INVALID_ADJUSTMENT_QUANTITY");
+        if (result.code === "INVALID_ADJUSTMENT_QUANTITY") {
+          assert.equal(result.error, "La cantidad debe ser positiva: entera para productos por unidad o con hasta tres decimales para productos por peso.");
+        }
+        assert.doesNotMatch(result.error, /SQLITE|stack|adjustment\.quantity|Error invoking remote method/);
+        assert.deepEqual(stockWriteSnapshot(f), before);
+        assertStockIntegrity(f);
+      }
+    }
+  });
+
+  test(`stock ${boundary} replays fractional history after changing the product to unit`, (t) => {
+    const f = fixture(t);
+    f.repositories.products.save({ ...f.repositories.products.get("test-stock-product"), unitType: "kg" });
+    const payload = request({ quantity: 0.5, type: "correction_in" });
+    const first = call(f, payload);
+    assert.equal(first.ok, true);
+    f.repositories.products.save({ ...f.repositories.products.get("test-stock-product"), unitType: "unit" });
+    const before = stockWriteSnapshot(f);
+    assert.deepEqual(call(f, payload), first);
+    assert.equal(call(f, { ...payload, id: "TEST-NEW-FRACTIONAL" }).code, "INVALID_ADJUSTMENT_QUANTITY");
+    assert.deepEqual(stockWriteSnapshot(f), before);
+    assert.equal(f.stock(), 10.5);
+    assert.equal(f.movements().length, 1);
+    assertStockIntegrity(f);
+  });
 }
 
 test("stock IPC confirms one service transaction and returns the persisted movement", (t) => {
@@ -146,7 +315,7 @@ test("stock IPC replays the same persistent id across connections without duplic
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   assert.deepEqual(reopened.invoke(request()), first);
   for (const patch of [{ quantity: 3 }, { reason: "Otro motivo" }, { productId: "test-other-product" },
-    { ownerName: "TEST-OTHER-OWNER" }, { type: "Otro tipo" }]) {
+    { ownerName: "TEST-OTHER-OWNER" }, { type: "correction_in" }]) {
     assert.equal(reopened.invoke(request(patch)).code, "VALIDATION_ERROR");
   }
   assert.equal(reopened.stock(), 12);

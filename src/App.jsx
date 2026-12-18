@@ -1981,7 +1981,11 @@ export function App() {
           stockAdjustmentOperation.current = null;
           setNotice(recovering ? "Ajuste pendiente recuperado" : "Ajuste registrado");
         } catch (error) {
-          if (!sent) throw new Error("No pudimos conservar el ajuste pendiente. No se envió el ajuste. Intentá nuevamente.");
+          if (!sent) {
+            // Only release a new attempt; an existing operation may already be committed.
+            if (!previous) stockAdjustmentOperation.current = null;
+            throw new Error("No pudimos conservar el ajuste pendiente. No se envió el ajuste. Intentá nuevamente.");
+          }
           if (operation.confirmed) {
             throw new Error("El ajuste fue guardado, pero no se pudo actualizar el stock en pantalla. Recargá los datos.");
           }

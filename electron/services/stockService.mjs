@@ -1,13 +1,27 @@
 import { microsToCost, milliToQuantity, quantityToMilli, runInTransaction } from "../database/valueConverters.mjs";
 
-const outgoingAdjustmentTypes = new Set(["correction_out", "waste", "own_use", "breakage", "shortage", "supplier_return"]);
+import { DEFAULT_STOCK_ADJUSTMENT_TYPE, stockAdjustmentDirection } from "./stockAdjustmentTypes.mjs";
+
+export const INVALID_ADJUSTMENT_QUANTITY_MESSAGE = "La cantidad debe ser positiva: entera para productos por unidad o con hasta tres decimales para productos por peso.";
+
+function invalidQuantity() {
+  return Object.assign(new Error(INVALID_ADJUSTMENT_QUANTITY_MESSAGE), { code: "INVALID_ADJUSTMENT_QUANTITY" });
+}
 
 export function createStockService(database, repositories) {
   return {
-    registerAdjustment({ productId, quantity, reason, ownerName, type = "Ajuste manual", id }) {
+    registerAdjustment({ productId, quantity, reason, ownerName, type = DEFAULT_STOCK_ADJUSTMENT_TYPE, id }) {
+      const direction = stockAdjustmentDirection(type);
       return runInTransaction(database, () => {
-        const quantityMilli = quantityToMilli(quantity, "adjustment.quantity");
-        const signedQuantityMilli = outgoingAdjustmentTypes.has(type) ? -quantityMilli : quantityMilli;
+        let quantityMilli;
+        try {
+          if (typeof quantity !== "number" || !Number.isFinite(quantity) || quantity <= 0) throw invalidQuantity();
+          quantityMilli = quantityToMilli(quantity, "adjustment.quantity");
+          if (quantityMilli <= 0) throw invalidQuantity();
+        } catch {
+          throw invalidQuantity();
+        }
+        const signedQuantityMilli = direction === "out" ? -quantityMilli : quantityMilli;
         const existing = id ? repositories.stockMovements.get(id) : null;
         if (existing) {
           if (existing.origin !== "adjustment" || existing.productId !== productId ||
@@ -20,6 +34,15 @@ export function createStockService(database, repositories) {
         }
         const product = repositories.products.getRow(productId);
         if (!product) throw Object.assign(new Error("Product not found."), { code: "PRODUCT_NOT_FOUND" });
+        if (product.controls_stock !== 1) {
+          throw Object.assign(new Error("Este producto no controla stock. No se puede registrar el ajuste."), { code: "STOCK_NOT_CONTROLLED" });
+        }
+        // Apply new quantity rules only after historical idempotent replay.
+        // Compare with the exact stored scale instead of rounding excess decimals.
+        if (quantity !== milliToQuantity(quantityMilli) ||
+            (product.unit_type === "unit" && !Number.isInteger(quantity))) {
+          throw invalidQuantity();
+        }
         const owner = ownerName ? repositories.owners.ensureByName(ownerName) : null;
         const stockBefore = product.stock_quantity_milli ?? 0;
         const stockAfter = stockBefore + signedQuantityMilli;

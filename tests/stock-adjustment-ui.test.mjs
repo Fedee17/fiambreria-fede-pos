@@ -215,21 +215,80 @@ test("invalid or corrupt pending drafts are discarded without IPC or unrelated s
   }
 });
 
-test("storage failure prevents IPC and retry keeps the original operation id", async (t) => {
+test("invalid 501-character reason leaves no IPC or pending operation and can be corrected", async (t) => {
+  const f = fixture(t);
+  f.context.adjust = { ...f.context.adjust, reason: "x".repeat(501) };
+  await f.submit();
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.storage.getItem(PENDING_STOCK_ADJUSTMENT_KEY), null);
+  assert.equal(f.context.stockAdjustmentOperation.current, null);
+  assert.equal(f.state().formOpen, true);
+  assert.equal(f.state().saving, false);
+  assert.equal(f.repositories.stockMovements.list().length, 0);
+  assert.match(f.state().error, /No se envió el ajuste/);
+  f.context.adjust = { ...f.context.adjust, reason: "TEST-motivo corregido" };
+  await f.submit();
+  assert.equal(f.calls.length, 1);
+  assert.equal(f.calls[0].reason, "TEST-motivo corregido");
+  assert.equal(f.state().error, "");
+  assert.equal(f.state().stock, 12);
+  assert.equal(f.state().formOpen, false);
+  assert.equal(f.repositories.stockMovements.list().length, 1);
+});
+
+test("storage failure before IPC releases the id and permits a corrected new attempt", async (t) => {
   const storage = memoryStorage();
   const set = storage.setItem;
   let fail = true;
   storage.setItem = (...args) => { if (fail) throw new Error("QuotaExceededError"); return set(...args); };
   const f = fixture(t, { storage });
+  const allocated = [];
+  const newId = f.context.crypto.randomUUID;
+  f.context.crypto.randomUUID = () => { const id = newId(); allocated.push(id); return id; };
   await f.submit();
-  const id = f.context.stockAdjustmentOperation.current.id;
   assert.equal(f.calls.length, 0);
+  assert.equal(f.context.stockAdjustmentOperation.current, null);
+  assert.equal(storage.getItem(PENDING_STOCK_ADJUSTMENT_KEY), null);
+  assert.equal(f.state().formOpen, true);
+  assert.equal(f.state().saving, false);
   assert.equal(f.state().stock, 10);
   assert.match(f.state().error, /No se envió el ajuste/);
   fail = false;
+  f.context.adjust = { ...f.context.adjust, reason: "TEST-intento corregido" };
   await f.submit();
-  assert.equal(f.calls[0].id, id);
+  assert.equal(f.calls.length, 1);
+  assert.notEqual(f.calls[0].id, allocated[0]);
+  assert.equal(f.calls[0].reason, "TEST-intento corregido");
+  assert.equal(f.state().error, "");
   assert.equal(f.state().stock, 12);
+  assert.equal(f.repositories.stockMovements.list().length, 1);
+});
+
+test("recovered committed pending adjustment stays protected if storage fails before retry IPC", async (t) => {
+  const storage = memoryStorage();
+  savePendingStockAdjustment(savedAdjustment, storage);
+  const f = fixture(t, { storage });
+  assert.equal(f.invoke(savedAdjustment).ok, true);
+  const set = storage.setItem;
+  let fail = true;
+  storage.setItem = (...args) => { if (fail) throw new Error("QuotaExceededError"); return set(...args); };
+  await f.recover();
+  assert.equal(f.calls.length, 0);
+  assert.equal(f.context.stockAdjustmentOperation.current.id, savedAdjustment.id);
+  assert.equal(f.context.stockRecovery.blocked, true);
+  assert.deepEqual(loadPendingStockAdjustment(storage).payload, savedAdjustment);
+  f.context.adjust = { ...f.context.adjust, qty: "3", reason: "TEST-otro ajuste" };
+  await f.submit();
+  assert.equal(f.calls.length, 0);
+  assert.match(f.state().error, /Recuperá el ajuste pendiente/);
+  assert.equal(f.context.stockAdjustmentOperation.current.id, savedAdjustment.id);
+  fail = false;
+  await f.recover();
+  assert.deepEqual(f.calls, [savedAdjustment]);
+  assert.equal(f.context.stockRecovery.blocked, false);
+  assert.equal(f.state().stock, 12);
+  assert.equal(f.repositories.stockMovements.list().length, 1);
+  assert.equal(loadPendingStockAdjustment(storage).payload, null);
 });
 
 test("temporary mode never accesses pending storage or recovers/sends an adjustment", async (t) => {
@@ -317,6 +376,16 @@ test("lost confirmation after commit replays the same id without applying stock 
   assert.equal(f.repositories.products.get("test-ui-stock").stock, 12);
   assert.equal(f.state().formOpen, true);
   assert.doesNotMatch(f.state().error, /private|Transport/);
+  const pending = loadPendingStockAdjustment(f.storage).payload;
+  const original = { ...f.context.adjust };
+  f.context.adjust = { ...original, qty: "3" };
+  await f.submit();
+  assert.equal(f.calls.length, 1);
+  assert.match(f.state().error, /Reintentá el ajuste original/);
+  assert.equal(f.context.stockAdjustmentOperation.current.id, pending.id);
+  assert.deepEqual(loadPendingStockAdjustment(f.storage).payload, pending);
+  assert.equal(f.repositories.stockMovements.list().length, 1);
+  f.context.adjust = original;
   await f.submit();
   assert.equal(f.calls[0].id, f.calls[1].id);
   assert.equal(f.state().stock, 12);
