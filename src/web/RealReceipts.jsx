@@ -6,7 +6,7 @@ import { getRealProductDetails, getRealProducts, saveRealProductPrice } from "./
 import { usePendingOperation } from "./usePendingOperation.js";
 
 const messages = {
-  22023: "Revisá el proveedor, la fecha, los comprobantes y las cantidades.",
+  22023: "Revisá el proveedor, la fecha, el comprobante y las cantidades.",
   22007: "La fecha de recepción no es válida.",
   22008: "La fecha de recepción no es válida.",
   23505: "Hay un comprobante repetido o ya registrado para este proveedor.",
@@ -16,7 +16,7 @@ const messages = {
   P1402: "Confirmá el conteo inicial de cada artículo sin stock configurado.",
   P1403: "Ese comprobante figura en otro proveedor.",
   P1404: "Completá la ganancia sobre costo de cada producto.",
-  P1405: "El total de los comprobantes no coincide con la suma de los productos.",
+  P1405: "El total del comprobante no coincide con la suma de los productos.",
 };
 
 const stockLabel = (amount, unit) => amount == null ? "Sin configurar"
@@ -58,7 +58,7 @@ export function RealReceipts({ client, userId, visible }) {
     return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   });
   const [documentType, setDocumentType] = useState("invoice");
-  const [documents, setDocuments] = useState("");
+  const [documentNumber, setDocumentNumber] = useState("");
   const [total, setTotal] = useState("");
   const [otherSupplier, setOtherSupplier] = useState(false);
   const [askOtherSupplier, setAskOtherSupplier] = useState(false);
@@ -148,7 +148,7 @@ export function RealReceipts({ client, userId, visible }) {
       setCreatedIds([]);
       setLines([]);
       setSupplier("");
-      setDocuments("");
+      setDocumentNumber("");
       setDocumentType("invoice");
       setTotal("");
       setOtherSupplier(false);
@@ -199,7 +199,7 @@ export function RealReceipts({ client, userId, visible }) {
     let prepared;
     try {
       prepared = buildReceiptRequest({
-        id: crypto.randomUUID(), supplier, date, documentType, documents, total,
+        id: crypto.randomUUID(), supplier, date, documentType, documentNumber, total,
         otherSupplierConfirmed: otherSupplier, lines,
       });
     } catch (failure) {
@@ -249,9 +249,9 @@ export function RealReceipts({ client, userId, visible }) {
                 {Object.entries(receiptDocumentTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-            <label>Comprobantes<textarea required rows={2} value={documents} placeholder="Uno por línea" maxLength={240}
-              onChange={(event) => setDocuments(event.target.value)} /></label>
-            <label>Total de los comprobantes<input inputMode="decimal" value={total} onChange={(event) => setTotal(event.target.value)} /></label>
+            <label>Número de comprobante<input required maxLength={14} value={documentNumber} placeholder="0005-00002528"
+              autoComplete="off" onChange={(event) => setDocumentNumber(event.target.value)} /></label>
+            <label>Total del comprobante<input inputMode="decimal" value={total} onChange={(event) => setTotal(event.target.value)} /></label>
           </fieldset>
           <label>Buscar producto por nombre o código de barras
             <input type="search" maxLength={150} value={query} onKeyDown={(event) => {
