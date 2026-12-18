@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { costToMicros, moneyToCents } from "../../electron/database/valueConverters.mjs";
-import { catalogDraft, catalogPayload, productCategoryOptions, productFields, scaledText } from "./catalogModel.js";
+import {
+  catalogDraft, catalogPayload, productCategoryOptions, productFields, roundUpToHundredPesos, scaledText,
+} from "./catalogModel.js";
 import { formatMoney } from "./checkoutModel.js";
+import { parseCostMicros, parseMoneyCents } from "./numberInput.js";
 import { getRealProductDetails, getRealProducts, saveRealProduct } from "./supabase.js";
 
 const pageSize = 50;
@@ -13,8 +15,8 @@ function productDraft(product = { active: false }) {
 
 function roundedPrice(value) {
   try {
-    const cents = moneyToCents(value);
-    return cents == null ? null : { cents, rounded: ((BigInt(cents) + 9999n) / 10000n) * 10000n };
+    const cents = parseMoneyCents(value);
+    return cents == null ? null : { cents, rounded: BigInt(roundUpToHundredPesos(cents)) };
   } catch {
     return null;
   }
@@ -108,12 +110,9 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
     let form;
     try {
       form = catalogPayload("products", draft);
-      form.price_cents ??= 0;
-      try {
-        form.last_purchase_cost_micros = costToMicros(draft.last_purchase_cost_micros);
-      } catch {
-        throw new Error("Ingresá un valor válido para el último costo de compra.");
-      }
+      // Save exactly the "Precio final en Caja" shown above, not the unrounded figure typed.
+      form.price_cents = roundUpToHundredPesos(form.price_cents ?? 0);
+      form.last_purchase_cost_micros = parseCostMicros(draft.last_purchase_cost_micros, "el último costo de compra");
       if (!form.name.trim()) throw new Error("Ingresá el nombre del producto.");
       if (form.active && form.price_cents <= 0) throw new Error("Ingresá un precio mayor que cero para activar el producto.");
       if (form.unit_type === "unit" && form.stock_min_milli % 1000 !== 0) {

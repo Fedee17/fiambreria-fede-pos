@@ -1,6 +1,7 @@
 import {
-  costToMicros, gainPercentToBasisPoints, moneyToCents, quantityToMilli, salePriceCentsFromCostAndGain,
+  costToMicros, gainPercentToBasisPoints, salePriceCentsFromCostAndGain,
 } from "../../electron/database/valueConverters.mjs";
+import { parseCostMicros, parseGainBasisPoints, parseMoneyCents, parseQuantityMilli } from "./numberInput.js";
 
 export const productFields = [
   ["name", "Nombre", { required: true, maxLength: 150 }],
@@ -36,10 +37,10 @@ export function productCategoryOptions(products) {
   return [unclassifiedCategory, ...[...categories].sort((a, b) => a.localeCompare(b, "es-AR"))];
 }
 const scaledConverters = {
-  price_cents: moneyToCents,
-  average_cost_micros: costToMicros,
-  gain_basis_points: gainPercentToBasisPoints,
-  stock_min_milli: quantityToMilli,
+  price_cents: parseMoneyCents,
+  average_cost_micros: parseCostMicros,
+  gain_basis_points: parseGainBasisPoints,
+  stock_min_milli: parseQuantityMilli,
 };
 
 export function scaledText(value, scale, minimumDecimals = 0) {
@@ -82,13 +83,17 @@ export function catalogPayload(entity, draft) {
   for (const [key, label] of productFields) {
     const convert = scaledConverters[key];
     if (!convert) continue;
-    try {
-      values[key] = convert(draft[key], label);
-    } catch {
-      throw new Error(`Ingresá un valor válido para ${label.toLowerCase()}.`);
-    }
+    values[key] = convert(draft[key], label.toLowerCase());
   }
   return values;
+}
+
+// Real product prices are rounded up to the next hundred pesos (10000 cents), as Productos shows.
+export function roundUpToHundredPesos(cents) {
+  if (!Number.isSafeInteger(cents) || cents < 0) throw new Error("Revisá el precio de venta.");
+  const rounded = Number(((BigInt(cents) + 9999n) / 10000n) * 10000n);
+  if (!Number.isSafeInteger(rounded)) throw new Error("El precio de venta es demasiado grande.");
+  return rounded;
 }
 
 export function productPriceFromDraft(draft, original) {

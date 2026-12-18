@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { moneyToCents, quantityToMilli } from "../../electron/database/valueConverters.mjs";
 import { formatMoney, formatQuantity } from "./checkoutModel.js";
+import { buildReceiptRequest, receiptDocumentTypes, receiptLineDraft } from "./receiptModel.js";
 import { getRealProducts } from "./supabase.js";
 import { usePendingOperation } from "./usePendingOperation.js";
 
@@ -13,6 +13,9 @@ const messages = {
   P1102: "Un producto ya no está disponible. Revisá los renglones.",
   P1401: "Esta recepción ya se registró con otros datos.",
   P1402: "Confirmá el conteo inicial de los artículos sin stock configurado.",
+  P1403: "Ese comprobante ya figura en una recepción de otro proveedor. Si es otro proveedor con la misma numeración, marcá la confirmación y volvé a revisar.",
+  P1404: "Completá la ganancia sobre costo de cada producto.",
+  P1405: "El total de los comprobantes no coincide con la suma de los productos.",
 };
 
 const stockLabel = (amount, unit) => amount == null ? "Sin configurar"
@@ -25,11 +28,12 @@ function ReceiptHistory({ receipts }) {
     <li key={receipt.id}>
       <details>
         <summary><strong>{receipt.supplier}</strong> · {receipt.received_on}
-          <small>{receipt.documents.join(", ")}{receipt.declared_total_cents != null && ` · ${formatMoney(receipt.declared_total_cents)}`}</small>
+          <small>{receipt.document_type && `${receiptDocumentTypes[receipt.document_type]} `}{receipt.documents.join(", ")}{receipt.declared_total_cents != null && ` · ${formatMoney(receipt.declared_total_cents)}`}</small>
         </summary>
         <ul>{receipt.items.map((item) => <li key={item.product_id}>
           <strong>{item.product_name}</strong>
           <small>Ingreso: {stockLabel(item.quantity_milli, item.unit_type)} · {stockLabel(item.before_milli, item.unit_type)} → {stockLabel(item.after_milli, item.unit_type)}</small>
+          {item.price_after_cents != null && <small>Precio: {formatMoney(item.price_before_cents ?? 0)} → {formatMoney(item.price_after_cents)}</small>}
         </li>)}</ul>
       </details>
     </li>
@@ -39,9 +43,12 @@ function ReceiptHistory({ receipts }) {
 export function RealReceipts({ client, userId, visible }) {
   const [supplier, setSupplier] = useState("");
   const [date, setDate] = useState("");
+  const [documentType, setDocumentType] = useState("");
   const [documents, setDocuments] = useState("");
   const [total, setTotal] = useState("");
   const [initialize, setInitialize] = useState(false);
+  const [otherSupplier, setOtherSupplier] = useState(false);
+  const [askOtherSupplier, setAskOtherSupplier] = useState(false);
   const [query, setQuery] = useState("");
   const [matches, setMatches] = useState(null);
   const [searchError, setSearchError] = useState(false);
@@ -97,15 +104,21 @@ export function RealReceipts({ client, userId, visible }) {
       setLines([]);
       setSupplier("");
       setDocuments("");
+      setDocumentType("");
       setTotal("");
       setInitialize(false);
+      setOtherSupplier(false);
+      setAskOtherSupplier(false);
       setRefresh((previous) => previous + 1);
     },
-    onRejected() { setReview(null); },
+    onRejected(code) {
+      setReview(null);
+      if (code === "P1403") setAskOtherSupplier(true);
+    },
   });
 
   function addProduct(product) {
-    setLines((current) => [...current, { product, quantity: "" }]);
+    setLines((current) => [...current, receiptLineDraft(product)]);
     setQuery("");
     setMatches(null);
     setValidation("");
@@ -117,27 +130,17 @@ export function RealReceipts({ client, userId, visible }) {
     setValidation("");
     setNotice("");
     try {
-      const refs = documents.split(/[\n,]+/).map((ref) => ref.trim()).filter(Boolean);
-      if (!refs.length || refs.length > 15 || refs.some((ref) => !/^\d{4,5}-\d{8}$/.test(ref))) {
-        throw new Error("Ingresá de uno a quince comprobantes con formato 0005-00002528.");
-      }
-      if (!lines.length || lines.length > 150) throw new Error("Agregá entre 1 y 150 productos.");
-      if (!initialize && lines.some(({ product }) => product.stock_milli == null)) {
-        throw new Error(messages.P1402);
-      }
-      const items = lines.map(({ product, quantity }) => {
-        const amount = quantityToMilli(quantity);
-        if (!amount || (product.unit_type === "unit" && amount % 1000)) throw new Error(`Revisá la cantidad de ${product.name}.`);
-        return { product_id: product.id, quantity_milli: amount };
-      });
-      setReview({ p_request_id: crypto.randomUUID(), p_form: {
-        supplier: supplier.trim(), received_on: date, documents: refs, declared_total_cents: moneyToCents(total),
-        initialize_stock: initialize, items,
-      } });
+      setReview(buildReceiptRequest({
+        id: crypto.randomUUID(), supplier, date, documentType, documents, total, initialize,
+        otherSupplierConfirmed: otherSupplier, lines,
+      }));
     } catch (failure) {
       setValidation(failure.message);
     }
   }
+
+  const updateLine = (productId, field, value) => setLines((current) =>
+    current.map((line) => line.product.id === productId ? { ...line, [field]: value } : line));
 
   return <div hidden={!visible}>
     <div className="web-page-heading"><h1>Compras</h1></div>
@@ -153,19 +156,29 @@ export function RealReceipts({ client, userId, visible }) {
             onClick={() => operation.submit(operation.pending)}>{operation.busy ? "Confirmando…" : "Reintentar confirmación"}</button>
         </div> : review ? <div className="web-pending">
           <h3>Confirmá el ingreso</h3>
-          <p>{review.p_form.supplier} · {review.p_form.documents.join(", ")}</p>
-          <ul>{review.p_form.items.map((item, index) => <li key={item.product_id}>
+          <p>{review.request.p_form.supplier} · {receiptDocumentTypes[review.request.p_form.document_type]}{" "}
+            {review.request.p_form.documents.join(", ")}</p>
+          <ul>{review.calculated.map(({ request: item, subtotalCents, priceCents }, index) => <li key={item.product_id}>
             {lines[index].product.name} · {stockLabel(item.quantity_milli, lines[index].product.unit_type)}
+            {" · "}{formatMoney(subtotalCents)}
+            <small> Precio en Caja: {formatMoney(lines[index].product.price_cents ?? 0)} → {formatMoney(priceCents)}</small>
           </li>)}</ul>
+          <p><strong>Total: {formatMoney(review.itemsTotal)}</strong></p>
           <div className="web-manage-actions">
             <button type="button" className="web-quiet" onClick={() => setReview(null)}>Volver a editar</button>
             <button type="button" className="web-primary" disabled={operation.storageError}
-              onClick={() => operation.submit(review)}>Registrar recepción</button>
+              onClick={() => operation.submit(review.request)}>Registrar recepción</button>
           </div>
         </div> : <form className="web-manage-form" onSubmit={prepare}>
           <fieldset className="web-manage-fields">
             <label>Proveedor<input required maxLength={150} value={supplier} onChange={(event) => setSupplier(event.target.value)} /></label>
             <label>Fecha de recepción<input required type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+            <label>Tipo de comprobante
+              <select required value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
+                <option value="" disabled>Elegí factura o remito</option>
+                {Object.entries(receiptDocumentTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
             <label>Comprobantes<textarea required rows={2} value={documents} placeholder="Uno por línea" maxLength={240}
               onChange={(event) => setDocuments(event.target.value)} /></label>
             <label>Total de los comprobantes<input inputMode="decimal" value={total} onChange={(event) => setTotal(event.target.value)} /></label>
@@ -189,21 +202,35 @@ export function RealReceipts({ client, userId, visible }) {
                 </li>)}
               </ul>}
           </div>}
-          {lines.map(({ product, quantity }) => <div key={product.id} className="web-purchase-line">
+          {lines.map(({ product, quantity, cost, discount, gain }) => <div key={product.id} className="web-purchase-line">
             <strong>{product.name}</strong>
-            <p className="web-muted">Existencia actual: {stockLabel(product.stock_milli, product.unit_type)}</p>
+            <p className="web-muted">Existencia actual: {stockLabel(product.stock_milli, product.unit_type)}
+              {" · "}Precio en Caja: {formatMoney(product.price_cents ?? 0)}</p>
             <div className="web-card-heading">
               <label>Cantidad recibida {product.unit_type === "kg" ? "(kg)" : "(unidades)"}
                 <input required inputMode={product.unit_type === "kg" ? "decimal" : "numeric"} value={quantity}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setLines((current) => current.map((line) => line.product.id === product.id ? { ...line, quantity: value } : line));
-                  }} />
+                  onChange={(event) => updateLine(product.id, "quantity", event.target.value)} />
+              </label>
+              <label>Costo por {product.unit_type === "kg" ? "kilo" : "unidad"} (factura)
+                <input required inputMode="decimal" value={cost}
+                  onChange={(event) => updateLine(product.id, "cost", event.target.value)} />
+              </label>
+              <label>Descuento del renglón ($)
+                <input inputMode="decimal" value={discount} placeholder="0"
+                  onChange={(event) => updateLine(product.id, "discount", event.target.value)} />
+              </label>
+              <label>Ganancia sobre costo (%)
+                <input required inputMode="decimal" value={gain}
+                  onChange={(event) => updateLine(product.id, "gain", event.target.value)} />
               </label>
               <button type="button" className="web-quiet" aria-label={`Quitar ${product.name}`}
                 onClick={() => setLines((current) => current.filter((line) => line.product.id !== product.id))}>Quitar</button>
             </div>
           </div>)}
+          {askOtherSupplier && <label className="web-check">
+            <input type="checkbox" checked={otherSupplier} onChange={(event) => setOtherSupplier(event.target.checked)} />
+            Es otro proveedor que usa la misma numeración de comprobante.
+          </label>}
           {lines.some(({ product }) => product.stock_milli == null) && <label className="web-check">
             <input type="checkbox" checked={initialize} onChange={(event) => setInitialize(event.target.checked)} />
             La cantidad ingresada es todo el stock actual de los artículos sin configurar.

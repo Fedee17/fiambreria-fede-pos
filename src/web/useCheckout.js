@@ -1,5 +1,5 @@
 import { confirmRealSale, confirmTestSale } from "./supabase.js";
-import { usePendingOperation } from "./usePendingOperation.js";
+import { serverRejected, usePendingOperation } from "./usePendingOperation.js";
 
 const messages = {
   P1001: "Cambió un precio. Revisá el ticket actualizado antes de volver a cobrar.",
@@ -28,5 +28,7 @@ export function useCheckout(client, { key, signal, beforeClear, onSuccess, onRej
     uncertainMessage: "No se pudo verificar el cobro. Reintentá la misma confirmación.",
     onSuccess,
     onRejected,
+    // A fiscal sale may already be authorized when a later step fails: never forget it here.
+    isRejection: (failure, request) => request.fiscalType == null && serverRejected(failure),
   });
 }

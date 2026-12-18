@@ -12,9 +12,18 @@ function loadPending(key, storage) {
   }
 }
 
+// A Postgres error (SQLSTATE) or a PostgREST error means the server answered and the
+// transaction did not commit, so the request can be safely forgotten. A network failure
+// or a missing code stays uncertain and keeps the pending request for a retry.
+export const serverRejected = (failure) =>
+  typeof failure?.code === "string" && /^([0-9A-Z]{5}|PGRST\d{3})$/.test(failure.code);
+
+export const rejectedMessage =
+  "La operación no se registró. Revisá los datos y volvé a intentar. Si se repite, avisá al encargado.";
+
 export function usePendingOperation({
   key, send, messages, uncertainMessage, onSuccess, onRejected,
-  storage = () => sessionStorage, signal, beforeClear,
+  storage = () => sessionStorage, signal, beforeClear, isRejection = serverRejected,
 }) {
   const [pending, setPending] = useState(() => loadPending(key, storage));
   const [busy, setBusy] = useState(false);
@@ -42,9 +51,10 @@ export function usePendingOperation({
       const { data, error: failure } = await send(request);
       if (signal?.aborted) return;
       if (failure) {
-        if (Object.hasOwn(messages, failure.code)) {
+        const known = Object.hasOwn(messages, failure.code);
+        if (known || isRejection(failure, request)) {
           clearPending();
-          setError(messages[failure.code]);
+          setError(known ? messages[failure.code] : rejectedMessage);
           onRejected?.(failure.code);
           return;
         }

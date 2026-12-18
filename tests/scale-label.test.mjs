@@ -41,7 +41,7 @@ test("Caja calcula el peso al gramo cuando reproduce el importe de la etiqueta",
 });
 
 test("Caja solicita el peso si el importe no determina una cantidad positiva única", () => {
-  assert.equal(inferScaleQuantity(product, 24100), null);
+  assert.equal(inferScaleQuantity({ ...product, price_cents: 100 }, 24000), null);
   assert.equal(inferScaleQuantity({ ...product, price_cents: 250 }, 100), null);
   assert.equal(inferScaleQuantity({ ...product, price_cents: 0 }, 24000), null);
   assert.equal(inferScaleQuantity({ ...product, price_cents: 1 }, Number.MAX_SAFE_INTEGER), null);
@@ -51,4 +51,17 @@ test("Caja rechaza acumular etiquetas si el redondeo cambia el total", () => {
   assert.throws(() => scaleTicketQuantity(
     { ...product, price_cents: 19999 }, "0,500", 10000, "0,500",
   ), /no coincide al sumar ambos pesos/);
+});
+
+test("Caja acepta la etiqueta redondeada a pesos enteros y cobra peso por precio", () => {
+  // $8.300/kg x 0,253 kg = $2.099,90; the scale prints $2.100.
+  const priced = { ...product, price_cents: 830000 };
+  assert.equal(inferScaleQuantity(priced, 210000), "0,253");
+  assert.equal(scaleTicketQuantity(priced, "0,253", 210000), "0,253");
+  assert.equal(ticketItem(priced, "0,253").subtotal, 209990);
+  // $800/kg x 0,301 kg = $240,80, printed as $241.
+  assert.equal(inferScaleQuantity(product, 24100), "0,301");
+  // Half a peso or more away from the label is rejected.
+  assert.throws(() => scaleTicketQuantity(priced, "0,254", 210000), /importe de la etiqueta no coincide/);
+  assert.throws(() => scaleTicketQuantity(priced, "0,252", 210000), /importe de la etiqueta no coincide/);
 });
