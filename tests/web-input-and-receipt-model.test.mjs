@@ -58,7 +58,7 @@ test("Recepción calcula subtotal y precio igual que la base", () => {
 test("Recepción arma la solicitud y controla el total declarado", () => {
   const lines = [{ ...receiptLineDraft(cheese), quantity: "10", cost: "100", discount: "50" }];
   const base = { id: "r1", supplier: " Sur ", date: "2026-12-01", documentType: "delivery_note", documents: "0005-00002528",
-    total: "950", initialize: false, otherSupplierConfirmed: false, lines };
+    total: "950", otherSupplierConfirmed: false, lines };
   const { request, itemsTotal } = buildReceiptRequest(base);
   assert.equal(itemsTotal, 95000);
   assert.equal(request.p_form.declared_total_cents, 95000);
@@ -67,8 +67,12 @@ test("Recepción arma la solicitud y controla el total declarado", () => {
   assert.throws(() => buildReceiptRequest({ ...base, documentType: "" }), /facturas o remitos/);
   assert.throws(() => buildReceiptRequest({ ...base, total: "12.345" }), /no coincide/);
   assert.throws(() => buildReceiptRequest({ ...base, documents: "5-1" }), /formato/);
-  assert.throws(() => buildReceiptRequest({ ...base, lines: [{ ...receiptLineDraft(ham), quantity: "1", cost: "1", gain: "1" }] }),
-    /conteo inicial/);
+  // The initial count is confirmed for each product without configured stock.
+  const hamLine = { ...receiptLineDraft(ham), quantity: "1", cost: "1", gain: "1" };
+  assert.throws(() => buildReceiptRequest({ ...base, total: "", lines: [...lines, hamLine] }), new RegExp(`stock actual`));
+  const counted = buildReceiptRequest({ ...base, total: "", lines: [...lines, { ...hamLine, initialize: true }] }).request;
+  assert.equal(counted.p_form.items[1].initialize_stock, true);
+  assert.equal(Object.hasOwn(counted.p_form.items[0], "initialize_stock"), false);
 });
 
 test("Caja libera una operación que la base rechazó y conserva la incierta", () => {

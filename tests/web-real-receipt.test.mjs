@@ -230,3 +230,70 @@ test("Si entran un pack y su unidad, la unidad conserva el precio de su propia f
   assert.deepEqual(await prices(), [20000, 80000]);
   assert.equal(receipt.items.find((line) => line.product_id === unit).price_after_cents, 20000);
 });
+
+test("El conteo inicial se confirma producto por producto", async (t) => {
+  const db = await openDatabase(t);
+  const otherHam = "00000000-0000-4000-8000-000000000033";
+  await db.exec(`insert into public.pos_products (id, code, name, unit_type, price_cents, stock_milli, average_cost_micros,
+    gain_basis_points, is_test) values ('${otherHam}', 'TEST-RCP-3', 'TEST-Salame de recepción', 'kg', 100000, null, 0, 4000, false)`);
+  const line = (product_id, initialize_stock) => ({
+    product_id, quantity_milli: 1000, invoice_cost_micros: 1000000000, discount_cents: 0, gain_basis_points: 4000, initialize_stock,
+  });
+  const form = (items) => baseForm({ declared_total_cents: null, items });
+  await assert.rejects(receive(db, crypto.randomUUID(), form([line(ham, true), line(otherHam, false)])), { code: "P1402" });
+  assert.equal((await product(db, ham)).stock_milli, null);
+  await receive(db, crypto.randomUUID(), form([line(ham, true), line(otherHam, true)]));
+  assert.equal((await product(db, ham)).stock_milli, 1000);
+  assert.equal((await product(db, otherHam)).stock_milli, 1000);
+});
+
+const saveProduct = (db, id, revision, form) =>
+  asUser(db, manager, "select public.pos_save_real_product($1, $2, $3) as product", [id, revision, JSON.stringify(form)])
+    .then(({ rows: [{ product: saved }] }) => saved);
+
+const productForm = async (db, id, overrides = {}) => {
+  const { rows: [row] } = await db.query("select * from public.pos_products where id = $1", [id]);
+  return {
+    form: {
+      code: row.code, name: row.name, barcode: row.barcode, category: row.category, unit_type: row.unit_type,
+      scale_plu: row.scale_plu, price_cents: Number(row.price_cents), active: row.active,
+      average_cost_micros: row.average_cost_micros == null ? null : Number(row.average_cost_micros),
+      last_purchase_cost_micros: row.last_purchase_cost_micros == null ? null : Number(row.last_purchase_cost_micros),
+      gain_basis_points: row.gain_basis_points == null ? null : Number(row.gain_basis_points),
+      stock_min_milli: row.stock_min_milli == null ? null : Number(row.stock_min_milli), ...overrides,
+    },
+    revision: Number(row.revision),
+  };
+};
+
+test("Un cambio manual de costo queda registrado y el costo promedio no se borra por error", async (t) => {
+  const db = await openDatabase(t);
+  const empty = await productForm(db, cheese, { average_cost_micros: null });
+  await saveProduct(db, cheese, empty.revision, empty.form);
+  assert.equal((await product(db, cheese)).average_cost_micros, 80000000);
+  assert.equal((await db.query("select count(*)::int as n from pos_private.product_cost_changes")).rows[0].n, 0);
+
+  const zero = await productForm(db, cheese, { average_cost_micros: 0 });
+  await assert.rejects(saveProduct(db, cheese, zero.revision, zero.form), { code: "P1007" });
+
+  const changed = await productForm(db, cheese, { average_cost_micros: 90000000, gain_basis_points: 6000 });
+  await saveProduct(db, cheese, changed.revision, changed.form);
+  const { rows: [audit] } = await db.query("select * from pos_private.product_cost_changes");
+  assert.equal(audit.changed_by, manager);
+  assert.equal(Number(audit.average_before_micros), 80000000);
+  assert.equal(Number(audit.average_after_micros), 90000000);
+  assert.equal(Number(audit.gain_before_basis_points), 5000);
+  assert.equal(Number(audit.gain_after_basis_points), 6000);
+  await assert.rejects(asUser(db, manager, "select * from pos_private.product_cost_changes"), { code: "42501" });
+});
+
+test("Un código interno o de barras repetido se informa por su nombre", async (t) => {
+  const db = await openDatabase(t);
+  await db.exec(`update public.pos_products set barcode = '7790000000099' where id = '${ham}'`);
+  const sameCode = await productForm(db, cheese, { code: "TEST-RCP-2" });
+  await assert.rejects(saveProduct(db, cheese, sameCode.revision, sameCode.form), { code: "P1008" });
+  const sameBarcode = await productForm(db, cheese, { barcode: "7790000000099" });
+  await assert.rejects(saveProduct(db, cheese, sameBarcode.revision, sameBarcode.form), { code: "P1009" });
+  const created = { ...sameCode.form, code: "TEST-RCP-NEW", barcode: "7790000000099", active: false };
+  await assert.rejects(saveProduct(db, crypto.randomUUID(), null, created), { code: "P1009" });
+});

@@ -134,6 +134,10 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
         P1003: baseline ? "El producto cambió mientras lo editabas. Revisá la versión actual para continuar."
           : "No se pudo confirmar el alta. Buscá el producto por su código antes de volver a crearlo.",
         P1004: "La unidad de venta está asociada a existencias o a un pack.",
+        P1006: "Otro producto ya tiene ese PLU de balanza.",
+        P1007: "El costo promedio no puede quedar en cero mientras el producto tenga existencias.",
+        P1008: "Otro producto ya usa ese código interno.",
+        P1009: "Otro producto ya usa ese código de barras.",
         23505: "El código interno, el código de barras o el PLU ya está en uso.",
         22023: "Revisá los campos y el precio antes de guardar.",
       };

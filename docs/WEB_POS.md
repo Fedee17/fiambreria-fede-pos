@@ -131,3 +131,10 @@ En Windows se ensayó la copia con `pg_dump` y `pg_restore` 17.12, `age` 1.4.0 y
 - Las tres migraciones de copias en Google Drive (`20261204*_pos_drive_*`) no están aplicadas en la base.
 - Si una recepción trae un pack y su unidad, la unidad conserva el precio calculado con su propio costo de factura; si trae solo el pack, la unidad sigue al pack como antes.
 - Las migraciones nuevas se aplican una por una desde el editor SQL; no usar `supabase db push` sin revisar antes qué aplicaría.
+
+## Recepción y Productos: controles manuales
+
+- El conteo inicial se confirma con una casilla en cada producto sin stock configurado. La base sigue aceptando la confirmación general que enviaba la versión anterior de la web.
+- Una recepción que no se pudo verificar queda guardada en el navegador aunque se cierre la pestaña, para reintentarla con el mismo número de operación.
+- Cada cambio manual de costo promedio, último costo o ganancia en Productos queda en `pos_private.product_cost_changes` con quién y cuándo. Si el costo promedio se deja vacío, se conserva el actual; no puede pasar a cero mientras el producto tenga existencias.
+- Un código interno, código de barras o PLU repetido se informa por su nombre.

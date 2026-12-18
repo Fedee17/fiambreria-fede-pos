@@ -12,7 +12,7 @@ const messages = {
   42501: "Tu cuenta no tiene permiso para registrar recepciones.",
   P1102: "Un producto ya no está disponible. Revisá los renglones.",
   P1401: "Esta recepción ya se registró con otros datos.",
-  P1402: "Confirmá el conteo inicial de los artículos sin stock configurado.",
+  P1402: "Confirmá el conteo inicial de cada artículo sin stock configurado.",
   P1403: "Ese comprobante ya figura en una recepción de otro proveedor. Si es otro proveedor con la misma numeración, marcá la confirmación y volvé a revisar.",
   P1404: "Completá la ganancia sobre costo de cada producto.",
   P1405: "El total de los comprobantes no coincide con la suma de los productos.",
@@ -46,7 +46,6 @@ export function RealReceipts({ client, userId, visible }) {
   const [documentType, setDocumentType] = useState("");
   const [documents, setDocuments] = useState("");
   const [total, setTotal] = useState("");
-  const [initialize, setInitialize] = useState(false);
   const [otherSupplier, setOtherSupplier] = useState(false);
   const [askOtherSupplier, setAskOtherSupplier] = useState(false);
   const [query, setQuery] = useState("");
@@ -95,6 +94,8 @@ export function RealReceipts({ client, userId, visible }) {
 
   const operation = usePendingOperation({
     key: `pos-real-receipt:${client.supabaseUrl}:${userId}`,
+    // Kept after closing the tab, so an unverified receipt is retried instead of forgotten.
+    storage: () => localStorage,
     send: ({ p_request_id, p_form }) => client.rpc("pos_confirm_real_receipt", { p_id: p_request_id, p_form }),
     messages,
     uncertainMessage: "No se pudo verificar la recepción. Reintentá la misma operación.",
@@ -106,7 +107,6 @@ export function RealReceipts({ client, userId, visible }) {
       setDocuments("");
       setDocumentType("");
       setTotal("");
-      setInitialize(false);
       setOtherSupplier(false);
       setAskOtherSupplier(false);
       setRefresh((previous) => previous + 1);
@@ -131,7 +131,7 @@ export function RealReceipts({ client, userId, visible }) {
     setNotice("");
     try {
       setReview(buildReceiptRequest({
-        id: crypto.randomUUID(), supplier, date, documentType, documents, total, initialize,
+        id: crypto.randomUUID(), supplier, date, documentType, documents, total,
         otherSupplierConfirmed: otherSupplier, lines,
       }));
     } catch (failure) {
@@ -202,7 +202,7 @@ export function RealReceipts({ client, userId, visible }) {
                 </li>)}
               </ul>}
           </div>}
-          {lines.map(({ product, quantity, cost, discount, gain }) => <div key={product.id} className="web-purchase-line">
+          {lines.map(({ product, quantity, cost, discount, gain, initialize }) => <div key={product.id} className="web-purchase-line">
             <strong>{product.name}</strong>
             <p className="web-muted">Existencia actual: {stockLabel(product.stock_milli, product.unit_type)}
               {" · "}Precio en Caja: {formatMoney(product.price_cents ?? 0)}</p>
@@ -226,14 +226,14 @@ export function RealReceipts({ client, userId, visible }) {
               <button type="button" className="web-quiet" aria-label={`Quitar ${product.name}`}
                 onClick={() => setLines((current) => current.filter((line) => line.product.id !== product.id))}>Quitar</button>
             </div>
+            {product.stock_milli == null && <label className="web-check">
+              <input type="checkbox" checked={initialize} onChange={(event) => updateLine(product.id, "initialize", event.target.checked)} />
+              La cantidad ingresada es todo el stock actual de {product.name}.
+            </label>}
           </div>)}
           {askOtherSupplier && <label className="web-check">
             <input type="checkbox" checked={otherSupplier} onChange={(event) => setOtherSupplier(event.target.checked)} />
             Es otro proveedor que usa la misma numeración de comprobante.
-          </label>}
-          {lines.some(({ product }) => product.stock_milli == null) && <label className="web-check">
-            <input type="checkbox" checked={initialize} onChange={(event) => setInitialize(event.target.checked)} />
-            La cantidad ingresada es todo el stock actual de los artículos sin configurar.
           </label>}
           <div className="web-manage-actions"><button className="web-primary" disabled={operation.storageError}>Revisar recepción</button></div>
         </form>}
