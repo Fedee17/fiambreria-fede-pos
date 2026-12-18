@@ -56,7 +56,7 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - En el modal de cobro web, el medio de pago por defecto es Efectivo con el importe exacto: F4 y Enter cobran. Los demás medios y el pago combinado quedan a un clic.
 - En Caja web, mientras la facturación electrónica no esté habilitada, «Facturar» se muestra deshabilitado con la marca «Pendiente». Los dos botones siguen visibles.
 - En Caja web, el stock insuficiente se muestra como aviso y no exige confirmación. La base sigue rechazando el cobro si la existencia cambió desde que se mostró el aviso.
-- En Recepción de mercadería web, «Registrar recepción» registra en un solo paso; cada renglón muestra el precio nuevo de Caja mientras se carga. El tipo de comprobante por defecto es Factura.
+- En Recepción de mercadería web, «Registrar recepción» registra en un solo paso; cada renglón muestra el precio nuevo de Caja mientras se carga. El tipo de comprobante por defecto es Factura. Cada recepción lleva un solo número de comprobante.
 - Si Caja web está abierta en otra pestaña, «Usar Caja acá» la toma con un clic; la otra pestaña se detiene y ofrece el mismo botón.
 
 ## 3. Stack y arquitectura

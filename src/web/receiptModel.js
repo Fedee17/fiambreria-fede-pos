@@ -68,13 +68,11 @@ export function calculateReceiptLine({ product, quantity, cost, discount, gain, 
 }
 
 export function buildReceiptRequest({
-  id, supplier, date, documentType, documents, total, otherSupplierConfirmed, lines,
+  id, supplier, date, documentType, documentNumber, total, otherSupplierConfirmed, lines,
 }) {
-  if (!Object.hasOwn(receiptDocumentTypes, documentType)) throw new Error("Elegí si los comprobantes son facturas o remitos.");
-  const refs = documents.split(/[\n,]+/).map((ref) => ref.trim()).filter(Boolean);
-  if (!refs.length || refs.length > 15 || refs.some((ref) => !/^\d{4,5}-\d{8}$/.test(ref))) {
-    throw new Error("Ingresá de uno a quince comprobantes con formato 0005-00002528.");
-  }
+  if (!Object.hasOwn(receiptDocumentTypes, documentType)) throw new Error("Elegí si el comprobante es factura o remito.");
+  const reference = documentNumber.trim();
+  if (!/^\d{4,5}-\d{8}$/.test(reference)) throw new Error("Ingresá el número de comprobante con formato 0005-00002528.");
   if (!lines.length || lines.length > 150) throw new Error("Agregá entre 1 y 150 productos.");
   const uncounted = lines.find(({ product, initialize }) => product.stock_milli == null && initialize !== true);
   if (uncounted) {
@@ -82,9 +80,9 @@ export function buildReceiptRequest({
   }
   const calculated = lines.map(calculateReceiptLine);
   const itemsTotal = sumSafeIntegers(calculated.map((line) => line.subtotalCents), "Total de la recepción");
-  const declared = parseMoneyCents(total, "el total de los comprobantes");
+  const declared = parseMoneyCents(total, "el total del comprobante");
   if (declared != null && declared !== itemsTotal) {
-    throw new Error("El total de los comprobantes no coincide con la suma de los productos.");
+    throw new Error("El total del comprobante no coincide con la suma de los productos.");
   }
   return {
     calculated,
@@ -92,7 +90,7 @@ export function buildReceiptRequest({
     request: {
       p_request_id: id,
       p_form: {
-        supplier: supplier.trim(), received_on: date, document_type: documentType, documents: refs,
+        supplier: supplier.trim(), received_on: date, document_type: documentType, documents: [reference],
         declared_total_cents: declared,
         initialize_stock: false, other_supplier_confirmed: otherSupplierConfirmed,
         items: calculated.map((line) => line.request),
