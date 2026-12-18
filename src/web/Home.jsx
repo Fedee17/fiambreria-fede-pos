@@ -66,7 +66,7 @@ function RestockPanel({ client, onOpenStock }) {
         {data.products.length ? <ul className="web-history">{data.products.map((product) => (
           <li key={product.id}>
             <button className="web-home-sale web-home-stock" type="button" onClick={() => onOpenStock(product.id)}>
-              <span><strong>{product.name}</strong><small>{product.code}</small></span>
+              <span><strong>{product.name}</strong></span>
               <span><strong>{product.stock_milli <= 0 ? "Sin stock" : stockAmount(product.stock_milli, product.unit_type)}</strong>
                 <small>Mínimo {stockAmount(product.stock_min_milli, product.unit_type)}</small></span>
               <ArrowRight size={18} aria-hidden="true" />

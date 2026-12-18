@@ -18,6 +18,22 @@ export function receiptLineDraft(product) {
   };
 }
 
+// Same key as pos_private.receipt_supplier_key: "Rim S.A." and "RIM SA" are one supplier.
+const accents = { Á: "A", É: "E", Í: "I", Ó: "O", Ú: "U", Ü: "U", Ñ: "N", À: "A", È: "E", Ì: "I", Ò: "O", Ù: "U", Â: "A", Ê: "E", Î: "I", Ô: "O", Û: "U" };
+const companySuffix = /( (SA|SRL|SAS|SAIC|SACI|SAICYF|SAIYC|SCS|SCA|SH|SOCIEDAD ANONIMA|SOCIEDAD DE RESPONSABILIDAD LIMITADA))+ *$/;
+
+export function supplierKey(name) {
+  return name.replace(/\./g, "").toUpperCase().replace(/[ÁÉÍÓÚÜÑÀÈÌÒÙÂÊÎÔÛ]/g, (letter) => accents[letter])
+    .replace(/[^A-Z0-9]+/g, " ").replace(companySuffix, "").replace(/ +/g, " ").trim();
+}
+
+// A supplier typed in Recepción that no receipt or product sheet uses yet: it is created
+// when the receipt is registered.
+export function isNewSupplier(name, knownSuppliers) {
+  const key = supplierKey(name);
+  return key !== "" && !knownSuppliers.some((known) => supplierKey(known) === key);
+}
+
 export function calculateReceiptLine({ product, quantity, cost, discount, gain, initialize = false }) {
   const unit = product.unit_type === "kg" ? "kilo" : "unidad";
   const quantityMilli = parseQuantityMilli(quantity, `la cantidad de ${product.name}`);

@@ -1,6 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { formatMoney, formatQuantity } from "./checkoutModel.js";
-import { buildReceiptRequest, receiptDocumentTypes, receiptLineDraft } from "./receiptModel.js";
+import { ReceiptProductEditor } from "./RealProducts.jsx";
+import { buildReceiptRequest, isNewSupplier, receiptDocumentTypes, receiptLineDraft } from "./receiptModel.js";
 import { getRealProducts } from "./supabase.js";
 import { usePendingOperation } from "./usePendingOperation.js";
 
@@ -40,7 +41,16 @@ function ReceiptHistory({ receipts }) {
   ))}</ul>;
 }
 
+// A search that looks like a scanned barcode prefills that field; anything else is the name.
+const newProductFields = (query, supplier) => ({
+  ...(/^[0-9]{6,14}$/.test(query) ? { barcode: query } : { name: query }),
+  usual_supplier: supplier.trim(),
+});
+
 export function RealReceipts({ client, userId, visible }) {
+  const suppliersId = useId();
+  const [catalog, setCatalog] = useState(null);
+  const [creating, setCreating] = useState(null);
   const [supplier, setSupplier] = useState("");
   const [date, setDate] = useState("");
   const [documentType, setDocumentType] = useState("");
@@ -77,6 +87,20 @@ export function RealReceipts({ client, userId, visible }) {
     void load();
     return () => control.abort();
   }, [client, refresh, visible]);
+
+  // Known suppliers and rubros, to suggest them and to tell a new supplier apart.
+  useEffect(() => {
+    if (!visible) return;
+    const control = new AbortController();
+    getRealProducts(client, "", 0, control.signal).then(
+      (page) => { if (!control.signal.aborted) setCatalog({ suppliers: page.suppliers ?? [], categories: page.categories ?? [] }); },
+      () => {},
+    );
+    return () => control.abort();
+  }, [client, refresh, visible]);
+
+  const knownSuppliers = catalog?.suppliers ?? [];
+  const newSupplier = catalog !== null && isNewSupplier(supplier, knownSuppliers);
 
   useEffect(() => {
     if (!visible || !query.trim()) return;
@@ -124,6 +148,13 @@ export function RealReceipts({ client, userId, visible }) {
     setValidation("");
   }
 
+  function productCreated(product) {
+    setCreating(null);
+    if (product.unit_type === "variable") return;
+    addProduct(product);
+    setNotice(`${product.name} se creó y se agregó a la recepción.`);
+  }
+
   function prepare(event) {
     event.preventDefault();
     operation.clearError();
@@ -150,7 +181,10 @@ export function RealReceipts({ client, userId, visible }) {
         <h2 id="real-receipt-title">Recepción de mercadería</h2>
         {(validation || operation.error) && <p className="web-error" role="alert">{validation || operation.error}</p>}
         {operation.storageError && <p className="web-error" role="alert">Este navegador no puede conservar una confirmación pendiente.</p>}
-        {operation.pending ? <div className="web-pending">
+        {creating ? <ReceiptProductEditor client={client} initialFields={creating}
+          categories={(catalog?.categories ?? []).map((category) => ({ category }))} suppliers={knownSuppliers}
+          onClose={() => setCreating(null)} onSaved={productCreated} />
+        : operation.pending ? <div className="web-pending">
           <p>Hay una recepción pendiente de verificar.</p>
           <button type="button" className="web-primary" disabled={operation.busy || operation.storageError}
             onClick={() => operation.submit(operation.pending)}>{operation.busy ? "Confirmando…" : "Reintentar confirmación"}</button>
@@ -171,7 +205,11 @@ export function RealReceipts({ client, userId, visible }) {
           </div>
         </div> : <form className="web-manage-form" onSubmit={prepare}>
           <fieldset className="web-manage-fields">
-            <label>Proveedor<input required maxLength={150} value={supplier} onChange={(event) => setSupplier(event.target.value)} /></label>
+            <label><span>Proveedor{newSupplier && <span className="web-badge">Proveedor nuevo</span>}</span>
+              <input required list={suppliersId} maxLength={150} value={supplier} autoComplete="off"
+                placeholder="Elegí o escribí un proveedor" onChange={(event) => setSupplier(event.target.value)} />
+              <datalist id={suppliersId}>{knownSuppliers.map((name) => <option key={name} value={name} />)}</datalist>
+            </label>
             <label>Fecha de recepción<input required type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
             <label>Tipo de comprobante
               <select required value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
@@ -183,7 +221,7 @@ export function RealReceipts({ client, userId, visible }) {
               onChange={(event) => setDocuments(event.target.value)} /></label>
             <label>Total de los comprobantes<input inputMode="decimal" value={total} onChange={(event) => setTotal(event.target.value)} /></label>
           </fieldset>
-          <label>Buscar producto por nombre, código o barras
+          <label>Buscar producto por nombre o código de barras
             <input type="search" maxLength={150} value={query} onChange={(event) => {
               setQuery(event.target.value);
               setMatches(null);
@@ -193,13 +231,18 @@ export function RealReceipts({ client, userId, visible }) {
           {query.trim() && <div>
             {searchError ? <p className="web-error" role="alert">No se pudo buscar el producto.</p>
               : matches === null ? <p role="status">Buscando…</p>
-              : !matches.length ? <p>Sin resultados.</p>
               : <ul className="web-products web-search-results" aria-label="Productos encontrados">
                 {matches.map((product) => <li key={product.id}>
                   <button type="button" disabled={lines.some((line) => line.product.id === product.id)} onClick={() => addProduct(product)}>
-                    <span><strong>{product.name}</strong><small>{product.code}</small></span>Agregar
+                    <span><strong>{product.name}</strong>{product.barcode && <small>{product.barcode}</small>}</span>Agregar
                   </button>
                 </li>)}
+                <li>
+                  <button type="button" onClick={() => setCreating(newProductFields(query.trim(), supplier))}>
+                    <span><strong>{matches.length ? "Crear otro producto" : "Sin resultados"}</strong>
+                      <small>Crear «{query.trim()}» sin salir de la recepción</small></span>Crear producto
+                  </button>
+                </li>
               </ul>}
           </div>}
           {lines.map(({ product, quantity, cost, discount, gain, initialize }) => <div key={product.id} className="web-purchase-line">

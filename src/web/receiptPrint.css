@@ -18,6 +18,9 @@
 .paper-ticket li > span:last-child, .paper-ticket dd { white-space: nowrap; }
 .paper-ticket small { display: block; }
 .paper-ticket-total { font-weight: 700; }
+.shelf-label { text-align: center; }
+.shelf-label-name { font-size: 1.15em; font-weight: 700; overflow-wrap: anywhere; }
+.shelf-label-price { font-size: 2.2em; font-weight: 700; line-height: 1.1; }
 .receipt-print-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: .75rem; }
 
 @media print {

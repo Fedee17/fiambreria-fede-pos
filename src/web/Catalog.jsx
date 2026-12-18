@@ -27,7 +27,7 @@ function SearchResults({ matches, activeId, listRef, disabled, onSelect }) {
               onMouseDown={(event) => event.preventDefault()} onClick={() => onSelect(product)} disabled={disabled} tabIndex={-1}>
               <span>
                 <strong>{product.name}</strong>
-                <small>{product.code}{product.stock_milli == null ? "" : ` · Stock ${formatQuantity(product.stock_milli)}`}</small>
+                {product.stock_milli != null && <small>Stock {formatQuantity(product.stock_milli)}</small>}
               </span>
               {product.unit_type === "variable" ? <span className="web-product-price">Importe variable</span> : <span className="web-product-price">
                 <strong>{formatMoney(product.price_cents)}</strong>
@@ -183,7 +183,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
         <form className="cashier-scan-form" onSubmit={submit}>
           <Barcode size={34} aria-hidden="true" />
           <input ref={searchRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={expanded}
-            aria-label="Nombre, código o código de barras" aria-describedby="cashier-scan-help"
+            aria-label="Nombre o código de barras" aria-describedby="cashier-scan-help"
             aria-controls={expanded ? "cashier-search-results" : undefined}
             aria-activedescendant={activeResult ? `cashier-product-${activeResult.id}` : undefined}
             value={query} onFocus={() => setSearchOpen(true)} onClick={() => setSearchOpen(true)}
@@ -198,7 +198,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
               setManualSelection(false);
               setMissingScan("");
             }}
-            autoComplete="off" placeholder="Código, barras o nombre del producto" disabled={loading || disabled || !!error} />
+            autoComplete="off" placeholder="Nombre o código de barras" disabled={loading || disabled || !!error} />
           <kbd>Enter</kbd>
         </form>
         {expanded && <SearchResults matches={matches} activeId={activeResult?.id}

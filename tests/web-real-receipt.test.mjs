@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import { PGlite } from "@electric-sql/pglite";
+import { isNewSupplier, supplierKey } from "../src/web/receiptModel.js";
 
 const migrations = new URL("../supabase/migrations/", import.meta.url);
 const clerk = "00000000-0000-4000-8000-000000000001";
@@ -344,4 +345,37 @@ test("Cada producto muestra su proveedor habitual y las últimas recepciones con
     ...cleared.form, code: "TEST-RCP-PROV", barcode: null, usual_supplier: "X".repeat(151),
   }), { code: "22023" });
   await assert.rejects(asUser(db, clerk, "select public.pos_real_product_details($1)", [cheese]), { code: "42501" });
+});
+
+test("Compras reconoce un proveedor nuevo con la misma regla que la base", async (t) => {
+  const db = await openDatabase(t);
+  const names = ["TEST-Rim S.A.", "test rim sa", "TEST-Lácteos Ñandú S.R.L.", "  TEST  Norte  SAIC ", "TEST-Sur SA SRL", "TEST.Distribuidora"];
+  for (const name of names) {
+    const { rows: [{ key }] } = await db.query("select pos_private.receipt_supplier_key($1) as key", [name]);
+    assert.equal(supplierKey(name), key, name);
+  }
+  assert.equal(isNewSupplier("test-rim sa", ["TEST-Rim S.A."]), false);
+  assert.equal(isNewSupplier("TEST-Rim Norte", ["TEST-Rim S.A."]), true);
+  assert.equal(isNewSupplier("  ", ["TEST-Rim S.A."]), false);
+});
+
+test("Un producto creado desde Compras, sin código interno visible, entra en la misma recepción", async (t) => {
+  const db = await openDatabase(t);
+  const id = crypto.randomUUID();
+  // The sheet hides the internal code and sends the product's own id, which is unique.
+  const created = await saveProduct(db, id, null, {
+    code: id, name: "TEST-Mortadela nueva", barcode: "7790000000123", category: null, unit_type: "kg", scale_plu: null,
+    price_cents: 0, active: false, last_purchase_cost_micros: null, gain_basis_points: 4000, stock_min_milli: 0,
+    usual_supplier: "TEST-Proveedor nuevo",
+  });
+  assert.equal(created.code, id);
+  const receipt = await receive(db, "00000000-0000-4000-8000-000000000151", baseForm({
+    supplier: "TEST-Proveedor nuevo", declared_total_cents: null, initialize_stock: false,
+    items: [{ product_id: id, quantity_milli: 2500, invoice_cost_micros: 1000000000, discount_cents: 0, gain_basis_points: 4000, initialize_stock: true }],
+  }));
+  assert.equal(receipt.supplier, "TEST-Proveedor nuevo");
+  assert.deepEqual(await product(db, id), {
+    stock_milli: 2500, average_cost_micros: 1000000000, last_purchase_cost_micros: 1000000000,
+    gain_basis_points: 4000, price_cents: 140000,
+  });
 });

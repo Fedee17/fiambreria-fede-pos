@@ -33,7 +33,7 @@ function StockDetail({ client, id, initialProduct }) {
   return <>
     {product && <section className="web-stock-product" aria-labelledby="stock-found-title">
       <h2 id="stock-found-title">{product.name}</h2>
-      <p role="status">Código interno {product.code} · {product.active ? "Activo en Caja" : "Inactivo en Caja"}</p>
+      <p role="status">{product.active ? "Activo en Caja" : "Inactivo en Caja"}</p>
       <dl className="web-summary">
         <div><dt>Código de barras</dt><dd>{product.barcode || "Sin configurar"}</dd></div>
         <div><dt>Precio de venta</dt><dd>{product.price_cents > 0 ? formatMoney(product.price_cents) : "Sin precio"}</dd></div>
@@ -124,7 +124,7 @@ export function StockLookup({ client, initialProductId, onCreate, onOpenReceipts
           event.preventDefault();
           void lookup(barcode);
         }}>
-          <label>Nombre, código interno o código de barras
+          <label>Nombre o código de barras
             <input ref={search} type="search" autoFocus={!initialProductId} autoComplete="off" maxLength={150}
               value={barcode} placeholder="Buscá un producto o escaneá el envase" onChange={(event) => {
                 request.current?.abort();
@@ -140,7 +140,7 @@ export function StockLookup({ client, initialProductId, onCreate, onOpenReceipts
           <ul className="web-products" aria-label="Productos encontrados">
             {result.products.map((product) => <li key={product.id}>
               <button type="button" onClick={() => setResult({ id: product.id, product })}>
-                <span><strong>{product.name}</strong><small>{product.code}</small></span>
+                <span><strong>{product.name}</strong></span>
                 <span>{product.stock_milli == null ? "Sin configurar" : stockAmount(product.stock_milli, product.unit_type)}</span>
               </button>
             </li>)}

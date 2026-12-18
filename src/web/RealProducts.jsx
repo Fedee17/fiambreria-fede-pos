@@ -5,6 +5,8 @@ import {
 } from "./catalogModel.js";
 import { formatMoney } from "./checkoutModel.js";
 import { parseCostMicros, parseMoneyCents } from "./numberInput.js";
+import { focusNextFieldOnEnter } from "./formNavigation.js";
+import { ShelfLabelDialog } from "./ShelfLabelDialog.jsx";
 import { getRealProductDetails, getRealProducts, saveRealProduct } from "./supabase.js";
 
 const pageSize = 50;
@@ -29,6 +31,38 @@ function roundedPrice(value) {
   }
 }
 
+// The internal code is not shown: a new product takes its own id as code, which is unique.
+const newProductDraft = (fields) => productDraft({ active: false, ...fields, code: fields.id });
+
+// What a product sheet sends to pos_save_real_product, with the same checks for every form.
+function productForm(draft) {
+  const form = catalogPayload("products", draft);
+  // Save exactly the "Precio final en Caja" shown, not the unrounded figure typed.
+  form.price_cents = roundUpToHundredPesos(form.price_cents ?? 0);
+  form.last_purchase_cost_micros = parseCostMicros(draft.last_purchase_cost_micros, "el último costo de compra");
+  // The average cost comes only from receipts; the database keeps the current one.
+  delete form.average_cost_micros;
+  if (!form.name.trim()) throw new Error("Ingresá el nombre del producto.");
+  if (form.active && form.price_cents <= 0) throw new Error("Ingresá un precio mayor que cero para activar el producto.");
+  if (form.unit_type === "unit" && form.stock_min_milli % 1000 !== 0) {
+    throw new Error("Ingresá el stock mínimo en unidades enteras.");
+  }
+  return form;
+}
+
+function saveErrorMessage(code, editing) {
+  const messages = {
+    P1003: editing ? "El producto cambió mientras lo editabas. Revisá la versión actual para continuar."
+      : "No se pudo confirmar el alta. Buscá el producto por su nombre antes de volver a crearlo.",
+    P1004: "La unidad de venta está asociada a existencias o a un pack.",
+    P1006: "Otro producto ya tiene ese PLU de balanza.",
+    P1009: "Otro producto ya usa ese código de barras.",
+    23505: "El código de barras o el PLU ya está en uso.",
+    22023: "Revisá los campos y el precio antes de guardar.",
+  };
+  return messages[code] ?? "No se pudo guardar el producto. Actualizá antes de reintentar.";
+}
+
 const fieldLabels = Object.fromEntries([
   ...productFields,
   ["active", "Activo en Caja"],
@@ -44,14 +78,15 @@ function displayedValue(key, value) {
   return value || "Sin valor";
 }
 
-function ProductEditor({ client, product, initialBarcode, categories, suppliers = [], onClose, onSaved }) {
+function ProductEditor({ client, product, initialBarcode, initialFields, categories, suppliers = [], onClose, onSaved }) {
   const headingId = useId();
   const suppliersId = useId();
   const [receipts, setReceipts] = useState(product ? null : []);
   const [newId] = useState(() => product ? null : crypto.randomUUID());
   const productId = product?.id;
   const [baseline, setBaseline] = useState(product);
-  const [draft, setDraft] = useState(() => productDraft(product ?? { active: false, barcode: initialBarcode }));
+  const [draft, setDraft] = useState(() => product ? productDraft(product) : newProductDraft({ id: newId, barcode: initialBarcode, ...initialFields }));
+  const [label, setLabel] = useState(false);
   const [linkedUnits, setLinkedUnits] = useState(null);
   const [linkError, setLinkError] = useState(false);
   const [conflict, setConflict] = useState(null);
@@ -133,17 +168,7 @@ function ProductEditor({ client, product, initialBarcode, categories, suppliers 
     if (saving.current || stale) return;
     let form;
     try {
-      form = catalogPayload("products", draft);
-      // Save exactly the "Precio final en Caja" shown above, not the unrounded figure typed.
-      form.price_cents = roundUpToHundredPesos(form.price_cents ?? 0);
-      form.last_purchase_cost_micros = parseCostMicros(draft.last_purchase_cost_micros, "el último costo de compra");
-      // The average cost comes only from receipts; the database keeps the current one.
-      delete form.average_cost_micros;
-      if (!form.name.trim()) throw new Error("Ingresá el nombre del producto.");
-      if (form.active && form.price_cents <= 0) throw new Error("Ingresá un precio mayor que cero para activar el producto.");
-      if (form.unit_type === "unit" && form.stock_min_milli % 1000 !== 0) {
-        throw new Error("Ingresá el stock mínimo en unidades enteras.");
-      }
+      form = productForm(draft);
     } catch (failure) {
       setError(failure.message);
       return;
@@ -156,17 +181,7 @@ function ProductEditor({ client, product, initialBarcode, categories, suppliers 
       if (failure) throw failure;
       onSaved(data);
     } catch (failure) {
-      const messages = {
-        P1003: baseline ? "El producto cambió mientras lo editabas. Revisá la versión actual para continuar."
-          : "No se pudo confirmar el alta. Buscá el producto por su código antes de volver a crearlo.",
-        P1004: "La unidad de venta está asociada a existencias o a un pack.",
-        P1006: "Otro producto ya tiene ese PLU de balanza.",
-        P1008: "Otro producto ya usa ese código interno.",
-        P1009: "Otro producto ya usa ese código de barras.",
-        23505: "El código interno, el código de barras o el PLU ya está en uso.",
-        22023: "Revisá los campos y el precio antes de guardar.",
-      };
-      setError(messages[failure.code] ?? "No se pudo guardar el producto. Actualizá antes de reintentar.");
+      setError(saveErrorMessage(failure.code, Boolean(baseline)));
       if (baseline && failure.code === "P1003") setStale(true);
     } finally {
       saving.current = false;
@@ -190,7 +205,7 @@ function ProductEditor({ client, product, initialBarcode, categories, suppliers 
   return (
     <section className="web-card" aria-labelledby={headingId}>
       <h2 id={headingId}>{baseline ? `Editar ${baseline.name}` : "Nuevo producto"}</h2>
-      <form className="web-manage-form" onSubmit={submit}>
+      <form className="web-manage-form" onSubmit={submit} onKeyDown={focusNextFieldOnEnter}>
         <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
           <legend>Principal</legend>
           {fields(["name"])}
@@ -239,8 +254,8 @@ function ProductEditor({ client, product, initialBarcode, categories, suppliers 
         </fieldset>
         <div className="product-sections">
           <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
-            <legend>Códigos</legend>
-            {fields(["code", "barcode", "category"])}
+            <legend>Código de barras y rubro</legend>
+            {fields(["barcode", "category"])}
           </fieldset>
           <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
             <legend>Inventario</legend>
@@ -282,10 +297,14 @@ function ProductEditor({ client, product, initialBarcode, categories, suppliers 
           </div>
         </section>}
         <div className="web-manage-actions">
+          {baseline && <button type="button" className="web-quiet" disabled={busy || !(baseline.price_cents > 0) || changingPrice}
+            title={changingPrice ? "Guardá el precio nuevo antes de imprimir la etiqueta." : undefined}
+            onClick={() => setLabel(true)}>Imprimir etiqueta</button>}
           <button type="button" className="web-quiet" onClick={onClose} disabled={busy}>Cancelar</button>
           <button className="web-primary" disabled={busy || stale}>{busy ? "Guardando…" : "Guardar producto"}</button>
         </div>
       </form>
+      {label && <ShelfLabelDialog product={baseline} onClose={() => setLabel(false)} />}
     </section>
   );
 }
@@ -314,7 +333,7 @@ export function NewRealProduct({ client, initialBarcode, onClose }) {
       <h1 id={headingId}>Producto creado</h1>
       <p className="web-success" role="status">
         <strong>{saved.name}</strong>
-        <span>Código {saved.code} · {saved.active ? `Activo en Caja · ${formatMoney(saved.price_cents)}` : "Inactivo en Caja"}</span>
+        <span>{saved.active ? `Activo en Caja · ${formatMoney(saved.price_cents)}` : "Inactivo en Caja"}</span>
       </p>
       <div className="web-manage-actions">
         <button type="button" className="web-quiet" onClick={onClose}>Volver</button>
@@ -325,6 +344,12 @@ export function NewRealProduct({ client, initialBarcode, onClose }) {
   return <ProductEditor client={client} initialBarcode={initialBarcode} categories={productCategoryOptions(categories)}
     suppliers={suppliers}
     onClose={onClose} onSaved={setSaved} />;
+}
+
+// Product sheet opened from Compras for a product that is not in the catalog yet.
+export function ReceiptProductEditor({ client, initialFields, categories, suppliers, onClose, onSaved }) {
+  return <ProductEditor client={client} initialFields={initialFields} categories={productCategoryOptions(categories)}
+    suppliers={suppliers} onClose={onClose} onSaved={onSaved} />;
 }
 
 export function RealProducts({ client, visible, onCreate }) {
@@ -367,6 +392,7 @@ export function RealProducts({ client, visible, onCreate }) {
         <section className="web-card product-catalog" aria-label="Catálogo real">
           <div className="web-card-heading">
             <label>Buscar productos<input type="search" value={query} maxLength={150} disabled={!!editor}
+              placeholder="Nombre, código de barras o proveedor"
               onChange={(event) => {
                 setQuery(event.target.value);
                 setResult(null);
@@ -378,7 +404,7 @@ export function RealProducts({ client, visible, onCreate }) {
           {notice && <p className="web-success" role="status">{notice}</p>}
           {error ? <p className="web-error" role="alert">{error}</p>
             : !result ? <p className="web-muted" role="status">Cargando…</p>
-            : !result.products.length ? <p className="web-muted">Sin resultados. Probá con el nombre, el código interno, el código de barras o el proveedor.</p>
+            : !result.products.length ? <p className="web-muted">Sin resultados. Probá con el nombre, el código de barras o el proveedor.</p>
             : <ul className="web-products">
               {result.products.map((product) => (
                 <li key={product.id}>
@@ -387,7 +413,7 @@ export function RealProducts({ client, visible, onCreate }) {
                     setEditor(product);
                   }}>
                     <span><strong>{product.name}</strong>
-                      <small>{product.code} · {product.active ? "Activo" : "Inactivo"}{product.usual_supplier && ` · ${product.usual_supplier}`}</small></span>
+                      <small>{product.active ? "Activo" : "Inactivo"}{product.usual_supplier && ` · ${product.usual_supplier}`}</small></span>
                     <span className="web-product-price">
                       <strong>{product.price_cents > 0 ? formatMoney(product.price_cents) : "Sin precio"}</strong>
                     </span>
