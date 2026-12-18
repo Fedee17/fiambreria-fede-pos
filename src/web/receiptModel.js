@@ -12,13 +12,13 @@ export const receiptDocumentTypes = { invoice: "Factura", delivery_note: "Remito
 
 export function receiptLineDraft(product) {
   return {
-    product, quantity: "", discount: "",
+    product, quantity: "", discount: "", initialize: false,
     cost: scaledText(product.last_purchase_cost_micros, 1000000),
     gain: scaledText(product.gain_basis_points, 100),
   };
 }
 
-export function calculateReceiptLine({ product, quantity, cost, discount, gain }) {
+export function calculateReceiptLine({ product, quantity, cost, discount, gain, initialize = false }) {
   const unit = product.unit_type === "kg" ? "kilo" : "unidad";
   const quantityMilli = parseQuantityMilli(quantity, `la cantidad de ${product.name}`);
   if (!quantityMilli || (product.unit_type === "unit" && quantityMilli % 1000)) {
@@ -37,6 +37,7 @@ export function calculateReceiptLine({ product, quantity, cost, discount, gain }
     request: {
       product_id: product.id, quantity_milli: quantityMilli, invoice_cost_micros: costMicros,
       discount_cents: discountCents, gain_basis_points: gainBasisPoints,
+      ...(product.stock_milli == null && { initialize_stock: initialize === true }),
     },
     subtotalCents,
     priceCents: roundUpToHundredPesos(salePriceCentsFromCostAndGain(effectiveMicros, gainBasisPoints)),
@@ -44,7 +45,7 @@ export function calculateReceiptLine({ product, quantity, cost, discount, gain }
 }
 
 export function buildReceiptRequest({
-  id, supplier, date, documentType, documents, total, initialize, otherSupplierConfirmed, lines,
+  id, supplier, date, documentType, documents, total, otherSupplierConfirmed, lines,
 }) {
   if (!Object.hasOwn(receiptDocumentTypes, documentType)) throw new Error("Elegí si los comprobantes son facturas o remitos.");
   const refs = documents.split(/[\n,]+/).map((ref) => ref.trim()).filter(Boolean);
@@ -52,8 +53,9 @@ export function buildReceiptRequest({
     throw new Error("Ingresá de uno a quince comprobantes con formato 0005-00002528.");
   }
   if (!lines.length || lines.length > 150) throw new Error("Agregá entre 1 y 150 productos.");
-  if (!initialize && lines.some(({ product }) => product.stock_milli == null)) {
-    throw new Error("Confirmá el conteo inicial de los artículos sin stock configurado.");
+  const uncounted = lines.find(({ product, initialize }) => product.stock_milli == null && initialize !== true);
+  if (uncounted) {
+    throw new Error(`Confirmá que la cantidad de ${uncounted.product.name} es todo su stock actual.`);
   }
   const calculated = lines.map(calculateReceiptLine);
   const itemsTotal = sumSafeIntegers(calculated.map((line) => line.subtotalCents), "Total de la recepción");
@@ -69,7 +71,7 @@ export function buildReceiptRequest({
       p_form: {
         supplier: supplier.trim(), received_on: date, document_type: documentType, documents: refs,
         declared_total_cents: declared,
-        initialize_stock: initialize, other_supplier_confirmed: otherSupplierConfirmed,
+        initialize_stock: false, other_supplier_confirmed: otherSupplierConfirmed,
         items: calculated.map((line) => line.request),
       },
     },
