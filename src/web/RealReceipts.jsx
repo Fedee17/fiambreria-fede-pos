@@ -42,7 +42,9 @@ function ReceiptHistory({ receipts }) {
 }
 
 // A search that looks like a scanned barcode prefills that field; anything else is the name.
+// It has no price yet: it starts inactive and the receipt activates it once it has one.
 const newProductFields = (query, supplier) => ({
+  active: false,
   ...(/^[0-9]{6,14}$/.test(query) ? { barcode: query } : { name: query }),
   usual_supplier: supplier.trim(),
 });

@@ -50,7 +50,7 @@ export function FiscalPaymentDialog({ totalCents, onBackToPayment, onConfirmInte
       ) : step === "internal" ? (
         <div className="fiscal-payment-actions">
           <button type="button" onClick={() => onConfirmInternalSale(false)}>Confirmar venta sin imprimir</button>
-          <button type="button" className="confirm-payment" onClick={() => onConfirmInternalSale(true)}>
+          <button type="button" onClick={() => onConfirmInternalSale(true)}>
             <Printer size={22} aria-hidden="true" /> Confirmar e imprimir
           </button>
         </div>

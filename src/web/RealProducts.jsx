@@ -31,8 +31,9 @@ function roundedPrice(value) {
   }
 }
 
-// The internal code is not shown: a new product takes its own id as code, which is unique.
-const newProductDraft = (fields) => productDraft({ active: false, ...fields, code: fields.id });
+// A new product is active by default. Its internal code is assigned by the database (next
+// free number); the sheet sends the product's own id as a placeholder.
+const newProductDraft = (fields) => productDraft({ active: true, ...fields, code: fields.id });
 
 // What a product sheet sends to pos_save_real_product, with the same checks for every form.
 function productForm(draft) {
@@ -214,6 +215,7 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
   return (
     <section className="web-card" aria-labelledby={headingId}>
       <h2 id={headingId}>{baseline ? `Editar ${baseline.name}` : "Nuevo producto"}</h2>
+      {baseline && <p className="web-muted">Código interno {baseline.code}</p>}
       <form className="web-manage-form" onSubmit={submit} onKeyDown={focusNextFieldOnEnter}>
         <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
           <legend>Principal</legend>
@@ -317,10 +319,8 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
 }
 
 export function NewRealProduct({ client, initialBarcode, onClose }) {
-  const headingId = useId();
   const [categories, setCategories] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
-  const [saved, setSaved] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -335,23 +335,9 @@ export function NewRealProduct({ client, initialBarcode, onClose }) {
     return () => controller.abort();
   }, [client]);
 
-  if (saved) return (
-    <section className="web-card" aria-labelledby={headingId}>
-      <h1 id={headingId}>Producto creado</h1>
-      <p className="web-success" role="status">
-        <strong>{saved.name}</strong>
-        <span>{!saved.active ? "Inactivo en Caja"
-          : `Activo en Caja · ${saved.unit_type === "variable" ? unitNames.variable : formatMoney(saved.price_cents)}`}</span>
-      </p>
-      <div className="web-manage-actions">
-        <button type="button" className="web-quiet" onClick={onClose}>Volver</button>
-      </div>
-    </section>
-  );
-
   return <ProductEditor client={client} initialBarcode={initialBarcode} categories={productCategoryOptions(categories)}
     suppliers={suppliers}
-    onClose={onClose} onSaved={setSaved} />;
+    onClose={onClose} onSaved={onClose} />;
 }
 
 // Product sheet opened from Compras for a product that is not in the catalog yet.

@@ -1,12 +1,77 @@
 import { useEffect, useRef, useState } from "react";
 import { businessDateTime, formatMoney } from "./checkoutModel.js";
-import { findRealProductByBarcode, getRealProducts, getRealStockDetail } from "./supabase.js";
+import { adjustRealStock, findRealProductByBarcode, getRealProducts, getRealStockDetail } from "./supabase.js";
+import { parseQuantityMilli } from "./numberInput.js";
 import { useBarcodeReader } from "./useBarcodeReader.js";
 import { saleNumber } from "./openSales.js";
 import { stockAmount } from "./stockModel.js";
 
 const pageSize = 25;
 const movementNames = { receipt: "Ingreso", sale: "Venta", adjustment: "Ajuste" };
+// Usual stock adjustment reasons; a recount takes the counted stock instead of a difference.
+const adjustmentReasons = [
+  ["count", "Recuento"], ["waste", "Vencimiento o merma"], ["breakage", "Rotura"], ["own_use", "Consumo propio"],
+  ["supplier_return", "Devolución a proveedor"], ["customer_return", "Devolución de cliente"],
+  ["correction_in", "Corrección (suma)"], ["correction_out", "Corrección (resta)"],
+];
+const adjustmentErrors = {
+  P1201: "El producto no controla stock.",
+  22023: "Revisá la cantidad: los productos por unidad aceptan cantidades enteras.",
+};
+
+function StockAdjustment({ client, product, onAdjusted }) {
+  const [type, setType] = useState("");
+  const [quantity, setQuantity] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  // One request id per set of values, so a retry after a lost response is not applied twice.
+  const requestId = useRef(crypto.randomUUID());
+  const change = (setter) => (event) => {
+    requestId.current = crypto.randomUUID();
+    setError("");
+    setter(event.target.value);
+  };
+
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    let milli;
+    try {
+      milli = parseQuantityMilli(quantity, type === "count" ? "el stock contado" : "la cantidad");
+      if (milli == null || (type !== "count" && milli === 0)) throw new Error("Ingresá una cantidad mayor que cero.");
+      if (product.unit_type === "unit" && milli % 1000 !== 0) throw new Error("Ingresá una cantidad entera.");
+    } catch (failure) {
+      setError(failure.message);
+      return;
+    }
+    setBusy(true);
+    try {
+      await adjustRealStock(client, requestId.current, product.id, type, milli);
+      requestId.current = crypto.randomUUID();
+      setType("");
+      setQuantity("");
+      onAdjusted();
+    } catch (failure) {
+      setError(adjustmentErrors[failure?.code] ?? "No se pudo ajustar el stock. Volvé a intentar.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <form className="web-stock-adjust" onSubmit={submit} aria-label="Ajustar stock">
+    <label>Motivo del ajuste
+      <select required value={type} onChange={change(setType)}>
+        <option value="" disabled>Elegí un motivo</option>
+        {adjustmentReasons.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+      </select>
+    </label>
+    <label>{type === "count" ? "Stock contado" : "Cantidad"}
+      <input required inputMode="decimal" autoComplete="off" value={quantity} onChange={change(setQuantity)} />
+    </label>
+    <button type="submit" className="web-quiet" disabled={busy || !type}>{busy ? "Ajustando…" : "Ajustar"}</button>
+    {error && <p className="web-error" role="alert">{error}</p>}
+  </form>;
+}
 
 function StockDetail({ client, id, initialProduct }) {
   const [offset, setOffset] = useState(0);
@@ -37,6 +102,8 @@ function StockDetail({ client, id, initialProduct }) {
         <div><dt>Existencia</dt><dd>{amount(product.stock_milli)}</dd></div>
         <div><dt>Stock mínimo</dt><dd>{amount(product.stock_min_milli)}</dd></div>
       </dl>
+      {product.stock_milli != null && product.id && <StockAdjustment client={client} product={product}
+        onAdjusted={() => setAttempt((value) => value + 1)} />}
     </section>}
     <section className="web-stock-product" aria-labelledby="stock-movements-title">
       <div className="web-card-heading">

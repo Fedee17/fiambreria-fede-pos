@@ -200,6 +200,9 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-stock-receipt-actions { justify-content: flex-start; margin-top: 1rem; }
 .web-stock-product { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem; }
 .web-stock-product p { color: var(--muted); font-size: .875rem; margin: .375rem 0 .75rem; }
+.web-stock-adjust { display: grid; grid-template-columns: minmax(12rem, 16rem) minmax(8rem, 10rem) auto; gap: .75rem; align-items: end; margin-top: 1rem; }
+.web-stock-adjust .web-error { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 640px) { .web-stock-adjust { grid-template-columns: 1fr; } }
 .web-manage .web-card-heading { align-items: end; }
 .web-manage .web-card-heading label { flex: 1; }
 .web-manage-form { display: grid; gap: 1rem; margin-top: 1rem; }

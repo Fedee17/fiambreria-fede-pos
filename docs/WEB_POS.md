@@ -29,7 +29,7 @@ Con permiso de gestión también ves los productos activos cuya existencia lleg�
 
 Una cuenta sintética de gestión se da de alta con `can_manage = true` en `pos_private.staff`. Este permiso habilita el catálogo con costos y el mantenimiento de productos y proveedores de prueba. Una cuenta de Caja conserva acceso al catálogo activo para vender.
 
-Al dar de alta o editar un producto, elegí el Rubro entre las opciones iniciales y las que ya están guardadas en el catálogo. El código interno es obligatorio y único. Acepta texto de hasta 80 caracteres y conserva los ceros iniciales. Las altas desde este formulario se identifican automáticamente como fichas del piloto.
+Al dar de alta o editar un producto, elegí el Rubro entre las opciones iniciales y las que ya están guardadas en el catálogo. El código interno lo asigna el sistema con el próximo número libre y se muestra en la ficha sin poder editarse. Un producto nuevo queda activo en Caja por defecto. Las altas desde este formulario se identifican automáticamente como fichas del piloto.
 
 Para productos se puede ingresar el precio de venta o calcularlo con costo y ganancia. Si hay último costo registrado, ese valor es la base. Cambiar la ficha conserva el stock actual. Para dejar de controlarlo, primero debe estar en cero. En proveedores, el nombre comercial empieza con `TEST-`, el CUIT de prueba permitido es opcional y el correo, si se indica, termina en `.test`.
 
