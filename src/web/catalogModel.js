@@ -96,6 +96,43 @@ export function roundUpToHundredPesos(cents) {
   return rounded;
 }
 
+// Price Productos suggests while the operator types the last cost or the gain: the same
+// formula as Recepción (last cost × (1 + gain)), rounded up to the hundred pesos.
+// Returns null while either value is empty or not yet valid.
+export function suggestedRealPrice(costText, gainText) {
+  try {
+    const cost = parseCostMicros(costText, "el último costo de compra");
+    const gain = parseGainBasisPoints(gainText, "la ganancia");
+    if (cost == null || gain == null || cost <= 0) return null;
+    return roundUpToHundredPesos(salePriceCentsFromCostAndGain(cost, gain));
+  } catch {
+    return null;
+  }
+}
+
+// One edit to the Productos sheet. Typing the last cost or the gain recalculates the sale
+// price; while either is empty or incomplete, the price goes back to the one the operator
+// last typed (or the saved one), never to a figure from a half-typed value.
+export function changeProductDraft(draft, field, value, typedPrice) {
+  const next = { ...draft, [field]: value };
+  if (field === "gain_basis_points" || field === "last_purchase_cost_micros") {
+    const suggested = suggestedRealPrice(next.last_purchase_cost_micros, next.gain_basis_points);
+    next.price_cents = suggested == null ? typedPrice : scaledText(suggested, 100);
+  }
+  return next;
+}
+
+// Gain in pesos per unit (or per kilo): final price minus the last cost, half-up to cents.
+export function gainCents(priceCents, costText) {
+  try {
+    const cost = parseCostMicros(costText, "el último costo de compra");
+    if (priceCents == null || cost == null || cost <= 0) return null;
+    return BigInt(priceCents) - (BigInt(cost) + 5000n) / 10000n;
+  } catch {
+    return null;
+  }
+}
+
 export function productPriceFromDraft(draft, original) {
   if (draft.unit_type === "variable") return null;
   try {

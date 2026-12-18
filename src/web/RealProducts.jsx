@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  catalogDraft, catalogPayload, productCategoryOptions, productFields, roundUpToHundredPesos, scaledText,
+  catalogDraft, catalogPayload, changeProductDraft, gainCents, productCategoryOptions, productFields, roundUpToHundredPesos, scaledText,
+  suggestedRealPrice,
 } from "./catalogModel.js";
 import { formatMoney } from "./checkoutModel.js";
 import { parseCostMicros, parseMoneyCents } from "./numberInput.js";
@@ -53,6 +54,8 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const saving = useRef(false);
+  // Last sale price the operator typed (or the saved one): restored while cost or gain is incomplete.
+  const typedPrice = useRef(draft.price_cents);
   const pricing = roundedPrice(draft.price_cents);
   const price = pricing?.rounded;
   const changingPrice = baseline && pricing?.cents > 0 && pricing.cents !== baseline.price_cents;
@@ -95,6 +98,12 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
     for (const key of Object.keys(current)) {
       if (draft[key] !== previous[key] && (keepMine || previous[key] === current[key])) merged[key] = draft[key];
     }
+    // Price follows cost and gain: if either was edited, recalculate it on the merged values.
+    if (["gain_basis_points", "last_purchase_cost_micros"].some((key) => draft[key] !== previous[key])) {
+      const suggested = suggestedRealPrice(merged.last_purchase_cost_micros, merged.gain_basis_points);
+      if (suggested != null) merged.price_cents = scaledText(suggested, 100);
+    }
+    typedPrice.current = merged.price_cents;
     setDraft(merged);
     setBaseline(conflict);
     setLinkedUnits(conflict.linked_units);
@@ -102,8 +111,11 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
     setStale(false);
   }
 
+  const gain = gainCents(price, draft.last_purchase_cost_micros);
   function change(field, value) {
-    setDraft((previous) => ({ ...previous, [field]: value }));
+    if (field === "price_cents") typedPrice.current = value;
+    const kept = typedPrice.current;
+    setDraft((previous) => changeProductDraft(previous, field, value, kept));
     setError("");
   }
 
@@ -171,16 +183,20 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
       <h2 id={headingId}>{baseline ? `Editar ${baseline.name}` : "Nuevo producto"}</h2>
       <form className="web-manage-form" onSubmit={submit}>
         <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
-          <legend>Identificación</legend>
-          {fields(["name", "code", "barcode", "category"])}
-        </fieldset>
-        <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
-          <legend>Precio y costos</legend>
+          <legend>Principal</legend>
+          {fields(["name"])}
+          <label className="web-check product-active"><input type="checkbox" checked={draft.active}
+            onChange={(event) => change("active", event.target.checked)} />Activo en Caja</label>
+          <label>Último costo de compra
+            <input inputMode="decimal" value={draft.last_purchase_cost_micros}
+              onChange={(event) => change("last_purchase_cost_micros", event.target.value)} />
+          </label>
+          {fields(["gain_basis_points"])}
           {fields(["price_cents"])}
           <div className="web-amount-preview product-price-preview">
             <span>Precio final en Caja</span>
             <output>{price == null ? "—" : formatMoney(price)}{!draft.active && " · Inactivo en Caja"}</output>
-            <small>El precio se redondea hacia arriba a la centena.</small>
+            <small>Se recalcula al cambiar el último costo o la ganancia, y se redondea hacia arriba a la centena.</small>
             {changingPrice && !linkedUnits && <small>{linkError
               ? "No se pudo consultar si el precio actualiza otros artículos."
               : "Consultando artículos vinculados…"}</small>}
@@ -191,32 +207,36 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
             })}
           </div>
           <div className="web-amount-preview">
+            <span>Ganancia en pesos</span>
+            <output>{gain == null ? "—" : formatMoney(gain)}</output>
+            <small>Precio final menos el último costo.</small>
+          </div>
+          <div className="web-amount-preview">
             <span>Costo promedio</span>
             <output>{baseline?.average_cost_micros > 0 ? formatCostMicros(baseline.average_cost_micros) : "Sin compras registradas"}</output>
             <small>Se calcula solo con cada recepción de mercadería.</small>
           </div>
-          <label>Último costo de compra
-            <input inputMode="decimal" value={draft.last_purchase_cost_micros}
-              onChange={(event) => change("last_purchase_cost_micros", event.target.value)} />
-          </label>
-          {fields(["gain_basis_points"])}
         </fieldset>
-        <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
-          <legend>Venta e inventario</legend>
-          <label>Unidad de venta
-            <select value={draft.unit_type} onChange={(event) => change("unit_type", event.target.value)}>
-              <option value="unit">Por unidad</option>
-              <option value="kg">Por kilo</option>
-            </select>
-          </label>
-          {draft.unit_type === "kg" && <label>PLU de balanza
-            <input inputMode="numeric" maxLength={5} value={draft.scale_plu}
-              onChange={(event) => change("scale_plu", event.target.value)} />
-          </label>}
-          {fields(["stock_min_milli"])}
-          <label className="web-check"><input type="checkbox" checked={draft.active}
-            onChange={(event) => change("active", event.target.checked)} />Activo en Caja</label>
-        </fieldset>
+        <div className="product-sections">
+          <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
+            <legend>Códigos</legend>
+            {fields(["code", "barcode", "category"])}
+          </fieldset>
+          <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
+            <legend>Inventario</legend>
+            <label>Unidad de venta
+              <select value={draft.unit_type} onChange={(event) => change("unit_type", event.target.value)}>
+                <option value="unit">Por unidad</option>
+                <option value="kg">Por kilo</option>
+              </select>
+            </label>
+            {draft.unit_type === "kg" && <label>PLU de balanza
+              <input inputMode="numeric" maxLength={5} value={draft.scale_plu}
+                onChange={(event) => change("scale_plu", event.target.value)} />
+            </label>}
+            {fields(["stock_min_milli"])}
+          </fieldset>
+        </div>
         {error && <p className="web-error" role="alert">{error}</p>}
         {stale && !conflict && <button type="button" className="web-quiet" disabled={checking}
           onClick={reviewLatest}>{checking ? "Consultando…" : "Revisar versión actual"}</button>}
