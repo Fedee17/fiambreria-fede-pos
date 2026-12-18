@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { formatMoney, formatQuantity } from "./checkoutModel.js";
-import { buildReceiptRequest, receiptLineDraft } from "./receiptModel.js";
+import { buildReceiptRequest, receiptDocumentTypes, receiptLineDraft } from "./receiptModel.js";
 import { getRealProducts } from "./supabase.js";
 import { usePendingOperation } from "./usePendingOperation.js";
 
@@ -28,7 +28,7 @@ function ReceiptHistory({ receipts }) {
     <li key={receipt.id}>
       <details>
         <summary><strong>{receipt.supplier}</strong> · {receipt.received_on}
-          <small>{receipt.documents.join(", ")}{receipt.declared_total_cents != null && ` · ${formatMoney(receipt.declared_total_cents)}`}</small>
+          <small>{receipt.document_type && `${receiptDocumentTypes[receipt.document_type]} `}{receipt.documents.join(", ")}{receipt.declared_total_cents != null && ` · ${formatMoney(receipt.declared_total_cents)}`}</small>
         </summary>
         <ul>{receipt.items.map((item) => <li key={item.product_id}>
           <strong>{item.product_name}</strong>
@@ -43,6 +43,7 @@ function ReceiptHistory({ receipts }) {
 export function RealReceipts({ client, userId, visible }) {
   const [supplier, setSupplier] = useState("");
   const [date, setDate] = useState("");
+  const [documentType, setDocumentType] = useState("");
   const [documents, setDocuments] = useState("");
   const [total, setTotal] = useState("");
   const [initialize, setInitialize] = useState(false);
@@ -103,6 +104,7 @@ export function RealReceipts({ client, userId, visible }) {
       setLines([]);
       setSupplier("");
       setDocuments("");
+      setDocumentType("");
       setTotal("");
       setInitialize(false);
       setOtherSupplier(false);
@@ -129,7 +131,7 @@ export function RealReceipts({ client, userId, visible }) {
     setNotice("");
     try {
       setReview(buildReceiptRequest({
-        id: crypto.randomUUID(), supplier, date, documents, total, initialize,
+        id: crypto.randomUUID(), supplier, date, documentType, documents, total, initialize,
         otherSupplierConfirmed: otherSupplier, lines,
       }));
     } catch (failure) {
@@ -154,7 +156,8 @@ export function RealReceipts({ client, userId, visible }) {
             onClick={() => operation.submit(operation.pending)}>{operation.busy ? "Confirmando…" : "Reintentar confirmación"}</button>
         </div> : review ? <div className="web-pending">
           <h3>Confirmá el ingreso</h3>
-          <p>{review.request.p_form.supplier} · {review.request.p_form.documents.join(", ")}</p>
+          <p>{review.request.p_form.supplier} · {receiptDocumentTypes[review.request.p_form.document_type]}{" "}
+            {review.request.p_form.documents.join(", ")}</p>
           <ul>{review.calculated.map(({ request: item, subtotalCents, priceCents }, index) => <li key={item.product_id}>
             {lines[index].product.name} · {stockLabel(item.quantity_milli, lines[index].product.unit_type)}
             {" · "}{formatMoney(subtotalCents)}
@@ -170,6 +173,12 @@ export function RealReceipts({ client, userId, visible }) {
           <fieldset className="web-manage-fields">
             <label>Proveedor<input required maxLength={150} value={supplier} onChange={(event) => setSupplier(event.target.value)} /></label>
             <label>Fecha de recepción<input required type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+            <label>Tipo de comprobante
+              <select required value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
+                <option value="" disabled>Elegí factura o remito</option>
+                {Object.entries(receiptDocumentTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
+            </label>
             <label>Comprobantes<textarea required rows={2} value={documents} placeholder="Uno por línea" maxLength={240}
               onChange={(event) => setDocuments(event.target.value)} /></label>
             <label>Total de los comprobantes<input inputMode="decimal" value={total} onChange={(event) => setTotal(event.target.value)} /></label>

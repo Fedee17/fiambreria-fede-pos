@@ -1,11 +1,14 @@
 import {
   effectiveUnitCostMicros, purchaseSubtotalCents, salePriceCentsFromCostAndGain, sumSafeIntegers,
 } from "../../electron/database/valueConverters.mjs";
-import { scaledText } from "./catalogModel.js";
+import { roundUpToHundredPesos, scaledText } from "./catalogModel.js";
 import { parseCostMicros, parseGainBasisPoints, parseMoneyCents, parseQuantityMilli } from "./numberInput.js";
 
 // Same arithmetic as pos_private.confirm_real_receipt: the discount is part of the effective
-// unit cost, and the sale price is the effective cost plus the gain on cost (AGENTS.md §6).
+// unit cost, and the sale price is the effective cost plus the gain on cost (AGENTS.md §6),
+// rounded up to the next hundred pesos like Productos.
+
+export const receiptDocumentTypes = { invoice: "Factura", delivery_note: "Remito" };
 
 export function receiptLineDraft(product) {
   return {
@@ -36,11 +39,14 @@ export function calculateReceiptLine({ product, quantity, cost, discount, gain }
       discount_cents: discountCents, gain_basis_points: gainBasisPoints,
     },
     subtotalCents,
-    priceCents: salePriceCentsFromCostAndGain(effectiveMicros, gainBasisPoints),
+    priceCents: roundUpToHundredPesos(salePriceCentsFromCostAndGain(effectiveMicros, gainBasisPoints)),
   };
 }
 
-export function buildReceiptRequest({ id, supplier, date, documents, total, initialize, otherSupplierConfirmed, lines }) {
+export function buildReceiptRequest({
+  id, supplier, date, documentType, documents, total, initialize, otherSupplierConfirmed, lines,
+}) {
+  if (!Object.hasOwn(receiptDocumentTypes, documentType)) throw new Error("Elegí si los comprobantes son facturas o remitos.");
   const refs = documents.split(/[\n,]+/).map((ref) => ref.trim()).filter(Boolean);
   if (!refs.length || refs.length > 15 || refs.some((ref) => !/^\d{4,5}-\d{8}$/.test(ref))) {
     throw new Error("Ingresá de uno a quince comprobantes con formato 0005-00002528.");
@@ -61,7 +67,8 @@ export function buildReceiptRequest({ id, supplier, date, documents, total, init
     request: {
       p_request_id: id,
       p_form: {
-        supplier: supplier.trim(), received_on: date, documents: refs, declared_total_cents: declared,
+        supplier: supplier.trim(), received_on: date, document_type: documentType, documents: refs,
+        declared_total_cents: declared,
         initialize_stock: initialize, other_supplier_confirmed: otherSupplierConfirmed,
         items: calculated.map((line) => line.request),
       },

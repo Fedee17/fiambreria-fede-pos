@@ -115,6 +115,8 @@ No uses números de punto flotante para persistir o calcular dinero crítico.
 
 - El descuento del ítem debe formar parte del costo efectivo y distribuirse correctamente sobre la cantidad.
 - Cada ítem debe conservar snapshots suficientes para auditar costo, porcentaje y precio anterior/posterior.
+- En el POS web, el precio de venta se redondea hacia arriba a la centena de pesos, tanto al editarlo en Productos como al calcularlo en Recepción de mercadería.
+- En Recepción de mercadería, una factura y un remito del mismo proveedor pueden compartir número; el mismo tipo y número no puede repetirse.
 - Productos sin control de stock no generan movimientos ni existencia ficticia, aunque pueden actualizar costo y precio si corresponde.
 - No cambies esta política de precios sin una decisión explícita del usuario.
 
@@ -151,7 +153,7 @@ Después de calcular el pago, la elección entre los dos botones de facturación
 ### Botón 2
 
 - Pertenece al usuario y está fuera del alcance normal de Codex.
-- En Caja web, «Botón 2» ofrece «Volver a Caja» e «Imprimir ticket». Ambas opciones confirman la venta con sus pagos y descuentan el stock controlado en la misma transacción. «Volver a Caja» abre una venta nueva. «Imprimir ticket» prepara el ticket no fiscal de la venta confirmada y abre el diálogo de impresión del navegador. Cancelar la impresión no revierte ni repite la venta.
+- En Caja web, el botón 2 se llama «Venta sin factura electrónica». No tiene ninguna conexión con ARCA/AFIP: confirma la venta y da la opción de imprimir un ticket común o no. Ofrece «Confirmar venta sin imprimir» y «Confirmar e imprimir». Ambas opciones confirman la venta con sus pagos y descuentan el stock controlado en la misma transacción. «Confirmar venta sin imprimir» abre una venta nueva. «Confirmar e imprimir» prepara el ticket no fiscal de la venta confirmada y abre el diálogo de impresión del navegador. Cancelar la impresión no revierte ni repite la venta.
 - No modificar su callback, comportamiento, texto, destino ni pruebas baseline en escritorio.
 - Si un cambio compartido pudiera afectarlo, demostrá mediante diff y tests que permanece idéntico.
 - Solo tocarlo cuando el usuario lo pida expresamente.

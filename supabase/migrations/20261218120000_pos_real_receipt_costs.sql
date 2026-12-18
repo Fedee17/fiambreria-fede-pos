@@ -1,6 +1,7 @@
 -- Real stock receiving: record the invoice cost of each line and update cost and sale price
--- (AGENTS.md §6), make the duplicate-document guard independent of how the supplier is typed,
--- and protect the receipt tables like every other private table.
+-- (AGENTS.md §6, rounded up to the hundred pesos like Productos), make the duplicate-document
+-- guard independent of how the supplier is typed and aware of the document type (invoice or
+-- delivery note), and protect the receipt tables like every other private table.
 
 alter table pos_private.real_receipts enable row level security;
 alter table pos_private.real_receipt_documents enable row level security;
@@ -53,6 +54,29 @@ where pos_private.receipt_supplier_key(d.supplier_key) <> d.supplier_key
 
 create index real_receipt_documents_reference on pos_private.real_receipt_documents (reference);
 
+-- An invoice and a delivery note may share a number. Documents registered before this
+-- migration have no known type ("unspecified") and still block both types.
+alter table pos_private.real_receipts
+  add column document_type text check (document_type in ('invoice','delivery_note'));
+alter table pos_private.real_receipt_documents
+  add column document_type text not null default 'unspecified'
+    check (document_type in ('invoice','delivery_note','unspecified'));
+alter table pos_private.real_receipt_documents drop constraint real_receipt_documents_pkey;
+alter table pos_private.real_receipt_documents add primary key (supplier_key, document_type, reference);
+
+create or replace function pos_private.real_receipt_result(p_id uuid)
+returns jsonb
+language sql stable set search_path = ''
+as $function$
+  select jsonb_build_object(
+    'id', r.id, 'supplier', r.supplier, 'received_on', r.received_on, 'document_type', r.document_type,
+    'declared_total_cents', r.declared_total_cents, 'created_at', r.created_at,
+    'documents', (select jsonb_agg(d.reference order by d.reference) from pos_private.real_receipt_documents d where d.receipt_id = r.id),
+    'items', (select jsonb_agg(to_jsonb(i) - 'receipt_id' order by i.product_name, i.product_id) from pos_private.real_receipt_items i where i.receipt_id = r.id)
+  )
+  from pos_private.real_receipts r where r.id = p_id
+$function$;
+
 create or replace function pos_private.confirm_real_receipt(p_id uuid, p_form jsonb)
 returns jsonb
 language plpgsql security definer set search_path = ''
@@ -82,11 +106,12 @@ begin
   end if;
   select * into form from jsonb_to_record(p_form) as fields(
     supplier text, received_on date, declared_total_cents bigint,
-    documents text[], items jsonb, initialize_stock boolean, other_supplier_confirmed boolean
+    documents text[], items jsonb, initialize_stock boolean, other_supplier_confirmed boolean, document_type text
   );
   supplier_name := btrim(form.supplier);
   if supplier_name is null or length(supplier_name) not between 1 and 150
      or form.received_on is null or form.received_on not between '2000-01-01'::date and current_date
+     or form.document_type is null or form.document_type not in ('invoice','delivery_note')
      or form.declared_total_cents not between 0 and max_safe
      or coalesce(cardinality(form.documents),0) not between 1 and 15
      or exists (select 1 from unnest(form.documents) d where d is null or btrim(d) !~ '^[0-9]{4,5}-[0-9]{8}$')
@@ -101,8 +126,8 @@ begin
     raise exception 'Revisá el proveedor, la fecha y los comprobantes.' using errcode='22023';
   end if;
 
-  insert into pos_private.real_receipts(id,operator_id,supplier,received_on,declared_total_cents,request)
-  values(p_id,auth.uid(),supplier_name,form.received_on,form.declared_total_cents,p_form)
+  insert into pos_private.real_receipts(id,operator_id,supplier,received_on,declared_total_cents,request,document_type)
+  values(p_id,auth.uid(),supplier_name,form.received_on,form.declared_total_cents,p_form,form.document_type)
   on conflict(id) do nothing;
   if not found then
     select * into receipt from pos_private.real_receipts where id=p_id;
@@ -110,6 +135,17 @@ begin
       raise exception 'La recepción ya se registró con otros datos.' using errcode='P1401';
     end if;
     return pos_private.real_receipt_result(p_id);
+  end if;
+
+  -- The same supplier cannot repeat a document of the same type (or one of unknown type).
+  if exists (
+    select 1 from unnest(form.documents) d
+    join pos_private.real_receipt_documents doc on doc.supplier_key = v_supplier_key
+      and doc.document_type in (form.document_type, 'unspecified')
+      and doc.reference = lpad(ltrim(split_part(btrim(d),'-',1),'0'),
+        greatest(4,length(ltrim(split_part(btrim(d),'-',1),'0'))),'0') || '-' || split_part(btrim(d),'-',2)
+  ) then
+    raise exception 'El comprobante ya se registró para este proveedor.' using errcode='23505';
   end if;
 
   with refs as (
@@ -120,17 +156,18 @@ begin
   select r.supplier into other_supplier
   from refs
   join pos_private.real_receipt_documents doc on doc.reference = refs.reference and doc.supplier_key <> v_supplier_key
+    and doc.document_type in (form.document_type, 'unspecified')
   join pos_private.real_receipts r on r.id = doc.receipt_id
   limit 1;
   if other_supplier is not null and form.other_supplier_confirmed is distinct from true then
     raise exception 'El comprobante ya figura en una recepción de %.', other_supplier using errcode='P1403';
   end if;
 
-  insert into pos_private.real_receipt_documents(receipt_id,supplier_key,reference)
-  select p_id, v_supplier_key,
+  insert into pos_private.real_receipt_documents(receipt_id,supplier_key,document_type,reference)
+  select p_id, v_supplier_key, form.document_type,
     lpad(ltrim(split_part(btrim(d),'-',1),'0'),
       greatest(4,length(ltrim(split_part(btrim(d),'-',1),'0'))),'0') || '-' || split_part(btrim(d),'-',2)
-  from unnest(form.documents) d order by 3;
+  from unnest(form.documents) d order by 4;
 
   for item in
     select * from jsonb_to_recordset(form.items) as i(
@@ -169,8 +206,9 @@ begin
     if margin is null or margin not between 0 and max_safe or effective > max_safe then
       raise exception 'Completá la ganancia sobre costo de cada producto.' using errcode='P1404';
     end if;
-    -- Sale price comes from the last effective invoice cost, not from the average cost.
-    price := pos_private.price_from_cost(effective::bigint, margin);
+    -- Sale price comes from the last effective invoice cost, not from the average cost,
+    -- rounded up to the next hundred pesos (10000 cents), the same as Productos.
+    price := div(pos_private.price_from_cost(effective::bigint, margin) + 9999, 10000) * 10000;
     next_stock := coalesce(product.stock_milli,0) + item.quantity_milli;
     average_after := case
       when coalesce(product.stock_milli, 0) <= 0 then effective

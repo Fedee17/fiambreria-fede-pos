@@ -45,7 +45,7 @@ test("Recepción calcula subtotal y precio igual que la base", () => {
   assert.equal(line.gain, "50");
   const calculated = calculateReceiptLine(line);
   assert.equal(calculated.subtotalCents, 95000);
-  assert.equal(calculated.priceCents, 14250);
+  assert.equal(calculated.priceCents, 20000);
   assert.deepEqual(calculated.request, {
     product_id: "p1", quantity_milli: 10000, invoice_cost_micros: 100000000, discount_cents: 5000, gain_basis_points: 5000,
   });
@@ -57,12 +57,14 @@ test("Recepción calcula subtotal y precio igual que la base", () => {
 
 test("Recepción arma la solicitud y controla el total declarado", () => {
   const lines = [{ ...receiptLineDraft(cheese), quantity: "10", cost: "100", discount: "50" }];
-  const base = { id: "r1", supplier: " Sur ", date: "2026-12-01", documents: "0005-00002528",
+  const base = { id: "r1", supplier: " Sur ", date: "2026-12-01", documentType: "delivery_note", documents: "0005-00002528",
     total: "950", initialize: false, otherSupplierConfirmed: false, lines };
   const { request, itemsTotal } = buildReceiptRequest(base);
   assert.equal(itemsTotal, 95000);
   assert.equal(request.p_form.declared_total_cents, 95000);
   assert.equal(request.p_form.supplier, "Sur");
+  assert.equal(request.p_form.document_type, "delivery_note");
+  assert.throws(() => buildReceiptRequest({ ...base, documentType: "" }), /facturas o remitos/);
   assert.throws(() => buildReceiptRequest({ ...base, total: "12.345" }), /no coincide/);
   assert.throws(() => buildReceiptRequest({ ...base, documents: "5-1" }), /formato/);
   assert.throws(() => buildReceiptRequest({ ...base, lines: [{ ...receiptLineDraft(ham), quantity: "1", cost: "1", gain: "1" }] }),

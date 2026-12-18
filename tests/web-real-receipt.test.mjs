@@ -51,7 +51,7 @@ const receive = (db, id, form, user = manager) =>
     .then(({ rows: [{ receipt }] }) => receipt);
 
 const baseForm = (overrides = {}) => ({
-  supplier: "Distribuidora Sur", received_on: "2026-12-01", documents: ["0005-00002528"],
+  supplier: "Distribuidora Sur", received_on: "2026-12-01", document_type: "invoice", documents: ["0005-00002528"],
   declared_total_cents: 95000, initialize_stock: false,
   items: [{ product_id: cheese, quantity_milli: 10000, invoice_cost_micros: 100000000, discount_cents: 5000, gain_basis_points: null }],
   ...overrides,
@@ -65,16 +65,17 @@ test("Recepción actualiza stock, último costo efectivo, costo promedio y preci
   const db = await openDatabase(t);
   const receipt = await receive(db, "00000000-0000-4000-8000-000000000101", baseForm());
 
-  // 10 units x $100 - $50 discount = $950; effective cost $95; price $95 x 1,50 = $142,50.
+  // 10 units x $100 - $50 discount = $950; effective cost $95; $95 x 1,50 = $142,50 -> $200.
   assert.deepEqual(await product(db, cheese), {
     stock_milli: 12000, average_cost_micros: 92500000, last_purchase_cost_micros: 95000000,
-    gain_basis_points: 5000, price_cents: 14250,
+    gain_basis_points: 5000, price_cents: 20000,
   });
   const [line] = receipt.items;
   assert.equal(line.subtotal_cents, 95000);
   assert.equal(line.effective_cost_micros, 95000000);
   assert.equal(line.price_before_cents, 10000);
-  assert.equal(line.price_after_cents, 14250);
+  assert.equal(line.price_after_cents, 20000);
+  assert.equal(receipt.document_type, "invoice");
   assert.equal(line.average_before_micros, 80000000);
   assert.equal(line.average_after_micros, 92500000);
 
@@ -165,4 +166,32 @@ test("La migración unifica los proveedores anteriores sin fallar ante duplicado
   await assert.rejects(receive(db, crypto.randomUUID(), baseForm({
     supplier: "Norte", documents: ["0001-00000002"], declared_total_cents: null,
   })), { code: "23505" });
+});
+
+test("Una factura y un remito del mismo proveedor pueden compartir número, pero no repetirse", async (t) => {
+  const db = await openDatabase(t);
+  await receive(db, crypto.randomUUID(), baseForm());
+  const deliveryNote = baseForm({ document_type: "delivery_note", declared_total_cents: null });
+  await receive(db, crypto.randomUUID(), deliveryNote);
+  await assert.rejects(receive(db, crypto.randomUUID(), deliveryNote), { code: "23505" });
+  await assert.rejects(receive(db, crypto.randomUUID(), baseForm({ document_type: null })), { code: "22023" });
+  // Another supplier with the same number and type still needs confirmation; another type does not.
+  await assert.rejects(receive(db, crypto.randomUUID(), baseForm({ supplier: "Norte" })), { code: "P1403" });
+  assert.equal((await product(db, cheese)).stock_milli, 22000);
+});
+
+test("Un comprobante anterior a la migración, sin tipo, bloquea factura y remito", async (t) => {
+  const db = await openDatabase(t, async (database, filename) => {
+    if (filename !== costsMigration) return;
+    await database.exec(`
+      insert into pos_private.real_receipts (id, operator_id, supplier, received_on, request) values
+        ('00000000-0000-4000-8000-000000000301', '${manager}', 'Distribuidora Sur', '2026-11-01', '{}');
+      insert into pos_private.real_receipt_documents (receipt_id, supplier_key, reference) values
+        ('00000000-0000-4000-8000-000000000301', 'DISTRIBUIDORA SUR', '0005-00002528');
+    `);
+  });
+  for (const document_type of ["invoice", "delivery_note"]) {
+    await assert.rejects(receive(db, crypto.randomUUID(), baseForm({ document_type })), { code: "23505" });
+  }
+  assert.equal((await product(db, cheese)).stock_milli, 2000);
 });
