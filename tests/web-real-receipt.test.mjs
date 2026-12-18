@@ -301,3 +301,47 @@ test("Un código interno o de barras repetido se informa por su nombre", async (
   const created = { ...sameCode.form, code: "TEST-RCP-NEW", barcode: "7790000000099", active: false };
   await assert.rejects(saveProduct(db, crypto.randomUUID(), null, created), { code: "P1009" });
 });
+
+test("Cada producto muestra su proveedor habitual y las últimas recepciones con su proveedor", async (t) => {
+  const db = await openDatabase(t);
+  await receive(db, "00000000-0000-4000-8000-000000000141", baseForm({ supplier: "TEST-Rim S.A.", received_on: "2026-12-01" }));
+  await receive(db, "00000000-0000-4000-8000-000000000142", baseForm({
+    supplier: "TEST-Distribuidora Norte", received_on: "2026-12-05", documents: ["0005-00009999"],
+  }));
+
+  // The usual supplier is chosen by hand; a known supplier keeps the spelling already in use.
+  const draft = await productForm(db, cheese, { usual_supplier: "  test-rim   sa " });
+  const saved = await saveProduct(db, cheese, draft.revision, draft.form);
+  assert.equal(saved.usual_supplier, "TEST-Rim S.A.");
+
+  const details = (await asUser(db, manager, "select public.pos_real_product_details($1) as d", [cheese])).rows[0].d;
+  assert.equal(details.usual_supplier, "TEST-Rim S.A.");
+  assert.deepEqual(details.receipts.map(({ supplier, received_on: on, quantity_milli: quantity }) => [supplier, on, quantity]), [
+    ["TEST-Distribuidora Norte", "2026-12-05", 10000],
+    ["TEST-Rim S.A.", "2026-12-01", 10000],
+  ]);
+  assert.equal(details.receipts[0].effective_cost_micros, 95000000);
+
+  // Productos lists the known suppliers once each, and finds products by usual supplier.
+  const page = (await asUser(db, manager, "select public.pos_real_products($1, 0) as p", ["rim"])).rows[0].p;
+  assert.deepEqual(page.suppliers, ["TEST-Distribuidora Norte", "TEST-Rim S.A."]);
+  assert.deepEqual(page.products.map(({ id, usual_supplier: supplier }) => [id, supplier]), [[cheese, "TEST-Rim S.A."]]);
+
+  // A sheet that does not send the field keeps it; an empty field clears it.
+  const old = await productForm(db, cheese);
+  delete old.form.usual_supplier;
+  assert.equal((await saveProduct(db, cheese, old.revision, old.form)).usual_supplier, "TEST-Rim S.A.");
+  const cleared = await productForm(db, cheese, { usual_supplier: "" });
+  assert.equal((await saveProduct(db, cheese, cleared.revision, cleared.form)).usual_supplier, null);
+
+  // A new supplier is kept as typed, and a new product can have one too.
+  const created = crypto.randomUUID();
+  const fresh = await saveProduct(db, created, null, {
+    ...cleared.form, code: "TEST-RCP-PROV", barcode: null, usual_supplier: "TEST-Lácteos Nuevos",
+  });
+  assert.equal(fresh.usual_supplier, "TEST-Lácteos Nuevos");
+  await assert.rejects(saveProduct(db, created, Number(fresh.revision), {
+    ...cleared.form, code: "TEST-RCP-PROV", barcode: null, usual_supplier: "X".repeat(151),
+  }), { code: "22023" });
+  await assert.rejects(asUser(db, clerk, "select public.pos_real_product_details($1)", [cheese]), { code: "42501" });
+});

@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
-  catalogDraft, catalogPayload, changeProductDraft, gainCents, productCategoryOptions, productFields, roundUpToHundredPesos, scaledText,
-  suggestedRealPrice,
+  catalogDraft, catalogPayload, changeProductDraft, gainCents, productCategoryOptions, productFields, receiptDateText,
+  receiptQuantityText, roundUpToHundredPesos, scaledText, suggestedRealPrice,
 } from "./catalogModel.js";
 import { formatMoney } from "./checkoutModel.js";
 import { parseCostMicros, parseMoneyCents } from "./numberInput.js";
@@ -11,7 +11,10 @@ const pageSize = 50;
 
 function productDraft(product = { active: false }) {
   const { controls_stock, ...fields } = catalogDraft("products", product);
-  return { ...fields, last_purchase_cost_micros: scaledText(product.last_purchase_cost_micros, 1000000) };
+  return {
+    ...fields, last_purchase_cost_micros: scaledText(product.last_purchase_cost_micros, 1000000),
+    usual_supplier: product.usual_supplier ?? "",
+  };
 }
 
 // Costs are stored in millionths of a peso; show them as money, rounded half-up to cents.
@@ -32,6 +35,7 @@ const fieldLabels = Object.fromEntries([
   ["unit_type", "Unidad de venta"],
   ["scale_plu", "PLU de balanza"],
   ["last_purchase_cost_micros", "Último costo de compra"],
+  ["usual_supplier", "Proveedor habitual"],
 ]);
 
 function displayedValue(key, value) {
@@ -40,8 +44,10 @@ function displayedValue(key, value) {
   return value || "Sin valor";
 }
 
-function ProductEditor({ client, product, initialBarcode, categories, onClose, onSaved }) {
+function ProductEditor({ client, product, initialBarcode, categories, suppliers = [], onClose, onSaved }) {
   const headingId = useId();
+  const suppliersId = useId();
+  const [receipts, setReceipts] = useState(product ? null : []);
   const [newId] = useState(() => product ? null : crypto.randomUUID());
   const productId = product?.id;
   const [baseline, setBaseline] = useState(product);
@@ -66,8 +72,10 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
     getRealProductDetails(client, productId, controller.signal).then(
       (details) => {
         if (!controller.signal.aborted) {
-          if (details) setLinkedUnits(details.linked_units);
-          else setLinkError(true);
+          if (details) {
+            setLinkedUnits(details.linked_units);
+            setReceipts(details.receipts ?? []);
+          } else setLinkError(true);
         }
       },
       () => { if (!controller.signal.aborted) setLinkError(true); },
@@ -107,6 +115,7 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
     setDraft(merged);
     setBaseline(conflict);
     setLinkedUnits(conflict.linked_units);
+    setReceipts(conflict.receipts ?? []);
     setConflict(null);
     setStale(false);
   }
@@ -192,6 +201,17 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
               onChange={(event) => change("last_purchase_cost_micros", event.target.value)} />
           </label>
           {fields(["gain_basis_points"])}
+          <label>Proveedor habitual
+            <input list={suppliersId} maxLength={150} value={draft.usual_supplier} autoComplete="off"
+              placeholder="Elegí o escribí un proveedor" onChange={(event) => change("usual_supplier", event.target.value)} />
+            <datalist id={suppliersId}>{suppliers.map((name) => <option key={name} value={name} />)}</datalist>
+          </label>
+          <div className="web-amount-preview">
+            <span>Último proveedor que lo entregó</span>
+            <output>{receipts == null ? (linkError ? "No se pudo consultar" : "Consultando…")
+              : receipts.length ? receipts[0].supplier : "Sin recepciones"}</output>
+            <small>{receipts?.length ? `Recepción del ${receiptDateText(receipts[0].received_on)}.` : "Sale de Recepción de mercadería."}</small>
+          </div>
           {fields(["price_cents"])}
           <div className="web-amount-preview product-price-preview">
             <span>Precio final en Caja</span>
@@ -237,6 +257,16 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
             {fields(["stock_min_milli"])}
           </fieldset>
         </div>
+        {receipts?.length > 0 && <section className="product-receipts" aria-labelledby={`${headingId}-receipts`}>
+          <h3 id={`${headingId}-receipts`}>Últimas recepciones</h3>
+          <ul>
+            {receipts.map((receipt, index) => <li key={index}>
+              <span>{receiptDateText(receipt.received_on)} · <strong>{receipt.supplier}</strong></span>
+              <span>{receiptQuantityText(receipt.quantity_milli, receipt.unit_type)}
+                {receipt.effective_cost_micros != null && ` · costo ${formatCostMicros(receipt.effective_cost_micros)}`}</span>
+            </li>)}
+          </ul>
+        </section>}
         {error && <p className="web-error" role="alert">{error}</p>}
         {stale && !conflict && <button type="button" className="web-quiet" disabled={checking}
           onClick={reviewLatest}>{checking ? "Consultando…" : "Revisar versión actual"}</button>}
@@ -263,13 +293,16 @@ function ProductEditor({ client, product, initialBarcode, categories, onClose, o
 export function NewRealProduct({ client, initialBarcode, onClose }) {
   const headingId = useId();
   const [categories, setCategories] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
   const [saved, setSaved] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
     getRealProducts(client, "", 0, controller.signal).then(
       (page) => {
-        if (!controller.signal.aborted) setCategories((page.categories ?? []).map((category) => ({ category })));
+        if (controller.signal.aborted) return;
+        setCategories((page.categories ?? []).map((category) => ({ category })));
+        setSuppliers(page.suppliers ?? []);
       },
       () => {},
     );
@@ -290,6 +323,7 @@ export function NewRealProduct({ client, initialBarcode, onClose }) {
   );
 
   return <ProductEditor client={client} initialBarcode={initialBarcode} categories={productCategoryOptions(categories)}
+    suppliers={suppliers}
     onClose={onClose} onSaved={setSaved} />;
 }
 
@@ -344,7 +378,7 @@ export function RealProducts({ client, visible, onCreate }) {
           {notice && <p className="web-success" role="status">{notice}</p>}
           {error ? <p className="web-error" role="alert">{error}</p>
             : !result ? <p className="web-muted" role="status">Cargando…</p>
-            : !result.products.length ? <p className="web-muted">Sin resultados. Probá con el nombre, el código interno o el código de barras.</p>
+            : !result.products.length ? <p className="web-muted">Sin resultados. Probá con el nombre, el código interno, el código de barras o el proveedor.</p>
             : <ul className="web-products">
               {result.products.map((product) => (
                 <li key={product.id}>
@@ -353,7 +387,7 @@ export function RealProducts({ client, visible, onCreate }) {
                     setEditor(product);
                   }}>
                     <span><strong>{product.name}</strong>
-                      <small>{product.code} · {product.active ? "Activo" : "Inactivo"}</small></span>
+                      <small>{product.code} · {product.active ? "Activo" : "Inactivo"}{product.usual_supplier && ` · ${product.usual_supplier}`}</small></span>
                     <span className="web-product-price">
                       <strong>{product.price_cents > 0 ? formatMoney(product.price_cents) : "Sin precio"}</strong>
                     </span>
@@ -368,6 +402,7 @@ export function RealProducts({ client, visible, onCreate }) {
         </section>
         {editor && <ProductEditor key={editor.id} client={client} product={editor}
           categories={productCategoryOptions([editor, ...(result?.categories ?? []).map((category) => ({ category }))])}
+          suppliers={result?.suppliers ?? []}
           onClose={() => setEditor(null)}
           onSaved={(saved) => {
             setEditor(null);
