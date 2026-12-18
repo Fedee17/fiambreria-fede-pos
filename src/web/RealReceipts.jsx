@@ -145,8 +145,8 @@ export function RealReceipts({ client, userId, visible }) {
     },
   });
 
-  function addProduct(product) {
-    setLines((current) => [...current, receiptLineDraft(product)]);
+  function addProduct(product, line = receiptLineDraft(product)) {
+    setLines((current) => [...current, line]);
     setQuery("");
     setMatches(null);
     setValidation("");
@@ -172,8 +172,8 @@ export function RealReceipts({ client, userId, visible }) {
     setCreating(null);
     if (product.unit_type === "variable") return;
     setCreatedIds((current) => [...current, product.id]);
-    addProduct(product);
-    setNotice(`${product.name} se creó y se agregó a la recepción.`);
+    // A new product has no stock yet: what arrives now is all of it.
+    addProduct(product, { ...receiptLineDraft(product), initialize: true });
   }
 
   function prepare(event) {
@@ -268,8 +268,8 @@ export function RealReceipts({ client, userId, visible }) {
           </div>}
           {lines.map(({ product, quantity, cost, discount, gain, initialize }) => <div key={product.id} className="web-purchase-line">
             <strong>{product.name}</strong>
-            <p className="web-muted">Existencia actual: {stockLabel(product.stock_milli, product.unit_type)}
-              {" · "}Precio en Caja: {formatMoney(product.price_cents ?? 0)}</p>
+            {!createdIds.includes(product.id) && <p className="web-muted">Existencia actual: {stockLabel(product.stock_milli, product.unit_type)}
+              {" · "}Precio en Caja: {formatMoney(product.price_cents ?? 0)}</p>}
             <div className="web-card-heading">
               <label>Cantidad recibida {product.unit_type === "kg" ? "(kg)" : "(unidades)"}
                 <input required inputMode={product.unit_type === "kg" ? "decimal" : "numeric"} value={quantity}
@@ -290,7 +290,7 @@ export function RealReceipts({ client, userId, visible }) {
               <button type="button" className="web-quiet" aria-label={`Quitar ${product.name}`}
                 onClick={() => setLines((current) => current.filter((line) => line.product.id !== product.id))}>Quitar</button>
             </div>
-            {product.stock_milli == null && <label className="web-check">
+            {product.stock_milli == null && !createdIds.includes(product.id) && <label className="web-check">
               <input type="checkbox" checked={initialize} onChange={(event) => updateLine(product.id, "initialize", event.target.checked)} />
               La cantidad ingresada es todo el stock actual de {product.name}.
             </label>}

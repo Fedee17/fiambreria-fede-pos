@@ -145,7 +145,7 @@ export function StockLookup({ client, initialProductId, onCreate, onOpenReceipts
               </button>
             </li>)}
           </ul>
-          {result.hasMore && <p className="web-muted">Quedan más coincidencias. Probá con una búsqueda más específica.</p>}
+          {result.hasMore && <p className="web-muted">Hay más coincidencias.</p>}
         </> : <div>
           <p className="web-muted" role="status">No se encontró «{result.code}» en el catálogo.</p>
           {result.canCreate && <button type="button" className="web-primary" onClick={() => onCreate(result.code)}>Crear con este código</button>}

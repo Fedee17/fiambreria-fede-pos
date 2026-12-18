@@ -225,13 +225,12 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
             <span>Último proveedor que lo entregó</span>
             <output>{receipts == null ? (linkError ? "No se pudo consultar" : "Consultando…")
               : receipts.length ? receipts[0].supplier : "Sin recepciones"}</output>
-            <small>{receipts?.length ? `Recepción del ${receiptDateText(receipts[0].received_on)}.` : "Sale de Recepción de mercadería."}</small>
+            {receipts?.length > 0 && <small>{receiptDateText(receipts[0].received_on)}</small>}
           </div>
           {fields(["price_cents"])}
           <div className="web-amount-preview product-price-preview">
             <span>Precio final en Caja</span>
-            <output>{price == null ? "—" : formatMoney(price)}{!draft.active && " · Inactivo en Caja"}</output>
-            <small>Se recalcula al cambiar el último costo o la ganancia, y se redondea hacia arriba a la centena.</small>
+            <output>{price == null ? "—" : formatMoney(price)}</output>
             {changingPrice && !linkedUnits && <small>{linkError
               ? "No se pudo consultar si el precio actualiza otros artículos."
               : "Consultando artículos vinculados…"}</small>}
@@ -244,12 +243,10 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
           <div className="web-amount-preview">
             <span>Ganancia en pesos</span>
             <output>{gain == null ? "—" : formatMoney(gain)}</output>
-            <small>Precio final menos el último costo.</small>
           </div>
           <div className="web-amount-preview">
             <span>Costo promedio</span>
             <output>{baseline?.average_cost_micros > 0 ? formatCostMicros(baseline.average_cost_micros) : "Sin compras registradas"}</output>
-            <small>Se calcula solo con cada recepción de mercadería.</small>
           </div>
         </fieldset>
         <div className="product-sections">
@@ -404,7 +401,7 @@ export function RealProducts({ client, visible, onCreate }) {
           {notice && <p className="web-success" role="status">{notice}</p>}
           {error ? <p className="web-error" role="alert">{error}</p>
             : !result ? <p className="web-muted" role="status">Cargando…</p>
-            : !result.products.length ? <p className="web-muted">Sin resultados. Probá con el nombre, el código de barras o el proveedor.</p>
+            : !result.products.length ? <p className="web-muted">Sin resultados.</p>
             : <ul className="web-products">
               {result.products.map((product) => (
                 <li key={product.id}>

@@ -51,6 +51,7 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - En Productos web, los artículos por kilo pueden tener un PLU de balanza opcional y único. El PLU se guarda con cinco dígitos y se edita de forma independiente del código interno.
 - Los dueños comparten una sola PC con Windows 11. En la app y en Caja web comparten una sesión de Caja. Cambiar de dueño o de venta abierta debe requerir un solo clic, sin PIN ni autenticación adicional.
 - En la Caja web, los tres dueños pueden ingresar el monto de un artículo configurado como Importe variable. Cada ingreso crea un renglón independiente y no genera un movimiento de stock.
+- En el POS web, la interfaz es sencilla y sin fricción: sin textos explicativos salvo que sean imprescindibles (errores y estados vacíos breves), sin confirmaciones ni pasos que el sistema pueda resolver solo. Si un dato se deduce, se completa automáticamente.
 
 ## 3. Stack y arquitectura
 
