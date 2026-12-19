@@ -1,7 +1,7 @@
 import {
   effectiveUnitCostMicros, purchaseSubtotalCents, salePriceCentsFromCostAndGain, sumSafeIntegers,
 } from "../../electron/database/valueConverters.mjs";
-import { roundUpToHundredPesos, scaledText } from "./catalogModel.js";
+import { roundUpToHundredPesos, scaledText, unusualChange } from "./catalogModel.js";
 import { parseCostMicros, parseGainBasisPoints, parseMoneyCents, parseQuantityMilli } from "./numberInput.js";
 
 // Same arithmetic as pos_private.confirm_real_receipt: the discount is part of the effective
@@ -88,6 +88,17 @@ export function calculateReceiptLine({ product, quantity, cost, discount, gain }
     subtotalCents,
     priceCents: roundUpToHundredPesos(salePriceCentsFromCostAndGain(effectiveMicros, gainBasisPoints)),
   };
+}
+
+// What Caja will charge against what it charges today; without a price yet, the cost against the last one.
+export function receiptLineAlert(line) {
+  try {
+    const { priceCents, request } = calculateReceiptLine(line);
+    return line.product.price_cents > 0 ? unusualChange(line.product.price_cents, priceCents)
+      : unusualChange(line.product.last_purchase_cost_micros, request.invoice_cost_micros);
+  } catch {
+    return null;
+  }
 }
 
 export function buildReceiptRequest({

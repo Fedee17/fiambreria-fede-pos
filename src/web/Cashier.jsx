@@ -11,7 +11,7 @@ import { ReceiptPrintDialog } from "./ReceiptPrintDialog.jsx";
 import { SaleTicket } from "./SaleTicket.jsx";
 import { defaultPaymentDraft, PaymentModal } from "../PaymentModal.jsx";
 import {
-  checkoutRequest, formatMoney, formatQuantity, scaleTicketQuantity, ticketItem, ticketSubtotal,
+  checkoutRequest, formatMoney, formatQuantity, heavyWeight, missingWeight, nextWeighingText, scaleTicketQuantity, ticketItem, ticketSubtotal,
 } from "./checkoutModel.js";
 import { getProducts } from "./supabase.js";
 import { useCheckout } from "./useCheckout.js";
@@ -21,7 +21,7 @@ import { useOpenSales } from "./useOpenSales.js";
 function describeItem(row, products) {
   const product = products.get(row.productId ?? row.id);
   // A weight not typed yet is not a mistake: the line just has no amount.
-  if (product && product.unit_type !== "variable" && row.quantity === "") return { ...row, missingQuantity: true };
+  if (product && product.unit_type !== "variable" && missingWeight(row.quantity)) return { ...row, missingQuantity: true };
   try {
     return { ...row, item: ticketItem(product, row.quantity, row.variableAmount) };
   } catch (error) {
@@ -36,6 +36,19 @@ function StockWarning({ shortages }) {
       <strong>Stock insuficiente</strong>
       <ul>{shortages.map(({ product, milli }) => (
         <li key={product.id}>{product.name} · disponible {formatQuantity(product.stock_milli)} · solicitado {formatQuantity(milli)}</li>
+      ))}</ul>
+    </div>
+  );
+}
+
+// Same policy: a weight typed in grams is pointed out, with one click to fix it.
+function HeavyWarning({ lines, onUse }) {
+  return (
+    <div className="web-warning">
+      <strong>Revisá el peso</strong>
+      <ul>{lines.map(({ id, name, item, suggestion }) => (
+        <li key={id}>{name} · {formatQuantity(item.milli)} kg
+          {suggestion && <button type="button" className="web-quiet" onClick={() => onUse(id, suggestion)}>Usar {suggestion} kg</button>}</li>
       ))}</ul>
     </div>
   );
@@ -61,6 +74,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const checkoutHeading = useRef(null);
   const payButton = useRef(null);
   const catalogRequest = useRef(null);
+  const catalogLoaded = useRef(false);
   const previousDraft = useRef(sales.active.id);
   const focusOnReturn = useRef(false);
 
@@ -72,12 +86,14 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     try {
       const products = await getProducts(client, controller.signal);
       if (!controller.signal.aborted) {
+        catalogLoaded.current = true;
         setCatalog({ products, loading: false, error: "" });
       }
     } catch {
       if (!controller.signal.aborted) setCatalog((previous) => ({
         ...previous, loading: false, updating: false,
-        ...(background ? { updateError: "No se pudo actualizar el catálogo." }
+        // Without internet Caja keeps selling with the catalog it has; the server checks price and stock.
+        ...(background || catalogLoaded.current ? { updateError: "No se pudo actualizar el catálogo." }
           : { error: "No se pudo cargar el catálogo." }),
       }));
     }
@@ -85,7 +101,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
 
   useEffect(() => {
     if (!visible) return;
-    void refresh();
+    void refresh({ background: catalogLoaded.current });
     return () => catalogRequest.current?.abort();
   }, [refresh, visible]);
 
@@ -108,9 +124,19 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       // In the background, so the search stays ready for the next customer.
       void refresh({ background: true });
     },
-    onRejected: () => refresh(),
+    onRejected: (_code, request) => {
+      // The message is about that ticket: show it, even if another one was being served.
+      if (sales.change((state) => resumeSale(state, request.p_request_id))) {
+        setPaymentDraft(defaultPaymentDraft);
+        setReceipt(null);
+      }
+      void refresh();
+    },
   });
-  const locked = !!checkout.pending || checkout.busy;
+  // Only the sale being confirmed is locked; the next customers can be served meanwhile.
+  const pendingId = checkout.pending?.p_request_id;
+  const pendingSale = drafts.find(({ id }) => id === pendingId);
+  const locked = sales.active.id === pendingId;
 
   // The search is disabled while a payment is being confirmed: wait until it can take the focus.
   useLayoutEffect(() => {
@@ -128,6 +154,10 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const lines = rows.map((row) => describeItem(row, products));
   const items = lines.flatMap(({ item }) => item ? [item] : []);
   const shortages = items.filter((item) => item.insufficient);
+  const heavyLines = lines.flatMap((line) => {
+    const heavy = line.item && line.unitType === "kg" && heavyWeight(line.quantity);
+    return heavy ? [{ ...line, ...heavy }] : [];
+  });
   let subtotal;
   let totalError = "";
   if (items.length && items.length === lines.length) {
@@ -149,7 +179,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   }
 
   function switchSale(update) {
-    if (locked || sales.error || !sales.change(update)) return false;
+    if (sales.error || !sales.change(update)) return false;
     setPaymentDraft(defaultPaymentDraft);
     setReceipt(null);
     setQuantityFocus(null);
@@ -164,7 +194,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   }
 
   function resumeFromHome(id) {
-    if (locked || sales.error) return;
+    if (sales.error) return;
     if (id === sales.active.id || switchSale((state) => resumeSale(state, id))) openCashier();
   }
 
@@ -177,7 +207,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   }
 
   function discardDraft(draft) {
-    if (locked || sales.error) return;
+    if (draft.id === pendingId || sales.error) return;
     if (draft.rows.length && !window.confirm(`¿Descartar el borrador ${saleNumber(draft)}?`)) return;
     const discard = (state) => finishSale(state, draft.id, createDraft(undefined, state.nextNumber, draft.ownerSlot));
     if (draft.id === sales.active.id) switchSale(discard);
@@ -201,7 +231,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     if (!visible) return;
     function handleShortcut(event) {
       if (checkoutDialogOpen || historyOpen || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (event.key === "F2" && !locked && !sales.error) {
+      if (event.key === "F2" && !sales.error) {
         event.preventDefault();
         saveAndStart();
       }
@@ -226,7 +256,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
         if (scaleQuantity != null) {
           return previous.map((row) => row.id === product.id ? { ...row, quantity: scaleQuantity } : row);
         }
-        if (isWeight) return previous;
+        if (isWeight) return previous.map((row) => row.id === product.id ? { ...row, quantity: nextWeighingText(product, row.quantity) } : row);
         return previous.map((row) => row.id === product.id
           ? { ...row, quantity: /^\d+$/.test(row.quantity) ? String(BigInt(row.quantity) + 1n) : "1" } : row);
       }
@@ -237,9 +267,14 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     });
   }
 
+  function setQuantity(id, quantity) {
+    setQuantityFocus(null);
+    editTicket((previous) => previous.map((row) => row.id === id ? { ...row, quantity } : row));
+  }
+
   function addScale(product, weight, amountCents) {
     const previous = rows.find(({ id }) => id === product.id);
-    const quantity = scaleTicketQuantity(product, weight, amountCents, previous?.quantity);
+    const quantity = scaleTicketQuantity(product, weight, amountCents, previous?.quantity.replace(/\+$/, "") || null);
     if (!add(product, quantity)) throw new Error("No se pudo guardar la etiqueta en el ticket.");
   }
 
@@ -264,7 +299,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
 
   const ready = subtotal > 0 && items.every(({ product }) => (product.real === true) === realCatalog)
     && !catalog.loading
-    && !catalog.error && !checkout.storageError && !sales.error && !locked;
+    && !catalog.error && !checkout.storageError && !sales.error && !checkout.pending && !checkout.busy;
 
   function requestPayment() {
     if (ready) {
@@ -306,20 +341,20 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
         <div className="cashier-owner-row" role="group" aria-label="Cambiar dueño">
           {cashierOwners.map(({ slot, name }) => (
             <OwnerSwitch key={slot} owner={name} count={openDrafts.filter((draft) => draft.ownerSlot === slot).length}
-              selected={ownerSlot === slot} disabled={locked || sales.error}
+              selected={ownerSlot === slot} disabled={sales.error}
               onClick={() => switchSale((state) => switchSaleOwner(state, slot))} />
           ))}
         </div>
-        <button className="web-quiet" onClick={signOut} disabled={locked}>Cerrar sesión</button>
+        <button className="web-quiet" onClick={signOut} disabled={!!checkout.pending || checkout.busy}>Cerrar sesión</button>
       </header>
       {authError && <p className="web-error" role="alert">{authError}</p>}
       <div className="web-cashier">
         <div className="web-sale">
           <Catalog key={`${sales.active.id}:${realCatalog}`} {...catalog} products={searchProducts} realCatalog={realCatalog}
             disabled={locked || sales.error} readerActive={visible && !checkoutDialogOpen && !historyOpen}
-            onAdd={add} onAddScale={addScale} onAddVariable={addVariable} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} />
+            onAdd={add} onAddScale={addScale} onAddVariable={addVariable} onRestoreQuantity={setQuantity} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} />
           <SaleTicket sale={sales.active} lines={lines} quantityFocus={quantityFocus} disabled={locked || sales.error} storageError={sales.error}
-            update={(id, quantity) => { setQuantityFocus(null); editTicket(rows.map((row) => row.id === id ? { ...row, quantity } : row)); }}
+            update={setQuantity}
             remove={(id) => { setQuantityFocus(null); editTicket(rows.filter((row) => row.id !== id)); }} />
         </div>
         <section className="web-card cashier-totals" aria-labelledby="checkout-title">
@@ -335,16 +370,18 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
             <span>Total {formatMoney(receipt.total_cents)}{receipt.change_cents != null
               ? ` · Vuelto ${formatMoney(receipt.change_cents)}` : ""}</span>
           </div>}
-          {checkout.pending ? <div className="web-pending">
+          {checkout.pending && <div className="web-pending">
             <p>{checkout.pending.fiscalType
               ? "Hay una factura de prueba pendiente. Reintentá para verificar el mismo comprobante."
-              : "Confirmación pendiente."}</p>
+              : pendingSale ? `Venta ${saleNumber(pendingSale)} sin confirmar.` : "Confirmación pendiente."}</p>
             <button type="button" className="web-primary" disabled={checkout.busy || checkout.storageError}
               onClick={() => checkout.submit(checkout.pending)}>
               {checkout.busy ? "Confirmando…" : "Reintentar confirmación"}
             </button>
-          </div> : (
+          </div>}
+          {!locked && (
             <div className="web-checkout">
+              {heavyLines.length > 0 && <HeavyWarning lines={heavyLines} onUse={setQuantity} />}
               {shortages.length > 0 && <StockWarning shortages={shortages} />}
               {totalError && <p className="web-error" role="alert">{totalError}</p>}
               <div className="cashier-charge-actions">
@@ -358,18 +395,18 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
             </div>
           )}
           <button className="web-quiet web-park-sale" type="button" onClick={saveAndStart} aria-keyshortcuts="F2"
-            disabled={locked || sales.error}>
+            disabled={sales.error}>
             <Clock size={20} aria-hidden="true" /><kbd>F2</kbd> Guardar y abrir otra venta
           </button>
         </section>
       </div>
-      <OpenSales drafts={openDrafts} activeId={sales.active.id} totalFor={draftTotal} disabled={locked || sales.error}
+      <OpenSales drafts={openDrafts} activeId={sales.active.id} totalFor={draftTotal} pendingId={pendingId} disabled={sales.error}
         headingRef={openSalesHeading} onDiscard={discardDraft}
         onResume={(id) => id === sales.active.id ? searchRef.current?.focus() : switchSale((state) => resumeSale(state, id))} />
       <footer className="cashier-status">
         <button type="button" className="web-quiet" onClick={() => setHistoryOpen(true)}>Historial de ventas</button>
-        <button type="button" className="web-remove" onClick={() => refresh()}
-          disabled={locked || catalog.loading || catalog.updating}>Actualizar catálogo</button>
+        <button type="button" className="web-remove" onClick={() => refresh({ background: catalogLoaded.current })}
+          disabled={catalog.loading || catalog.updating}>Actualizar catálogo</button>
       </footer>
       {paymentOpen && <div className="web-payment-layer">
         <PaymentModal compact subtotalInCents={subtotal} onClose={closePayment} onComplete={confirmPayment}
@@ -382,7 +419,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       </div>}
     </div>
     {homeVisible && <Home client={client} drafts={openDrafts} activeId={sales.active.id}
-      salesError={sales.error} checkoutLocked={locked} canManage={canManage}
+      salesError={sales.error} checkoutPending={!!checkout.pending} canManage={canManage}
       onResume={resumeFromHome} onOpenCashier={openCashier} onOpenHistory={() => setHistoryOpen(true)}
       onOpenStock={onOpenStock} />}
     {historyOpen && <SaleHistory client={client} realCatalog={realCatalog} onClose={() => setHistoryOpen(false)} />}

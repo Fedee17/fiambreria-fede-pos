@@ -7,15 +7,28 @@ export function connectSupabase({ VITE_POS_SUPABASE_URL: url, VITE_POS_SUPABASE_
   return createClient(url, key);
 }
 
-async function collectProducts(loadPage) {
-  const pageSize = 200;
+// The first page alone tells a short catalog apart; a long one continues several pages at a time.
+export async function collectProducts(loadPage, pageSize = 200, parallelPages = 6) {
   const products = [];
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await loadPage(offset, pageSize);
-    if (error) throw error;
-    products.push(...data);
-    if (data.length < pageSize) return products.sort((a, b) => a.name.localeCompare(b.name, "es-AR"));
+  for (let offset = 0, pages = 1; ; offset += pages * pageSize, pages = parallelPages) {
+    const start = offset;
+    const results = await Promise.all(Array.from({ length: pages }, (_, page) => loadPage(start + page * pageSize, pageSize)));
+    for (const { data, error } of results) {
+      if (error) throw error;
+      products.push(...data);
+      if (data.length < pageSize) return products.sort((a, b) => a.name.localeCompare(b.name, "es-AR"));
+    }
   }
+}
+
+// A confirmation with no answer stops waiting and stays pending: retrying sends the same
+// request id, so the database never registers it twice.
+const confirmTimeoutMs = 15000;
+
+export function withDeadline(query, ms = confirmTimeoutMs) {
+  const signal = AbortSignal.timeout(ms);
+  const expired = new Promise((_, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
+  return Promise.race([query.abortSignal(signal), expired]);
 }
 
 export async function getProducts(client, signal) {
@@ -34,7 +47,11 @@ export function confirmTestSale(client, request) {
 }
 
 export function confirmRealSale(client, request) {
-  return client.rpc("pos_checkout_real_sale", request);
+  return withDeadline(client.rpc("pos_checkout_real_sale", request));
+}
+
+export function confirmRealReceipt(client, { p_request_id, p_form }) {
+  return withDeadline(client.rpc("pos_confirm_real_receipt", { p_id: p_request_id, p_form }));
 }
 
 export async function getRealProducts(client, query, offset, signal) {

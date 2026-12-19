@@ -55,7 +55,7 @@ export function usePendingOperation({
         if (known || isRejection(failure, request)) {
           clearPending();
           setError(known ? messages[failure.code] : rejectedMessage);
-          onRejected?.(failure.code);
+          onRejected?.(failure.code, request);
           return;
         }
         throw failure;

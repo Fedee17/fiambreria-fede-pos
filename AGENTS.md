@@ -59,6 +59,10 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - En Recepción de mercadería web, «Registrar recepción» registra en un solo paso; cada renglón muestra el precio nuevo de Caja mientras se carga. El tipo de comprobante por defecto es Factura. Cada recepción lleva un solo número de comprobante.
 - En Recepción de mercadería web, Enter pasa al campo siguiente y nunca registra la recepción. En un producto sin stock configurado, la cantidad recibida pasa a ser el stock inicial, sin pedir confirmación; si ya había unidades, se corrige con Recuento.
 - En Caja web, una venta sin productos no se guarda ni se cuenta entre las ventas abiertas. Después de cobrar, el cursor vuelve al buscador.
+- En Caja web, «Ventas abiertas» y la barra de historial quedan al fondo de la ventana en todos los anchos.
+- En Caja web, si un cobro queda sin confirmar, solo se bloquea esa venta: se pueden cargar otras y el próximo cobro espera a que se reintente la pendiente con la misma solicitud.
+- En Caja web, agregar a mano un fiambre ya cargado suma la nueva pesada en el mismo renglón («0,300+0,250»). Un peso de 20 kg o más se avisa junto a Cobrar, sin bloquear.
+- En Productos y Recepción de mercadería web, un precio o costo tres veces mayor o menor que el anterior se avisa junto al botón de guardar, sin bloquear.
 - En Stock web, cualquier usuario puede ajustar la existencia de un producto que controla stock eligiendo un motivo habitual: Recuento (se ingresa el stock contado), Vencimiento o merma, Rotura, Consumo propio, Devolución a proveedor, Devolución de cliente y Corrección (suma o resta).
 - Si Caja web está abierta en otra pestaña, «Usar Caja acá» la toma con un clic; la otra pestaña se detiene y ofrece el mismo botón.
 

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { catalogDraft, catalogPayload, roundUpToHundredPesos } from "../src/web/catalogModel.js";
+import { catalogDraft, catalogPayload, roundUpToHundredPesos, unusualChange } from "../src/web/catalogModel.js";
 import { parseCostMicros, parseMoneyCents, parseQuantityMilli } from "../src/web/numberInput.js";
-import { buildReceiptRequest, calculateReceiptLine, parseReceiptDraft, receiptDraftText, receiptLineDraft } from "../src/web/receiptModel.js";
+import { buildReceiptRequest, calculateReceiptLine, parseReceiptDraft, receiptDraftText, receiptLineAlert, receiptLineDraft } from "../src/web/receiptModel.js";
+import { collectProducts, confirmRealSale, withDeadline } from "../src/web/supabase.js";
 import { serverRejected } from "../src/web/usePendingOperation.js";
 
 test("los importes respetan el punto de miles y la coma decimal sin redondear en silencio", () => {
@@ -53,6 +54,52 @@ test("Recepción calcula subtotal y precio igual que la base", () => {
   assert.throws(() => calculateReceiptLine({ ...line, cost: "" }), /costo por unidad/);
   assert.throws(() => calculateReceiptLine({ ...line, discount: "2.000" }), /supera su importe/);
   assert.throws(() => calculateReceiptLine({ ...receiptLineDraft(ham), quantity: "1,5", cost: "6000" }), /ganancia/);
+});
+
+test("un cero de más o de menos en el precio o el costo se avisa", () => {
+  assert.equal(unusualChange(1590000, 15900000), "10 veces más caro que antes");
+  assert.equal(unusualChange(1590000, 159000), "10 veces más barato que antes");
+  assert.equal(unusualChange(1590000, 2500000), null);
+  assert.equal(unusualChange(0, 2500000), null);
+  assert.equal(unusualChange(null, 2500000), null);
+  const line = { ...receiptLineDraft(cheese), quantity: "10" };
+  assert.equal(receiptLineAlert(line), null);
+  assert.equal(receiptLineAlert({ ...line, cost: "800" }), "12 veces más caro que antes");
+  assert.equal(receiptLineAlert({ ...line, cost: "" }), null);
+  const unpriced = { ...line, product: { ...cheese, price_cents: 0 } };
+  assert.equal(receiptLineAlert({ ...unpriced, cost: "800" }), "10 veces más caro que antes");
+});
+
+test("el catálogo de Caja se carga por tandas, completo y sin repetir", async () => {
+  const all = Array.from({ length: 25 }, (_, index) => ({ name: `TEST-${String(index).padStart(2, "0")}` }));
+  const offsets = [];
+  let running = 0;
+  let parallel = 0;
+  const load = async (offset, size) => {
+    offsets.push(offset);
+    parallel = Math.max(parallel, ++running);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    running -= 1;
+    return { data: all.slice(offset, offset + size) };
+  };
+  assert.deepEqual(await collectProducts(load, 3, 4), all);
+  assert.equal(new Set(offsets).size, offsets.length);
+  assert.equal(parallel, 4);
+  offsets.length = 0;
+  assert.equal((await collectProducts(load, 100, 4)).length, 25);
+  assert.deepEqual(offsets, [0]);
+  await assert.rejects(collectProducts(async (offset) => offset > 5 ? { error: new Error("TEST") } : { data: all.slice(offset, offset + 3) }, 3, 4), /TEST/);
+});
+
+test("una confirmación sin respuesta deja de esperar y queda incierta para reintentar", async () => {
+  const hung = { abortSignal(signal) { this.signal = signal; return new Promise(() => {}); } };
+  const failure = await withDeadline(hung, 20).then(() => null, (error) => error);
+  assert.ok(failure);
+  assert.equal(serverRejected(failure), false);
+  assert.equal(hung.signal.aborted, true);
+  const answered = { data: { id: "TEST" }, error: null };
+  const client = { rpc: () => ({ abortSignal: async () => answered }) };
+  assert.equal(await confirmRealSale(client, {}), answered);
 });
 
 test("Recepción arma la solicitud y controla el total declarado", () => {

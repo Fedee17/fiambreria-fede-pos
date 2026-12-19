@@ -42,7 +42,7 @@ function SearchResults({ matches, activeId, listRef, disabled, onSelect }) {
   );
 }
 
-export function Catalog({ products, loading, updating, error, updateError, disabled, readerActive, onAdd, onAddScale, onAddVariable, draftId, onRefresh, searchRef, realCatalog }) {
+export function Catalog({ products, loading, updating, error, updateError, disabled, readerActive, onAdd, onAddScale, onAddVariable, onRestoreQuantity, draftId, onRefresh, searchRef, realCatalog }) {
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [rechecked, setRechecked] = useState(false);
@@ -52,11 +52,14 @@ export function Catalog({ products, loading, updating, error, updateError, disab
   const [scale, setScale] = useState(null);
   const [variable, setVariable] = useState(null);
   const [scanError, setScanError] = useState("");
+  // Codes read while the catalog loads, or on top of a quantity, wait here for the next render.
+  const [scans, setScans] = useState([]);
   const label = scale?.draftId === draftId ? scale : null;
   const resultList = useRef(null);
   const matches = matchProducts(products, query);
   const selectedIndex = Math.min(activeIndex, resultLimit - 1, matches.length - 1);
-  const canSearch = readerActive && !disabled && !loading && !error && !label && !variable;
+  const canRead = readerActive && !disabled && !error && !label && !variable;
+  const canSearch = canRead && !loading;
   const expanded = searchOpen && canSearch && matches.length > 0;
   const activeResult = expanded ? matches[selectedIndex] : null;
   const missing = !!query.trim() && matches.length === 0 && !scanError;
@@ -122,19 +125,33 @@ export function Catalog({ products, loading, updating, error, updateError, disab
     return false;
   }
 
+  function readCode(code, inSearch) {
+    if (addCode(code)) return true;
+    if (inSearch && !retailBarcode.test(code)) return false;
+    clearSearch();
+    setMissingScan(code);
+    setScanError(`Código ${code} no encontrado.`);
+    focusWithSearchClosed();
+    return true;
+  }
+
   useBarcodeReader({
-    enabled: canSearch,
+    enabled: canRead,
     searchRef,
-    onRead: (code, { inSearch }) => {
-      if (addCode(code)) return true;
-      if (inSearch && !retailBarcode.test(code)) return false;
-      clearSearch();
-      setMissingScan(code);
-      setScanError(`Código ${code} no encontrado.`);
-      focusWithSearchClosed();
+    onRead: (code, { inSearch, quantity }) => {
+      if (!loading && !quantity) return readCode(code, inSearch);
+      if (quantity) onRestoreQuantity(quantity.id, quantity.text);
+      setScans((waiting) => [...waiting, code]);
       return true;
     },
   });
+
+  // One per render: each code is added on top of the ticket the previous one left.
+  useEffect(() => {
+    if (!canSearch || !scans.length) return;
+    setScans(scans.slice(1));
+    readCode(scans[0], false);
+  }, [canSearch, scans]);
 
   function submit(event) {
     event.preventDefault();

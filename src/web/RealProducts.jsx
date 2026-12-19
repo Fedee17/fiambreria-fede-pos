@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import {
   catalogDraft, catalogPayload, changeProductDraft, gainCents, productCategoryOptions, productFields, receiptDateText,
-  receiptQuantityText, roundUpToHundredPesos, scaledText, suggestedRealPrice,
+  receiptQuantityText, roundUpToHundredPesos, scaledText, suggestedRealPrice, unusualChange,
 } from "./catalogModel.js";
 import { formatMoney } from "./checkoutModel.js";
 import { parseCostMicros, parseMoneyCents } from "./numberInput.js";
@@ -107,6 +107,7 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
   const pricing = roundedPrice(draft.price_cents);
   const price = pricing?.rounded;
   const changingPrice = baseline && pricing?.cents > 0 && pricing.cents !== baseline.price_cents;
+  const priceAlert = changingPrice ? unusualChange(baseline.price_cents, pricing.cents) : null;
   // The shelf label prints the saved sheet: any unsaved name, unit or price change must be saved first.
   const variable = draft.unit_type === "variable";
   const labelOutdated = baseline && (changingPrice || draft.name.trim() !== baseline.name || draft.unit_type !== baseline.unit_type);
@@ -290,6 +291,7 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
             </li>)}
           </ul>
         </section>}
+        {priceAlert && <p className="web-warning" role="status"><strong>Revisá el precio:</strong> {formatMoney(price)} es {priceAlert} ({formatMoney(baseline.price_cents)}).</p>}
         {error && <p className="web-error" role="alert">{error}</p>}
         {stale && !conflict && <button type="button" className="web-quiet" disabled={checking}
           onClick={reviewLatest}>{checking ? "Consultando…" : "Revisar versión actual"}</button>}

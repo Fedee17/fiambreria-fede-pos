@@ -50,6 +50,43 @@ export function parseVariableAmount(input) {
   throw new Error("Ingresá un importe mayor que cero con hasta dos decimales.");
 }
 
+// A weight can be a sum: adding the same product again leaves "0,300+" for the next weighing.
+const weighings = (quantity) => quantity.split("+");
+
+export const missingWeight = (quantity) => quantity.trim() === "" || quantity.trim().endsWith("+");
+
+function weighedMilli(product, quantity) {
+  const parts = product.unit_type === "kg" ? weighings(quantity) : [quantity];
+  if (!parts.every((part) => /^\d+(?:[.,]\d{1,3})?$/.test(part.trim()))) throw new Error("Ingresá una cantidad con hasta tres decimales.");
+  try {
+    const milli = parts.map((part) => quantityToMilli(part, "Cantidad"));
+    const total = sumSafeIntegers(milli, "Cantidad");
+    return { total, positive: milli.every((part) => part > 0), subtotal: lineSubtotalCents(total, product.price_cents) };
+  } catch {
+    throw new Error("La cantidad es demasiado grande.");
+  }
+}
+
+// Text to leave in the line when the same product is weighed again by hand.
+export function nextWeighingText(product, quantity) {
+  if (missingWeight(quantity)) return quantity;
+  try {
+    return `${quantityMilliText(BigInt(ticketItem(product, quantity).milli))}+`;
+  } catch {
+    return quantity;
+  }
+}
+
+// Over the counter nobody sells 20 kg of one thing: "300" is almost always 300 grams.
+const heavyKilos = 20;
+
+export function heavyWeight(quantity) {
+  const parts = weighings(quantity).map((part) => part.trim());
+  if (!parts.some((part) => Number(part.replace(",", ".")) >= heavyKilos)) return null;
+  const inGrams = parts.map((part) => /^\d{3,4}$/.test(part) ? quantityMilliText(BigInt(part)) : part);
+  return { suggestion: inGrams.join("+") === parts.join("+") ? null : inGrams.join("+") };
+}
+
 export function ticketItem(product, quantity, variableAmount) {
   if (!product) throw new Error("El producto ya no está disponible.");
   if (product.unit_type === "variable") {
@@ -57,20 +94,23 @@ export function ticketItem(product, quantity, variableAmount) {
     return { product, milli: 1000, subtotal: variableAmount, insufficient: false };
   }
   if (variableAmount != null) throw new Error("Cambió el tipo de producto. Quitalo y volvé a agregarlo.");
-  if (!/^\d+(?:[.,]\d{1,3})?$/.test(quantity.trim())) throw new Error("Ingresá una cantidad con hasta tres decimales.");
-  const milli = quantityToMilli(quantity, "Cantidad");
-  if (milli <= 0) throw new Error("Ingresá una cantidad mayor que cero.");
+  const { total: milli, positive, subtotal } = weighedMilli(product, quantity);
+  if (!positive) throw new Error("Ingresá una cantidad mayor que cero.");
   if (product.unit_type === "unit" && milli % 1000 !== 0) throw new Error("Ingresá una cantidad entera.");
   return {
     product,
     milli,
-    subtotal: lineSubtotalCents(milli, product.price_cents),
+    subtotal,
     insufficient: product.stock_milli != null && product.stock_milli < milli,
   };
 }
 
 export function ticketSubtotal(items) {
-  return sumSafeIntegers(items.map((item) => item.subtotal), "Subtotal");
+  try {
+    return sumSafeIntegers(items.map((item) => item.subtotal), "Subtotal");
+  } catch {
+    throw new Error("El total es demasiado grande.");
+  }
 }
 
 function quantityMilliText(milli) {
