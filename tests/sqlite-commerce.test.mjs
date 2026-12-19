@@ -12,6 +12,7 @@ import {
   MAX_SAFE_COST,
   microsToCost,
   quantityToMilli,
+  sumSafeIntegers,
   weightedAverageMicros,
 } from "../electron/database/valueConverters.mjs";
 import { registerRepositoryIpcHandlers } from "../electron/ipcHandlers.mjs";
@@ -77,6 +78,11 @@ test("weighted average cost keeps the same six-decimal scale", () => {
   assert.equal(microsToCost(result), 133.481481);
 });
 
+test("safe integer sums reject aggregate monetary overflow", () => {
+  assert.equal(sumSafeIntegers([100, 200, -50], "El total"), 250);
+  assert.throws(() => sumSafeIntegers([Number.MAX_SAFE_INTEGER, 1], "El total"), /fuera del rango seguro/);
+});
+
 test("cost values persist and read back exactly from a temporary database", () => withDatabase((_db, repositories) => {
   const product = repositories.products.save(baseProduct({
     id: "prod-cost-scale",
@@ -125,6 +131,8 @@ test("commercial repositories and services preserve exact values and transaction
   repositories.products.save(baseProduct({ id: "prod-empty-b", internalCode: "12", barcode: "", name: "Sin barra B" }));
   assert.throws(() => repositories.products.save(baseProduct({ id: "dup-code", internalCode: "10", barcode: "7792" })), /UNIQUE/);
   assert.throws(() => repositories.products.save(baseProduct({ id: "dup-bar", internalCode: "13", barcode: "7791" })), /UNIQUE/);
+  assert.throws(() => services.products.saveProduct(baseProduct({ id: "dup-code-service", internalCode: "10", barcode: "7793" })), /código interno/);
+  assert.throws(() => services.products.saveProduct(baseProduct({ id: "dup-bar-service", internalCode: "18", barcode: "7791" })), /código de barras/);
 
   const sale = services.sales.finalizeCommercialSale({
     id: "sale-1",
@@ -167,6 +175,35 @@ test("commercial repositories and services preserve exact values and transaction
   });
   assert.equal(duplicate.duplicate, true);
   assert.equal(repositories.products.get(product.id).stock, 0.1);
+
+  assert.throws(() => services.sales.finalizeCommercialSale({
+    id: "sale-1",
+    ownerName: "Fede",
+    idempotencyKey: "idem-sale-1-repeated-id",
+    items: [{ productId: product.id, quantity: 0.1, unitPrice: 1.1 }],
+    payments: [{ method: "cash", amount: 0.11 }],
+  }), /ya fue finalizada/);
+  assert.equal(repositories.products.get(product.id).stock, 0.1);
+  assert.equal(repositories.sales.get("sale-1").idempotencyKey, "idem-sale-1");
+
+  const inconsistentProduct = repositories.products.save(baseProduct({ id: "prod-inconsistent-sale", internalCode: "17", name: "Venta inconsistente", stock: 4 }));
+  assert.throws(() => services.sales.finalizeCommercialSale({
+    id: "sale-inconsistent",
+    ownerName: "Fede",
+    idempotencyKey: "idem-sale-inconsistent",
+    items: [{ productId: inconsistentProduct.id, quantity: 2, unitPrice: 10, total: 19 }],
+    payments: [{ method: "cash", amount: 19 }],
+  }), /total del producto/);
+  assert.throws(() => services.sales.finalizeCommercialSale({
+    id: "sale-inconsistent",
+    ownerName: "Fede",
+    idempotencyKey: "idem-sale-inconsistent",
+    items: [{ productId: inconsistentProduct.id, quantity: 2, unitPrice: 10 }],
+    payments: [{ method: "cash", amount: 19 }],
+  }), /importes del pago/);
+  assert.equal(repositories.sales.get("sale-inconsistent"), null);
+  assert.equal(repositories.products.get(inconsistentProduct.id).stock, 4);
+  assert.equal(repositories.stockMovements.list({ productId: inconsistentProduct.id }).length, 0);
 
   const lowStock = repositories.products.save(baseProduct({ id: "prod-low", internalCode: "14", name: "Stock bajo", stock: 1 }));
   services.sales.finalizeCommercialSale({
@@ -216,6 +253,7 @@ test("commercial repositories and services preserve exact values and transaction
   const deactivated = services.products.deactivateProduct(product.id);
   assert.equal(deactivated.deactivated, true);
   assert.equal(deactivated.hadHistory, true);
+  assert.throws(() => services.products.deactivateProduct("missing-product"), /producto seleccionado ya no existe/);
   assert.equal(repositories.products.get(product.id).active, false);
 
   assert.throws(() => db.prepare("INSERT INTO sales (id, owner_id, owner_name_snapshot, status, opened_at, created_at, updated_at) VALUES ('bad', 'missing', 'Missing', 'open', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')").run(), /FOREIGN KEY/);
@@ -231,13 +269,18 @@ test("supplier repository validates CUIT, toggles active state and protects purc
   // CUIT sintético de prueba: no es un valor fiscal real ni un default de producción.
   const supplier = services.suppliers.saveSupplier({ id: "supplier-1", name: "TEST-Proveedor", cuit: "20-11111111-2", phone: "11 0000", email: "test@example.invalid" });
   assert.equal(supplier.cuit, "20111111112");
-  assert.throws(() => services.suppliers.saveSupplier({ id: "supplier-invalid", name: "Inválido", cuit: "20-00000000-0" }), /Invalid supplier CUIT/);
-  assert.throws(() => services.suppliers.saveSupplier({ id: "supplier-dup", name: "TEST-Duplicado", cuit: "20-11111111-2" }), /UNIQUE/);
+  assert.throws(() => services.suppliers.saveSupplier({ id: "supplier-invalid", name: "Inválido", cuit: "20-00000000-0" }), /CUIT del proveedor no es válido/);
+  assert.throws(() => services.suppliers.saveSupplier({ id: "supplier-invalid-email", name: "Inválido", email: "correo-inválido" }), /email del proveedor no es válido/);
+  assert.throws(() => services.suppliers.saveSupplier({ id: "supplier-missing-name", name: "" }), /nombre del proveedor/);
+  assert.throws(() => services.suppliers.saveSupplier({ id: "supplier-dup", name: "TEST-Duplicado", cuit: "20-11111111-2" }), /Ya existe un proveedor con ese CUIT/);
   const sameName = services.suppliers.saveSupplier({ id: "supplier-2", name: "TEST-Proveedor", cuit: "", phone: "22" });
   assert.equal(sameName.name, "TEST-Proveedor");
   assert.equal(repositories.suppliers.list({ search: "test-proveedor" }).length, 2);
   assert.equal(services.suppliers.deactivateSupplier(supplier.id).active, false);
   assert.equal(services.suppliers.activateSupplier(supplier.id).active, true);
+  assert.throws(() => services.suppliers.deactivateSupplier("missing-supplier"), /proveedor seleccionado ya no existe/);
+  assert.throws(() => services.suppliers.activateSupplier("missing-supplier"), /proveedor seleccionado ya no existe/);
+  assert.throws(() => services.suppliers.removeSupplier("missing-supplier"), /proveedor seleccionado ya no existe/);
 
   repositories.owners.ensureByName("Fede");
   const product = repositories.products.save(baseProduct({ id: "supplier-product", internalCode: "601", name: "Producto proveedor", stock: 1 }));
@@ -257,8 +300,100 @@ test("supplier repository validates CUIT, toggles active state and protects purc
   services.suppliers.saveSupplier({ ...supplier, name: "Nuevo nombre" });
   assert.equal(repositories.purchases.getComplete("supplier-purchase").supplierNameSnapshot, "TEST-Proveedor");
   assert.equal(repositories.suppliers.history(supplier.id).count, 1);
-  assert.throws(() => services.suppliers.removeSupplier(supplier.id), /purchase history/);
+  assert.throws(() => services.suppliers.removeSupplier(supplier.id), /compras asociadas/);
   assert.throws(() => db.prepare("INSERT INTO purchases (id, supplier, supplier_id, supplier_name_snapshot, status, total_cents, created_at, updated_at) VALUES ('bad-supplier', 'Bad', 'missing', 'Bad', 'draft', 0, '2026-01-01T00:00:00.000Z', '2026-01-01T00:00:00.000Z')").run(), /FOREIGN KEY/);
+}));
+
+test("stock adjustments persist once and reject invalid quantities without side effects", () => withDatabase((_db, repositories, services) => {
+  const product = repositories.products.save(baseProduct({ id: "adjust-product", internalCode: "701", name: "TEST Ajuste", stock: 5 }));
+  const payload = {
+    id: "adjustment-1",
+    productId: product.id,
+    quantity: 2,
+    reason: "Conteo de prueba",
+    ownerName: "Fede",
+    type: "Ajuste: Inventario inicial",
+  };
+
+  const first = services.stock.registerAdjustment(payload);
+  assert.equal(first.duplicate, false);
+  assert.equal(first.product.stock, 7);
+  assert.equal(first.movement.note, "Conteo de prueba");
+
+  const duplicate = services.stock.registerAdjustment(payload);
+  assert.equal(duplicate.duplicate, true);
+  assert.equal(repositories.products.get(product.id).stock, 7);
+  assert.equal(repositories.stockMovements.list({ productId: product.id }).length, 1);
+  assert.throws(() => services.stock.registerAdjustment({ ...payload, quantity: 1 }), /otros datos/);
+
+  const removal = services.stock.registerAdjustment({ ...payload, id: "adjustment-2", quantity: -1, reason: "Merma de prueba", type: "Ajuste: Merma" });
+  assert.equal(removal.product.stock, 6);
+  assert.equal(removal.movement.quantity, -1);
+
+  assert.throws(() => services.stock.registerAdjustment({ ...payload, id: "adjustment-fraction", quantity: 0.5 }), /cantidades enteras/);
+  assert.equal(repositories.products.get(product.id).stock, 6);
+  assert.equal(repositories.stockMovements.list({ productId: product.id }).length, 2);
+
+  const noStock = repositories.products.save(baseProduct({ id: "adjust-no-stock", internalCode: "702", name: "TEST Sin stock", controlsStock: false }));
+  assert.throws(() => services.stock.registerAdjustment({ ...payload, id: "adjustment-no-stock", productId: noStock.id }), /no controla stock/);
+  assert.equal(repositories.stockMovements.list({ productId: noStock.id }).length, 0);
+}));
+
+test("catalog edits preserve persisted stock and cannot bypass stock movements", () => withDatabase((_db, repositories, services) => {
+  const product = repositories.products.save(baseProduct({ id: "catalog-stock", internalCode: "703", name: "TEST Catálogo", stock: 5 }));
+  const edited = services.products.saveProduct({ ...product, name: "TEST Catálogo editado", stock: 999 });
+  assert.equal(edited.name, "TEST Catálogo editado");
+  assert.equal(edited.stock, 5);
+  assert.equal(repositories.stockMovements.list({ productId: product.id }).length, 0);
+
+  repositories.products.setStockAndCost(product.id, -1000, repositories.products.getRow(product.id).average_cost_micros);
+  const negativeEdited = services.products.saveProduct({ ...repositories.products.get(product.id), name: "TEST Catálogo negativo" });
+  assert.equal(negativeEdited.name, "TEST Catálogo negativo");
+  assert.equal(negativeEdited.stock, -1);
+  assert.equal(repositories.stockMovements.list({ productId: product.id }).length, 0);
+}));
+
+test("sale aggregate overflow rolls back before stock or payments are written", () => withDatabase((_db, repositories, services) => {
+  const first = repositories.products.save(baseProduct({ id: "sale-overflow-a", internalCode: "705", name: "TEST Venta límite A", stock: 1 }));
+  const second = repositories.products.save(baseProduct({ id: "sale-overflow-b", internalCode: "706", name: "TEST Venta límite B", stock: 1 }));
+  assert.throws(() => services.sales.finalizeCommercialSale({
+    id: "sale-overflow",
+    idempotencyKey: "idem-sale-overflow",
+    ownerName: "Fede",
+    items: [
+      { productId: first.id, quantity: 1, unitPrice: "45035996273704.96" },
+      { productId: second.id, quantity: 1, unitPrice: "45035996273704.96" },
+    ],
+    payments: [{ method: "cash", amount: 1 }],
+  }), /subtotal de la venta.*rango seguro/);
+  assert.equal(repositories.sales.get("sale-overflow"), null);
+  assert.equal(repositories.products.get(first.id).stock, 1);
+  assert.equal(repositories.products.get(second.id).stock, 1);
+  assert.equal(repositories.stockMovements.list({ productId: first.id }).length, 0);
+}));
+
+test("stock control transitions require zero stock and cannot inject a new balance", () => withDatabase((_db, repositories, services) => {
+  const product = repositories.products.save(baseProduct({ id: "stock-control", internalCode: "704", name: "TEST Control stock", stock: 2 }));
+  assert.throws(() => services.products.saveProduct({ ...product, controlsStock: false }), /Ajustá el stock a cero/);
+  assert.equal(repositories.products.get(product.id).controlsStock, true);
+  assert.equal(repositories.products.get(product.id).stock, 2);
+
+  services.stock.registerAdjustment({
+    id: "stock-control-zero",
+    productId: product.id,
+    quantity: -2,
+    reason: "TEST Cambio de control",
+    ownerName: "Fede",
+  });
+  const withoutControl = services.products.saveProduct({ ...repositories.products.get(product.id), controlsStock: false });
+  assert.equal(withoutControl.controlsStock, false);
+  assert.equal(withoutControl.stock, null);
+
+  const reenabled = services.products.saveProduct({ ...withoutControl, controlsStock: true, stock: 999, importedStock: 999 });
+  assert.equal(reenabled.controlsStock, true);
+  assert.equal(reenabled.stock, 0);
+  assert.equal(reenabled.importedStock, 0);
+  assert.equal(repositories.stockMovements.list({ productId: product.id }).length, 1);
 }));
 
 test("repository IPC rejects invalid payloads before reaching SQL", () => withDatabase((db) => {
@@ -267,6 +402,7 @@ test("repository IPC rejects invalid payloads before reaching SQL", () => withDa
   registerRepositoryIpcHandlers(fakeIpcMain, db);
   assert.ok(handlers.has("repositories:products:save"));
   assert.ok(handlers.has("repositories:suppliers:save"));
+  assert.ok(handlers.has("repositories:stockMovements:adjust"));
   assert.throws(
     () => handlers.get("repositories:products:save")({}, null),
     /product must be an object/,
@@ -278,5 +414,9 @@ test("repository IPC rejects invalid payloads before reaching SQL", () => withDa
   assert.throws(
     () => handlers.get("repositories:suppliers:save")({}, null),
     /supplier must be an object/,
+  );
+  assert.throws(
+    () => handlers.get("repositories:stockMovements:adjust")({}, null),
+    /adjustment must be an object/,
   );
 }));

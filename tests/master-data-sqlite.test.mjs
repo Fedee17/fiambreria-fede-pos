@@ -170,6 +170,7 @@ test("preload exposes named APIs without generic SQL or ipcRenderer escape hatch
   assert.equal(preload.includes("ipcRenderer,"), false);
   assert.ok(preload.includes("migration:getStatus"));
   assert.ok(preload.includes("backups:create"));
+  assert.ok(preload.includes("repositories:stockMovements:adjust"));
 });
 
 test("customer backup status contains only safe customer fields", () => {

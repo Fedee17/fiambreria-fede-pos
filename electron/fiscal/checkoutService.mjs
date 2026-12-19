@@ -16,8 +16,9 @@ export function createFiscalCheckoutService(db, { config = {}, adapter = null, p
   };
   const event = (id, name) => db.prepare("INSERT INTO fiscal_checkout_events(checkout_id,event,created_at) VALUES(?,?,?)").run(id,name,now());
   const state = (id,status) => {
-    db.prepare("UPDATE fiscal_checkouts SET status=?,updated_at=? WHERE id=?").run(status,now(),id);
-    event(id,status);
+    const result = db.prepare("UPDATE fiscal_checkouts SET status=?,updated_at=? WHERE id=? AND status NOT IN ('authorized','rejected')")
+      .run(status,now(),id);
+    if (result.changes) event(id,status);
   };
   const publicRow = (row) => ({ id: row.id, checkoutId: row.checkout_key, environment: row.environment,
     status: row.status, number: row.document_number, invoiceType: row.document_type === 1 ? "A" : "B",
@@ -67,8 +68,9 @@ export function createFiscalCheckoutService(db, { config = {}, adapter = null, p
     // Store only a defined whitelist, never a raw SOAP response or authentication token.
     const authorization = { cae: result.cae, expiresAt: result.expiresAt, number: result.number, type: result.type,
       pointOfSale: result.pointOfSale, date: result.date, totalCents: result.totalCents, receiverDoc: result.receiverDoc };
-    db.prepare("UPDATE fiscal_checkouts SET status='authorized',authorization=?,updated_at=? WHERE id=?")
+    const accepted = db.prepare("UPDATE fiscal_checkouts SET status='authorized',authorization=?,updated_at=? WHERE id=? AND status IN ('sending','uncertain')")
       .run(JSON.stringify(authorization),now(),id);
+    if (!accepted.changes) return;
     event(id,"authorized");
     finishCommercial(id);
   }

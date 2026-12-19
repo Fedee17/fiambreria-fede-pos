@@ -52,6 +52,7 @@ contextBridge.exposeInMainWorld("desktopAPI", {
     },
     stockMovements: {
       list: (query) => safeInvoke("repositories:stockMovements:list", query),
+      adjust: (adjustment) => safeInvoke("repositories:stockMovements:adjust", adjustment),
     },
     suppliers: {
       list: (query) => safeInvoke("repositories:suppliers:list", query),

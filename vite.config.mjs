@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -5,9 +6,16 @@ export default defineConfig({
   base: "./",
   build: {
     outDir: "dist/client",
+    rollupOptions: {
+      input: {
+        desktop: fileURLToPath(new URL("./index.html", import.meta.url)),
+        cashier: fileURLToPath(new URL("./caja/index.html", import.meta.url)),
+      },
+    },
   },
   optimizeDeps: {
     noDiscovery: true,
+    include: ["react-dom/client"],
   },
   server: {
     host: "0.0.0.0",

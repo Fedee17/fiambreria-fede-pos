@@ -1,0 +1,112 @@
+import { createClient } from "@supabase/supabase-js";
+
+const columns = "id,code,barcode,name,unit_type,price_cents,stock_milli,scale_plu";
+
+export function connectSupabase({ VITE_POS_SUPABASE_URL: url, VITE_POS_SUPABASE_KEY: key }) {
+  if (!url || !key?.startsWith("sb_publishable_")) return null;
+  return createClient(url, key);
+}
+
+async function collectProducts(loadPage) {
+  const pageSize = 200;
+  const products = [];
+  for (let offset = 0; ; offset += pageSize) {
+    const { data, error } = await loadPage(offset, pageSize);
+    if (error) throw error;
+    products.push(...data);
+    if (data.length < pageSize) return products.sort((a, b) => a.name.localeCompare(b.name, "es-AR"));
+  }
+}
+
+export async function getProducts(client, signal) {
+  const [test, real] = await Promise.all([
+    collectProducts((offset, size) => client.from("pos_products").select(columns)
+      .order("id").range(offset, offset + size - 1).abortSignal(signal)),
+    collectProducts((offset) => client.rpc("pos_cashier_real_products", { p_offset: offset }).abortSignal(signal)),
+  ]);
+  return [...test, ...real.map((product) => ({ ...product, real: true }))];
+}
+
+export function confirmTestSale(client, request) {
+  if (request.p_owner_slot != null) return client.rpc("pos_checkout_test_sale_for_owner", request);
+  const rpc = Object.hasOwn(request, "p_reference") ? "pos_checkout_test_sale_with_reference" : "pos_checkout_test_sale";
+  return client.rpc(rpc, request);
+}
+
+export function confirmRealSale(client, request) {
+  return client.rpc("pos_checkout_real_sale", request);
+}
+
+export async function getRealProducts(client, query, offset, signal) {
+  const { data, error } = await client.rpc("pos_real_products", { p_query: query, p_offset: offset }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export async function getRealSuppliers(client, query, signal) {
+  const { data, error } = await client.rpc("pos_real_suppliers", { p_query: query }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export async function saveRealSupplier(client, revision, form) {
+  const { data, error } = await client.rpc("pos_save_real_supplier", { p_revision: revision, p_form: form });
+  if (error) throw error;
+  return data;
+}
+
+export async function findRealProductByBarcode(client, barcode, signal) {
+  const { data, error } = await client.rpc("pos_real_product_by_barcode", { p_barcode: barcode }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export async function adjustRealStock(client, requestId, productId, type, quantityMilli) {
+  const { data, error } = await client.rpc("pos_adjust_real_stock", {
+    p_request_id: requestId, p_product_id: productId, p_type: type, p_quantity_milli: quantityMilli,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function getRealStockDetail(client, id, offset, signal) {
+  const { data, error } = await client.rpc("pos_real_stock_detail", { p_id: id, p_offset: offset }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export async function getRealRestock(client, offset, signal) {
+  const { data, error } = await client.rpc("pos_real_restock", { p_offset: offset }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export async function getRealProductDetails(client, id, signal) {
+  let request = client.rpc("pos_real_product_details", { p_id: id });
+  if (signal) request = request.abortSignal(signal);
+  const { data, error } = await request;
+  if (error) throw error;
+  return data;
+}
+
+export function saveRealProductPrice(client, { id, revision }, price, active) {
+  return client.rpc("pos_save_real_product_price", {
+    p_id: id, p_revision: revision, p_price_cents: price, p_active: active,
+  });
+}
+
+export function saveRealProduct(client, { id, revision }, form) {
+  return client.rpc("pos_save_real_product", { p_id: id, p_revision: revision, p_form: form });
+}
+
+export async function getTestSaleHistory(client, query, signal) {
+  const { data, error } = await client.rpc("pos_test_sale_history", { p_query: query }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export async function getRealSaleHistory(client, query, signal) {
+  const { data, error } = await client.rpc("pos_real_sale_history", { p_query: query }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}

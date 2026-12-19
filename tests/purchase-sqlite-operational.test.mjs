@@ -91,6 +91,18 @@ test("purchase document normalization keeps fiscal identifiers as text", () => {
   assert.deepEqual(a, b);
 });
 
+test("purchase document normalization rejects invalid types and oversized references", () => {
+  assert.throws(() => normalizePurchaseDocument(confirmPayload({ docType: "unknown" })), /tipo de comprobante válido/);
+  assert.throws(() => normalizePurchaseDocument(confirmPayload({
+    docType: "delivery_note",
+    externalReference: "R".repeat(81),
+  })), /referencia externa.*80 caracteres/);
+  assert.throws(() => normalizePurchaseDocument(confirmPayload({
+    docType: "other",
+    otherDescription: `Nota ${"X".repeat(76)}`,
+  })), /descripción.*80 caracteres/);
+});
+
 test("purchase price formation uses effective last invoice cost and half-up cents", () => {
   assert.equal(gainPercentToBasisPoints(12.34), 1234);
   const subtotal = purchaseSubtotalCents(3000, costToMicros(10), 1);
@@ -186,9 +198,13 @@ test("purchase validation rejects invalid supplier, product, quantity, cost and 
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: "missing", quantity: 1, cost: 1 }] })), /no existe/);
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 0, cost: 1 }] })), /mayor que cero/);
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: -1, cost: 1 }] })), /mayor que cero/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: "muchas", cost: 1 }] })), /cantidad válida/);
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: -1 }] })), /negativo/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: "caro" }] })), /costo válido/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: 10, discount: "mucho" }] })), /descuento válido/);
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: 10, discount: 11 }] })), /descuento/i);
-  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: 10, gainPercent: -1 }] })), /negative|negativo/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: 10, gainPercent: -1 }] })), /negativa/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: 10, gainPercent: "alta" }] })), /ganancia sobre costo válida/);
   repositories.products.save({ ...repositories.products.get(unit.id), gainPercent: null });
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ items: [{ productId: unit.id, quantity: 1, cost: 10 }] })), /Ganancia sobre costo/);
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ supplierId: "" })), /proveedor/i);
@@ -196,6 +212,75 @@ test("purchase validation rejects invalid supplier, product, quantity, cost and 
   assert.equal(repositories.stockMovements.list().length, 0);
   assert.equal(repositories.products.get(unit.id).stock, 0);
   assert.equal(repositories.products.get(unit.id).salePrice, 500);
+}));
+
+test("purchase validation rejects malformed and impossible document dates without side effects", () => withDatabase(({ repositories, services }) => {
+  const { unit } = seedBase(repositories, services);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ date: "19/08/2026" })), /formato AAAA-MM-DD/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ date: "2026-02-30" })), /fecha de comprobante válida/);
+  assert.equal(repositories.purchases.list().length, 0);
+  assert.equal(repositories.stockMovements.list().length, 0);
+  assert.equal(repositories.products.get(unit.id).stock, 0);
+
+  const confirmed = services.purchases.confirmPurchase(confirmPayload({ date: "2028-02-29" }));
+  assert.equal(confirmed.purchase.documentDate, "2028-02-29");
+}));
+
+test("purchase validation rejects repeated product lines and item ids without changing stock", () => withDatabase(({ repositories, services }) => {
+  const { unit, kg } = seedBase(repositories, services);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({
+    items: [
+      { id: "line-a", productId: unit.id, quantity: 1, cost: 100, gainPercent: 40 },
+      { id: "line-b", productId: unit.id, quantity: 2, cost: 120, gainPercent: 40 },
+    ],
+  })), /Unificá las líneas repetidas/);
+
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({
+    items: [
+      { id: "same-line", productId: unit.id, quantity: 1, cost: 100, gainPercent: 40 },
+      { id: "same-line", productId: kg.id, quantity: 0.5, cost: 1200, gainPercent: 25 },
+    ],
+  })), /ítems repetidos/);
+
+  assert.equal(repositories.purchases.list().length, 0);
+  assert.equal(repositories.stockMovements.list().length, 0);
+  assert.equal(repositories.products.get(unit.id).stock, 0);
+  assert.equal(repositories.products.get(kg.id).stock, 1.5);
+}));
+
+test("purchase validation reconciles calculated and declared totals before writing", () => withDatabase(({ repositories, services }) => {
+  const { unit } = seedBase(repositories, services);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ total: 299.99 })), /total calculado/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ declaredTotal: "299,99" })), /total declarado/);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ declaredTotal: "-300,00" })), /no puede ser negativo/);
+  assert.equal(repositories.purchases.list().length, 0);
+  assert.equal(repositories.stockMovements.list().length, 0);
+  assert.equal(repositories.products.get(unit.id).stock, 0);
+
+  const confirmed = services.purchases.confirmPurchase(confirmPayload({ total: 300, declaredTotal: "300,00" }));
+  assert.equal(confirmed.purchase.total, 300);
+  assert.equal(repositories.products.get(unit.id).stock, 2);
+  assert.equal(repositories.stockMovements.list({ productId: unit.id }).length, 1);
+}));
+
+test("purchase aggregate overflow is rejected without stock, pricing or movements", () => withDatabase(({ repositories, services }) => {
+  seedBase(repositories, services);
+  const second = repositories.products.save(product({ id: "prod-overflow", internalCode: "104", name: "TEST Compra límite", stock: 0 }));
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({
+    id: "purchase-overflow",
+    idempotencyKey: "idem-purchase-overflow",
+    point: "9",
+    number: "99",
+    items: [
+      { id: "overflow-a", productId: "prod-unit", quantity: 10000, cost: 4510000000, gainPercent: 40 },
+      { id: "overflow-b", productId: second.id, quantity: 10000, cost: 4510000000, gainPercent: 40 },
+    ],
+  })), /total de la compra.*rango seguro/);
+  assert.equal(repositories.purchases.get("purchase-overflow"), null);
+  assert.equal(repositories.products.get("prod-unit").stock, 0);
+  assert.equal(repositories.products.get(second.id).stock, 0);
+  assert.equal(repositories.products.get("prod-unit").salePrice, 500);
+  assert.equal(repositories.stockMovements.list().length, 0);
 }));
 
 test("purchase duplicate prevention works through service, idempotency and SQLite unique indexes", () => withDatabase(({ db, repositories, services }) => {
@@ -206,6 +291,8 @@ test("purchase duplicate prevention works through service, idempotency and SQLit
   assert.equal(repeat.purchase.id, first.purchase.id);
   assert.equal(repositories.products.get("prod-unit").stock, 2);
   assert.equal(repositories.products.get("prod-unit").salePrice, 210);
+  assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ id: "purchase-1", idempotencyKey: "idem-reused-purchase-id", point: "5", number: "4321" })), /ya fue confirmada/);
+  assert.equal(repositories.products.get("prod-unit").stock, 2);
   assert.throws(() => services.purchases.confirmPurchase(confirmPayload({ id: "purchase-dup", idempotencyKey: "idem-dup", point: "00004", number: "00001234" })), /Ya existe una compra/);
   assert.throws(() => db.prepare(`
     INSERT INTO purchases (

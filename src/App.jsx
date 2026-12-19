@@ -1,16 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import FiscalInvoiceModal from "./FiscalInvoiceModal.jsx";
 import FiscalHistoryModal from "./FiscalHistoryModal.jsx";
+import { defaultPaymentDraft, PaymentModal } from "./PaymentModal.jsx";
+import { OwnerSwitch } from "./OwnerSwitch.jsx";
+import { cashierOwners } from "./data/cashierOwners.js";
 import {
   Barcode,
   CashRegister,
   CheckCircle,
   Clock,
-  CreditCard,
-  CurrencyDollar,
   EnvelopeSimple,
   GearSix,
-  Money,
   Package,
   PencilSimple,
   Plus,
@@ -61,14 +61,6 @@ import {
 import { createMasterDataSource, isDesktopRuntime } from "./data/masterDataSource.js";
 import { PURCHASE_DOCUMENT_TYPES, normalizePurchaseDocument, purchaseDocumentDisplay } from "./data/purchaseDocuments.js";
 import {
-  buildCombinedPaymentPlan,
-  buildSinglePaymentPlan,
-  centsToMoney,
-  moneyToCents,
-  optionalMoneyToCents,
-  PAYMENT_METHODS,
-} from "./data/paymentLogic.js";
-import {
   buildSaleFinalizationARCA,
   buildSaleFinalizationN,
   createSaleFinalizationId,
@@ -78,7 +70,7 @@ import {
   runSaleSQLiteTransaction,
 } from "./data/saleFinalization.js";
 
-const owners = ["Fede", "María", "Juan"];
+const owners = cashierOwners.map(({ name }) => name);
 
 const exampleSaleItem = (product, qty) => ({
   id: `${product.id}-${qty}`,
@@ -138,8 +130,6 @@ const money = new Intl.NumberFormat("es-AR", {
 const numberFormat = new Intl.NumberFormat("es-AR", { maximumFractionDigits: 3 });
 const saleTotal = (sale) => sale.items.reduce((sum, item) => sum + item.qty * item.unitPrice, 0);
 const saleNumber = (sale) => `#${String(sale.id).padStart(4, "0")}`;
-const paymentIcons = { cash: Money, transfer: CurrencyDollar, debit: CreditCard, credit: CreditCard, qr: Barcode };
-const paymentMethods = PAYMENT_METHODS.map((method) => ({ ...method, icon: paymentIcons[method.key] }));
 
 function createBlankSale(id, owner) {
   const now = new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit" });
@@ -194,238 +184,6 @@ function NavItem({ icon: Icon, label, active, onClick }) {
   );
 }
 
-function OwnerSwitch({ owner, count, selected, onClick }) {
-  return (
-    <button className={`owner-switch ${selected ? "selected" : ""}`} onClick={onClick} type="button">
-      <User size={21} weight={selected ? "fill" : "regular"} />
-      <span>{owner}</span>
-      <span className="owner-count">{count}</span>
-    </button>
-  );
-}
-
-const defaultPaymentDraft = { mode: "method", selectedMethod: null, firstMethod: "cash", secondMethod: "transfer", firstAmount: "", cashReceived: "" };
-
-function centsLabel(cents) {
-  return money.format(centsToMoney(cents));
-}
-
-function methodName(method) {
-  return paymentMethods.find((item) => item.key === method)?.label ?? method;
-}
-
-function PaymentModal({ subtotal, onClose, onComplete, draftState, onDraftChange }) {
-  const modalRef = useRef(null);
-  const firstButtonRef = useRef(null);
-  const [mode, setMode] = useState(draftState?.mode ?? "method");
-  const [selectedMethod, setSelectedMethod] = useState(draftState?.selectedMethod ?? null);
-  const [firstMethod, setFirstMethod] = useState(draftState?.firstMethod ?? "cash");
-  const [secondMethod, setSecondMethod] = useState(draftState?.secondMethod ?? "transfer");
-  const [firstAmount, setFirstAmount] = useState(draftState?.firstAmount ?? "");
-  const [cashReceived, setCashReceived] = useState(draftState?.cashReceived ?? "");
-  const subtotalCents = useMemo(() => moneyToCents(subtotal, "subtotal"), [subtotal]);
-  const includesCash = mode === "single" && selectedMethod === "cash";
-  const cashReceivedCents = useMemo(() => {
-    if (!includesCash) return null;
-    try {
-      return optionalMoneyToCents(cashReceived, "dinero recibido") ?? 0;
-    } catch {
-      return null;
-    }
-  }, [cashReceived, includesCash]);
-
-  const paymentState = useMemo(() => {
-    try {
-      if (mode === "single" && selectedMethod) {
-        return { plan: buildSinglePaymentPlan({ subtotalCents, method: selectedMethod, cashReceivedCents }), error: "" };
-      }
-      if (mode === "combined") {
-        const firstAmountCents = optionalMoneyToCents(firstAmount, "primer importe");
-        if (firstAmountCents == null) return { plan: null, error: "Ingresá el importe del primer medio." };
-        return { plan: buildCombinedPaymentPlan({ subtotalCents, firstMethod, secondMethod, firstAmountCents }), error: "" };
-      }
-      return { plan: null, error: "" };
-    } catch (error) {
-      return { plan: null, error: error?.message ?? "Revisá los importes ingresados." };
-    }
-  }, [cashReceivedCents, firstAmount, firstMethod, mode, secondMethod, selectedMethod, subtotalCents]);
-
-  const plan = paymentState.plan;
-  const firstAmountCents = useMemo(() => {
-    try {
-      return optionalMoneyToCents(firstAmount, "primer importe");
-    } catch {
-      return null;
-    }
-  }, [firstAmount]);
-  const secondAmountCents = mode === "combined" && firstAmountCents != null ? subtotalCents - firstAmountCents : null;
-  const cashPayment = plan?.payments.find((payment) => payment.method === "cash");
-  const cashError = includesCash && cashReceivedCents == null ? "Ingresá un importe válido." : "";
-
-  useEffect(() => {
-    firstButtonRef.current?.focus();
-  }, []);
-
-  useEffect(() => {
-    onDraftChange({ mode, selectedMethod, firstMethod, secondMethod, firstAmount, cashReceived });
-  }, [mode, selectedMethod, firstMethod, secondMethod, firstAmount, cashReceived, onDraftChange]);
-
-  useEffect(() => {
-    const onKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
-      if (event.key !== "Tab" || !modalRef.current) return;
-      const focusable = Array.from(modalRef.current.querySelectorAll("button:not(:disabled), input:not(:disabled)"));
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onClose]);
-
-  const chooseMethod = (key) => {
-    setSelectedMethod(key);
-    setMode("single");
-    setCashReceived("");
-  };
-
-  const startCombined = () => {
-    setMode("combined");
-    setSelectedMethod(null);
-  };
-
-  const submitPayment = (event) => {
-    event.preventDefault();
-    if (!plan || cashError) return;
-    onComplete({ ...plan, draftState: { mode, selectedMethod, firstMethod, secondMethod, firstAmount, cashReceived } });
-  };
-
-  const renderPaymentCard = (payment) => {
-    const adjustmentLabel = payment.adjustmentCents < 0 ? "Descuento" : "Recargo";
-    return (
-      <article className="payment-card" key={payment.method}>
-        <strong>{methodName(payment.method)}</strong>
-        <div><span>Parte de la compra</span><b>{centsLabel(payment.baseAmountCents)}</b></div>
-        {payment.adjustmentCents !== 0 && <div className={payment.adjustmentCents < 0 ? "discount-row" : "surcharge-row"}><span>{adjustmentLabel}</span><b>{payment.adjustmentCents < 0 ? "-" : "+"} {centsLabel(Math.abs(payment.adjustmentCents))}</b></div>}
-        <div><span>A cobrar</span><b>{centsLabel(payment.payableAmountCents)}</b></div>
-      </article>
-    );
-  };
-
-  return (
-    <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <section ref={modalRef} className="payment-modal" role="dialog" aria-modal="true" aria-labelledby="payment-title" onMouseDown={(event) => event.stopPropagation()}>
-        <div className="modal-header">
-          <div>
-            <span className="eyebrow">Finalizar venta</span>
-            <h2 id="payment-title">Elegí cómo paga el cliente</h2>
-          </div>
-          <button className="icon-button" type="button" onClick={onClose} aria-label="Cerrar"><X size={22} /></button>
-        </div>
-
-        {mode === "method" && (
-          <>
-            <div className="quick-payments" aria-label="Elegir método de pago">
-              {paymentMethods.map(({ key, label, icon: Icon }, index) => (
-                <button ref={index === 0 ? firstButtonRef : null} key={key} type="button" onClick={() => chooseMethod(key)}>
-                  <Icon size={24} /> {label}
-                </button>
-              ))}
-            </div>
-            <button className="combined-toggle" type="button" onClick={startCombined}>Pago combinado</button>
-          </>
-        )}
-
-        {mode === "single" && selectedMethod && (
-          <form className="payment-flow" onSubmit={submitPayment}>
-            <div className="payment-flow-body">
-              <div className="method-panel">
-                <button className="back-link" type="button" onClick={() => { setMode("method"); setSelectedMethod(null); }}>Cambiar método</button>
-                <strong>{methodName(selectedMethod)}</strong>
-              </div>
-              {plan?.payments.map(renderPaymentCard)}
-              {selectedMethod === "cash" && (
-                <label className="payment-field">
-                  <span>Dinero recibido</span>
-                  <div className="amount-input"><span>$</span><input autoFocus inputMode="decimal" value={cashReceived} onChange={(event) => setCashReceived(event.target.value)} /></div>
-                  {cashError && <small className="field-error">{cashError}</small>}
-                </label>
-              )}
-              {paymentState.error && <p className="allocation-warning">{paymentState.error}</p>}
-            </div>
-            <div className="payment-modal-footer">
-              <PaymentSummary plan={plan} cashPayment={cashPayment} />
-              <button className="confirm-payment" disabled={!plan || Boolean(cashError)} type="submit">
-                <CheckCircle size={23} weight="fill" /> Cobrar {plan ? centsLabel(plan.totalCents) : centsLabel(subtotalCents)}
-              </button>
-            </div>
-          </form>
-        )}
-
-        {mode === "combined" && (
-          <form className="payment-flow" onSubmit={submitPayment}>
-            <div className="payment-flow-body">
-              <button className="back-link" type="button" onClick={() => setMode("method")}>Volver a métodos simples</button>
-              <div className="combined-builder">
-                <label>
-                  <span>Primer medio</span>
-                  <select value={firstMethod} onChange={(event) => setFirstMethod(event.target.value)}>
-                    {paymentMethods.map((method) => <option key={method.key} value={method.key}>{method.label}</option>)}
-                  </select>
-                </label>
-                <label>
-                  <span>Segundo medio</span>
-                  <select value={secondMethod} onChange={(event) => setSecondMethod(event.target.value)}>
-                    {paymentMethods.map((method) => <option key={method.key} value={method.key}>{method.label}</option>)}
-                  </select>
-                </label>
-                <label>
-                  <span>Parte de la compra del primer medio</span>
-                  <div className="amount-input"><span>$</span><input autoFocus inputMode="decimal" value={firstAmount} onChange={(event) => setFirstAmount(event.target.value)} /></div>
-                </label>
-                <label>
-                  <span>Parte de la compra del segundo medio</span>
-                  <div className="amount-input"><span>$</span><input readOnly value={secondAmountCents != null && secondAmountCents > 0 ? centsToMoney(secondAmountCents).toFixed(2) : ""} /></div>
-                </label>
-              </div>
-              {plan?.payments.map(renderPaymentCard)}
-              {paymentState.error && <p className="allocation-warning">{paymentState.error}</p>}
-            </div>
-            <div className="payment-modal-footer">
-              <PaymentSummary plan={plan} cashPayment={cashPayment} />
-              <button className="confirm-payment" disabled={!plan || Boolean(cashError)} type="submit">
-                <CheckCircle size={23} weight="fill" /> Cobrar {plan ? centsLabel(plan.totalCents) : centsLabel(subtotalCents)}
-              </button>
-            </div>
-          </form>
-        )}
-      </section>
-    </div>
-  );
-}
-
-function PaymentSummary({ plan, cashPayment }) {
-  if (!plan) return null;
-  return (
-    <div className="payment-summary compact-summary">
-      <div><span>Subtotal original</span><strong>{centsLabel(plan.subtotalCents)}</strong></div>
-      {plan.discountCents > 0 && <div className="discount-row"><span>Descuento efectivo/transferencia</span><strong>- {centsLabel(plan.discountCents)}</strong></div>}
-      {plan.surchargeCents > 0 && <div className="surcharge-row"><span>Recargo crédito</span><strong>+ {centsLabel(plan.surchargeCents)}</strong></div>}
-      {plan.payments.map((payment) => <div key={payment.method}><span>{payment.label}</span><strong>{centsLabel(payment.payableAmountCents)}</strong></div>)}
-      {cashPayment?.receivedAmountCents != null && <div><span>Dinero recibido</span><strong>{centsLabel(cashPayment.receivedAmountCents)}</strong></div>}
-      {cashPayment?.changeCents != null && <div><span>Vuelto</span><strong>{centsLabel(Math.max(0, cashPayment.changeCents))}</strong></div>}
-      <div className="modal-total"><span>Total final</span><strong>{centsLabel(plan.totalCents)}</strong></div>
-    </div>
-  );
-}
-
 function FiscalChoiceModal({ total, processing, error, temporaryTestMode, onBack, onSelect }) {
   const firstButtonRef = useRef(null);
   useEffect(() => {
@@ -449,7 +207,7 @@ function FiscalChoiceModal({ total, processing, error, temporaryTestMode, onBack
         </div>
         <div className="fiscal-total"><span>Total a cobrar</span><strong>{money.format(total)}</strong></div>
         {temporaryTestMode && <p className="temporary-fiscal-note">Modo temporal: esta acción solo finaliza una venta de prueba. No emite comprobantes fiscales ni realiza efectos externos.</p>}
-        {error && <p className="allocation-warning">{error}</p>}
+        {error && <p className="allocation-warning" role="alert">{error}</p>}
         <div className="fiscal-actions">
           {temporaryTestMode ? (
             <>
@@ -480,7 +238,7 @@ function DeleteSaleModal({ sale, onClose, onConfirm }) {
   const total = saleTotal(sale);
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <section className="delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-sale-title" onMouseDown={(event) => event.stopPropagation()}>
+      <section className="delete-modal" role="dialog" aria-modal="true" aria-labelledby="delete-sale-title" aria-describedby="delete-sale-warning" onMouseDown={(event) => event.stopPropagation()}>
         <div className="modal-header">
           <div>
             <span className="eyebrow">Eliminar venta</span>
@@ -493,7 +251,7 @@ function DeleteSaleModal({ sale, onClose, onConfirm }) {
           <div><span>Productos</span><strong>{productCount}</strong></div>
           <div><span>Importe total</span><strong>{money.format(total)}</strong></div>
         </div>
-        <p className="delete-warning">Esta acción no se puede deshacer.</p>
+        <p className="delete-warning" id="delete-sale-warning">Esta acción no se puede deshacer.</p>
         <div className="delete-actions">
           <button type="button" onClick={onClose}>Conservar venta</button>
           <button className="danger-action" type="button" onClick={() => onConfirm(sale)}><Trash size={20} /> Eliminar venta</button>
@@ -506,7 +264,7 @@ function DeleteSaleModal({ sale, onClose, onConfirm }) {
 function StockWarningModal({ items, onClose, onContinue }) {
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <section className="delete-modal" role="dialog" aria-modal="true" aria-labelledby="stock-title" onMouseDown={(event) => event.stopPropagation()}>
+      <section className="delete-modal" role="dialog" aria-modal="true" aria-labelledby="stock-title" aria-describedby="stock-warning-description" onMouseDown={(event) => event.stopPropagation()}>
         <div className="modal-header">
           <div>
             <span className="eyebrow">Stock insuficiente</span>
@@ -522,7 +280,7 @@ function StockWarningModal({ items, onClose, onContinue }) {
             </div>
           ))}
         </div>
-        <p className="delete-warning">Podés continuar y dejar el stock en negativo para corregirlo después.</p>
+        <p className="delete-warning" id="stock-warning-description">Podés continuar y dejar el stock en negativo para corregirlo después.</p>
         <div className="delete-actions">
           <button type="button" onClick={onClose}>Volver</button>
           <button className="danger-action" type="button" onClick={onContinue}>Continuar igual</button>
@@ -583,7 +341,7 @@ function ProductAmountModal({ product, mode, onClose, onConfirm }) {
           <span>{needsVariableAmount ? "Importe en pesos" : needsWeight ? "Precio por kilogramo" : "Precio unitario"}</span>
           <input autoFocus={needsVariableAmount || product.salePrice == null} inputMode="decimal" value={price} onChange={(event) => setPrice(event.target.value)} />
         </label>
-        {!ready && <p className="allocation-warning">Ingresá valores mayores que cero.</p>}
+        {!ready && <p className="allocation-warning" role="alert">Ingresá valores mayores que cero.</p>}
         {ready && !needsVariableAmount && <div className="modal-total"><span>Importe</span><strong>{money.format(subtotal)}</strong></div>}
         <button className="confirm-payment" type="submit" disabled={!ready || submitted}>
           <Plus size={22} /> Agregar a la venta
@@ -656,22 +414,22 @@ function ProductFormModal({ products, product, onClose, onSave }) {
   };
   return (
     <div className="modal-backdrop" role="presentation" onMouseDown={onClose}>
-      <form className="product-modal wide-modal" role="dialog" aria-modal="true" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
+      <form className="product-modal wide-modal" role="dialog" aria-modal="true" aria-labelledby="product-form-title" onMouseDown={(event) => event.stopPropagation()} onSubmit={submit}>
         <div className="modal-header">
-          <div><span className="eyebrow">{editing ? "Editar" : "Nuevo producto"}</span><h2>{editing ? draft.name : "Crear producto"}</h2></div>
+          <div><span className="eyebrow">{editing ? "Editar" : "Nuevo producto"}</span><h2 id="product-form-title">{editing ? draft.name : "Crear producto"}</h2></div>
           <button className="icon-button" type="button" onClick={onClose} aria-label="Cerrar"><X size={22} /></button>
         </div>
         <div className="editor-grid">
-          <label><span>Nombre *</span><input value={draft.name} onChange={(event) => setField("name", event.target.value)} />{errors.name && <small className="field-error">{errors.name}</small>}</label>
-          <label><span>Código interno *</span><input value={draft.internalCode} onChange={(event) => setField("internalCode", event.target.value.trim())} />{errors.internalCode && <small className="field-error">{errors.internalCode}</small>}</label>
-          <label><span>Código de barras</span><input value={draft.barcode ?? ""} onChange={(event) => setField("barcode", event.target.value.trim())} />{errors.barcode && <small className="field-error">{errors.barcode}</small>}</label>
+          <label><span>Nombre *</span><input value={draft.name} aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? "product-name-error" : undefined} onChange={(event) => setField("name", event.target.value)} />{errors.name && <small className="field-error" role="alert" id="product-name-error">{errors.name}</small>}</label>
+          <label><span>Código interno *</span><input value={draft.internalCode} aria-invalid={Boolean(errors.internalCode)} aria-describedby={errors.internalCode ? "product-code-error" : undefined} onChange={(event) => setField("internalCode", event.target.value.trim())} />{errors.internalCode && <small className="field-error" role="alert" id="product-code-error">{errors.internalCode}</small>}</label>
+          <label><span>Código de barras</span><input value={draft.barcode ?? ""} aria-invalid={Boolean(errors.barcode)} aria-describedby={errors.barcode ? "product-barcode-error" : undefined} onChange={(event) => setField("barcode", event.target.value.trim())} />{errors.barcode && <small className="field-error" role="alert" id="product-barcode-error">{errors.barcode}</small>}</label>
           <label><span>Rubro</span><input value={draft.category ?? ""} onChange={(event) => setField("category", event.target.value || "Sin clasificar")} /></label>
           <label><span>Unidad</span><select value={draft.unitType} onChange={(event) => setField("unitType", event.target.value)}><option value="unit">Unidad</option><option value="kg">Kilogramo</option><option value="variable">Importe variable</option></select></label>
-          <label><span>Precio de venta</span><input inputMode="decimal" value={draft.salePrice ?? ""} onChange={(event) => setField("salePrice", event.target.value)} />{errors.salePrice && <small className="field-error">{errors.salePrice}</small>}</label>
-          <label><span>Precio de costo</span><input inputMode="decimal" value={draft.averageCost ?? ""} onChange={(event) => setField("averageCost", event.target.value)} />{errors.averageCost && <small className="field-error">{errors.averageCost}</small>}</label>
-          <label><span>Ganancia sobre costo (%)</span><input inputMode="decimal" value={draft.gainPercent ?? ""} onChange={(event) => setField("gainPercent", event.target.value)} />{errors.gainPercent && <small className="field-error">{errors.gainPercent}</small>}</label>
+          <label><span>Precio de venta</span><input inputMode="decimal" value={draft.salePrice ?? ""} aria-invalid={Boolean(errors.salePrice)} aria-describedby={errors.salePrice ? "product-sale-price-error" : undefined} onChange={(event) => setField("salePrice", event.target.value)} />{errors.salePrice && <small className="field-error" role="alert" id="product-sale-price-error">{errors.salePrice}</small>}</label>
+          <label><span>Precio de costo</span><input inputMode="decimal" value={draft.averageCost ?? ""} aria-invalid={Boolean(errors.averageCost)} aria-describedby={errors.averageCost ? "product-cost-error" : undefined} onChange={(event) => setField("averageCost", event.target.value)} />{errors.averageCost && <small className="field-error" role="alert" id="product-cost-error">{errors.averageCost}</small>}</label>
+          <label><span>Ganancia sobre costo (%)</span><input inputMode="decimal" value={draft.gainPercent ?? ""} aria-invalid={Boolean(errors.gainPercent)} aria-describedby={errors.gainPercent ? "product-gain-error" : undefined} onChange={(event) => setField("gainPercent", event.target.value)} />{errors.gainPercent && <small className="field-error" role="alert" id="product-gain-error">{errors.gainPercent}</small>}</label>
           <div className="price-preview"><span>Precio calculado</span><strong>{automaticSalePrice == null ? "Sin datos" : money.format(automaticSalePrice)}</strong><small>Base: {baseCost == null ? "sin costo" : money.format(baseCost)}</small></div>
-          <label><span>Stock mínimo</span><input inputMode="decimal" value={draft.stockMin ?? ""} onChange={(event) => setField("stockMin", event.target.value)} />{errors.stockMin && <small className="field-error">{errors.stockMin}</small>}</label>
+          <label><span>Stock mínimo</span><input inputMode="decimal" value={draft.stockMin ?? ""} aria-invalid={Boolean(errors.stockMin)} aria-describedby={errors.stockMin ? "product-stock-min-error" : undefined} onChange={(event) => setField("stockMin", event.target.value)} />{errors.stockMin && <small className="field-error" role="alert" id="product-stock-min-error">{errors.stockMin}</small>}</label>
           <label className="check-field"><input type="checkbox" checked={draft.controlsStock !== false && draft.unitType !== "variable"} disabled={draft.unitType === "variable"} onChange={(event) => setField("controlsStock", event.target.checked)} /><span>Controla stock</span></label>
           <label className="check-field"><input type="checkbox" checked={draft.active !== false} onChange={(event) => setField("active", event.target.checked)} /><span>Activo</span></label>
         </div>
@@ -841,11 +599,11 @@ function SupplierFormModal({ suppliers, supplier, onClose, onSave }) {
           <button className="icon-button" type="button" onClick={() => { if (!changed || window.confirm("Hay cambios sin guardar. ¿Cerrar igualmente?")) onClose(); }} aria-label="Cerrar"><X size={22} /></button>
         </div>
         <div className="editor-grid supplier-form-grid">
-          <label><span>Nombre comercial *</span><input ref={nameRef} value={draft.name} onChange={(event) => setField("name", event.target.value)} />{touched && errors.name && <small className="field-error">{errors.name}</small>}{warnings.name && <small className="field-warning">{warnings.name}</small>}</label>
+          <label><span>Nombre comercial *</span><input ref={nameRef} value={draft.name} aria-invalid={Boolean(touched && errors.name)} aria-describedby={touched && errors.name ? "supplier-name-error" : warnings.name ? "supplier-name-warning" : undefined} onChange={(event) => setField("name", event.target.value)} />{touched && errors.name && <small className="field-error" role="alert" id="supplier-name-error">{errors.name}</small>}{warnings.name && <small className="field-warning" id="supplier-name-warning">{warnings.name}</small>}</label>
           <label><span>Razón social</span><input value={draft.legalName} onChange={(event) => setField("legalName", event.target.value)} /></label>
-          <label><span>CUIT</span><input value={draft.cuit} onChange={(event) => setField("cuit", event.target.value)} />{touched && errors.cuit && <small className="field-error">{errors.cuit}</small>}</label>
+          <label><span>CUIT</span><input value={draft.cuit} aria-invalid={Boolean(touched && errors.cuit)} aria-describedby={touched && errors.cuit ? "supplier-cuit-error" : undefined} onChange={(event) => setField("cuit", event.target.value)} />{touched && errors.cuit && <small className="field-error" role="alert" id="supplier-cuit-error">{errors.cuit}</small>}</label>
           <label><span>Teléfono o WhatsApp</span><input value={draft.phone} onChange={(event) => setField("phone", event.target.value)} /></label>
-          <label><span>Email</span><input value={draft.email} onChange={(event) => setField("email", event.target.value)} />{touched && errors.email && <small className="field-error">{errors.email}</small>}</label>
+          <label><span>Email</span><input value={draft.email} aria-invalid={Boolean(touched && errors.email)} aria-describedby={touched && errors.email ? "supplier-email-error" : undefined} onChange={(event) => setField("email", event.target.value)} />{touched && errors.email && <small className="field-error" role="alert" id="supplier-email-error">{errors.email}</small>}</label>
           <label><span>Contacto</span><input value={draft.contactName} onChange={(event) => setField("contactName", event.target.value)} /></label>
           <label><span>Dirección</span><input value={draft.address} onChange={(event) => setField("address", event.target.value)} /></label>
           <label><span>Observaciones</span><input value={draft.notes} onChange={(event) => setField("notes", event.target.value)} /></label>
@@ -1270,7 +1028,7 @@ function PurchasesView({ products, purchases, setPurchases, onConfirmPurchase, o
               {selectedProduct && <div className="purchase-price-preview"><span>Precio actual: {selectedProduct.salePrice == null ? "pendiente" : money.format(selectedProduct.salePrice)}</span><strong>Nuevo precio: {lineNewSalePrice == null ? "sin datos" : money.format(lineNewSalePrice)}</strong><small>Costo efectivo: {lineEffectiveCost == null ? "sin datos" : money.format(lineEffectiveCost)}</small></div>}
             </form>
           )}
-          {error && <p className="allocation-warning">{error}</p>}
+          {error && <p className="allocation-warning" role="alert">{error}</p>}
           <div className="purchase-items">
             <div className={`products-row table-head ${draft.status === "draft" ? "purchase-item-row" : ""}`}>
               <span>Código</span><span>Producto</span><span>Cant.</span><span>Costo</span><span>Subtotal</span>
@@ -1305,13 +1063,13 @@ function PurchasesView({ products, purchases, setPurchases, onConfirmPurchase, o
           <div className="purchase-total"><span>Total</span><strong>{money.format(total)}</strong>{parseMoneyValue(draft.declaredTotal) != null && Math.abs(parseMoneyValue(draft.declaredTotal) - total) > 0.01 && <small>No coincide con el total declarado.</small>}</div>
           {draft.status === "draft" ? <button className="confirm-payment" type="button" onClick={confirm} disabled={processing}>{processing ? "Confirmando..." : "Confirmar compra"}</button> : viewMode === "success" ? (
             <div className="confirmed-purchase-actions">
-              <p className="success-note">Compra confirmada correctamente. Actualizamos el stock y los costos de los productos.</p>
+              <p className="success-note" role="status">Compra confirmada correctamente. Actualizamos el stock y los costos de los productos.</p>
               <button type="button" onClick={viewConfirmedPurchase}>Ver compra</button>
               <button type="button" onClick={startNew}>Nueva compra</button>
               <button type="button" onClick={backToPurchaseList}>Volver al listado</button>
             </div>
           ) : (
-            <p className="success-note">Compra confirmada. Vista de solo lectura.</p>
+            <p className="success-note" role="status">Compra confirmada. Vista de solo lectura.</p>
           )}
             </>
           )}
@@ -1320,11 +1078,11 @@ function PurchasesView({ products, purchases, setPurchases, onConfirmPurchase, o
       {creatingProduct && <ProductFormModal products={products} onClose={() => setCreatingProduct(false)} onSave={async (product) => { const saved = await onCreateProduct(product); setLine((current) => ({ ...current, productId: saved.id, cost: saved.lastPurchaseCost ?? saved.averageCost ?? "", gainPercent: saved.gainPercent ?? "" })); setQuery(saved.name); setCreatingProduct(false); }} />}
       {creatingSupplier && <SupplierFormModal suppliers={suppliers} onClose={() => setCreatingSupplier(false)} onSave={async (supplierDraft) => { const saved = await onCreateSupplier(supplierDraft); selectSupplier(saved); setCreatingSupplier(false); }} />}
       {pendingDiscard && (
-        <div className="modal-backdrop" role="dialog" aria-modal="true">
-          <section className="modal">
+        <div className="modal-backdrop" role="presentation">
+          <section className="modal" role="dialog" aria-modal="true" aria-labelledby="discard-purchase-title" aria-describedby="discard-purchase-description">
             <button className="modal-close" type="button" onClick={() => setPendingDiscard(null)} aria-label="Cerrar"><X size={20} /></button>
-            <h2>Compra sin confirmar</h2>
-            <p>Hay una compra sin confirmar. Si salís ahora, perderás los datos cargados.</p>
+            <h2 id="discard-purchase-title">Compra sin confirmar</h2>
+            <p id="discard-purchase-description">Hay una compra sin confirmar. Si salís ahora, perderás los datos cargados.</p>
             <div className="modal-actions">
               <button type="button" onClick={() => setPendingDiscard(null)}>Seguir cargando</button>
               <button className="danger-button" type="button" onClick={() => { const action = pendingDiscard; setPendingDiscard(null); action(); }}>Descartar</button>
@@ -1422,8 +1180,8 @@ function BackupStatusView({ diagnostics, loading, error, supportMode, technicalD
         <div><h1>COPIAS DE SEGURIDAD</h1><span>Estado de resguardo de tus datos</span></div>
         <button className="primary-small" type="button" onClick={onRefresh} disabled={loading}>Actualizar</button>
       </header>
-      {error && <div className="system-alert">{error}</div>}
-      {message && <div className="system-note">{message}</div>}
+      {error && <div className="system-alert" role="alert">{error}</div>}
+      {message && <div className="system-note" role="status">{message}</div>}
       {!diagnostics ? <div className="empty-panel"><strong>Cargando estado de copias</strong></div> : (
         <div className="system-stack">
           <section className="backup-summary">
@@ -1483,7 +1241,7 @@ function BackupStatusView({ diagnostics, loading, error, supportMode, technicalD
       )}
       {restoreStep && selectedBackup && (
         <div className="modal-backdrop" role="presentation">
-          <section className="delete-modal restore-modal" role="dialog" aria-modal="true" aria-labelledby="restore-title">
+          <section className="delete-modal restore-modal" role="dialog" aria-modal="true" aria-labelledby="restore-title" aria-describedby="restore-description">
             <div className="modal-header">
               <div><span className="eyebrow">Copias de seguridad</span><h2 id="restore-title">Restaurar una copia</h2></div>
               {!restoring && <button className="icon-button" type="button" onClick={() => setRestoreStep(null)} aria-label="Cerrar"><X size={22} /></button>}
@@ -1496,7 +1254,7 @@ function BackupStatusView({ diagnostics, loading, error, supportMode, technicalD
             </div>
             {restoreStep === "choose" ? (
               <>
-                <p>Los datos volverán al estado que tenían el {formatFriendlyDate(selectedBackup.createdAt)}. Antes de continuar crearemos una copia de tus datos actuales.</p>
+                <p id="restore-description">Los datos volverán al estado que tenían el {formatFriendlyDate(selectedBackup.createdAt)}. Antes de continuar crearemos una copia de tus datos actuales.</p>
                 <div className="modal-actions">
                   <button type="button" onClick={() => setRestoreStep(null)}>Cancelar</button>
                   <button className="confirm-payment" type="button" onClick={() => setRestoreStep("confirm")}>Continuar</button>
@@ -1504,7 +1262,7 @@ function BackupStatusView({ diagnostics, loading, error, supportMode, technicalD
               </>
             ) : (
               <>
-                <p>La restauración reemplaza la base completa guardada en esa copia.</p>
+                <p id="restore-description">La restauración reemplaza la base completa guardada en esa copia.</p>
                 <div className="modal-actions">
                   <button type="button" onClick={() => setRestoreStep("choose")} disabled={restoring}>Volver</button>
                   <button className="confirm-payment" type="button" onClick={runRestore} disabled={restoring}>{restoring ? "Restaurando..." : "Restaurar copia"}</button>
@@ -1914,9 +1672,28 @@ export function App() {
     }
   };
 
-  const onAdjustment = (product, type, qty, reason, owner) => {
+  const onAdjustment = async (product, type, qty, reason, owner) => {
     const config = adjustmentTypes.find((item) => item.key === type);
     const sign = config?.direction === "out" ? -1 : 1;
+    if (isDesktopRuntime() && masterDataSource.stockMovements?.adjust) {
+      try {
+        await masterDataSource.stockMovements.adjust({
+          id: `stock-adjustment-${crypto.randomUUID()}`,
+          productId: product.id,
+          quantity: qty * sign,
+          reason,
+          ownerName: owner,
+          type: `Ajuste: ${config?.label ?? type}`,
+        });
+        const refreshed = await masterDataSource.bootstrap();
+        setProducts(refreshed.products);
+        setMovements(refreshed.movements ?? []);
+        setNotice("Ajuste registrado");
+      } catch (error) {
+        setNotice(userFacingErrorMessage(error, "No pudimos registrar el ajuste de stock."));
+      }
+      return;
+    }
     let movement = null;
     setProducts((current) => current.map((item) => {
       if (item.id !== product.id) return item;
@@ -2221,7 +1998,7 @@ export function App() {
         <footer className="statusbar"><span><i /> Caja activa: 1</span><span>Turno abierto por {activeOwner}</span><span>Productos: {products.length}</span><button type="button" onClick={() => setFiscalHistoryOpen(true)}>Comprobantes y recuperación</button><span>Guardado automático activo</span></footer>
       </section>
 
-      {notice && <button className="toast" type="button" onClick={() => setNotice("")}><CheckCircle size={18} weight="fill" />{notice}<X size={16} /></button>}
+      {notice && <button className="toast" type="button" aria-live="polite" onClick={() => setNotice("")}><CheckCircle size={18} weight="fill" />{notice}<X size={16} /></button>}
       {fiscalHistoryOpen && <FiscalHistoryModal onClose={() => setFiscalHistoryOpen(false)} onRefresh={async () => {
         const refreshed = await masterDataSource.bootstrap();
         setProducts(refreshed.products);
@@ -2263,10 +2040,10 @@ export function App() {
       )}
       {receipt && (
         <div className="modal-backdrop">
-          <section className="success-modal" role="dialog" aria-modal="true">
+          <section className="success-modal" role="dialog" aria-modal="true" aria-labelledby="receipt-success-title">
             <CheckCircle className="success-icon" size={54} weight="fill" />
             <span className="eyebrow">Venta #{String(receipt.sale.id).padStart(4, "0")}</span>
-            <h2>Cobro registrado</h2>
+            <h2 id="receipt-success-title">Cobro registrado</h2>
             <strong className="success-total">{money.format(receipt.totalToCharge)}</strong>
             <div className="receipt-actions">
               <button type="button"><Printer size={21} /> Imprimir ticket</button>
