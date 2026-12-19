@@ -215,7 +215,6 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
   return (
     <section className="web-card" aria-labelledby={headingId}>
       <h2 id={headingId}>{baseline ? `Editar ${baseline.name}` : "Nuevo producto"}</h2>
-      {baseline && <p className="web-muted">Código interno {baseline.code}</p>}
       <form className="web-manage-form" onSubmit={submit} onKeyDown={focusNextFieldOnEnter}>
         <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
           <legend>Principal</legend>
