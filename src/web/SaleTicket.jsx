@@ -13,7 +13,7 @@ function TicketQuantity({ line, update, remove, focus, disabled }) {
           if (next === null) remove(id);
           else update(id, next);
         }}>−</button>
-      <input inputMode={unitType === "kg" ? "decimal" : "numeric"} value={quantity}
+      <input id={`quantity-${id}`} inputMode={unitType === "kg" ? "decimal" : "numeric"} value={quantity}
         ref={focus ? (element) => element?.focus() : undefined} disabled={disabled}
         aria-label={`${description} · ${name}`} aria-invalid={!!error}
         aria-describedby={error ? `error-${id}` : undefined} onChange={(event) => update(id, event.target.value)} />

@@ -51,14 +51,14 @@ export function PaymentModal({ subtotal, subtotalInCents, onClose, onComplete, d
       }
       if (mode === "combined") {
         const firstAmountCents = optionalMoneyToCents(firstAmount, "primer importe");
-        if (firstAmountCents == null) return { plan: null, error: "Ingresá el importe del primer medio." };
+        if (firstAmountCents == null) return { plan: null, error: compact ? "" : "Ingresá el importe del primer medio." };
         return { plan: buildCombinedPaymentPlan({ subtotalCents, firstMethod, secondMethod, firstAmountCents }), error: "" };
       }
       return { plan: null, error: "" };
     } catch (error) {
       return { plan: null, error: error?.message ?? "Revisá los importes ingresados." };
     }
-  }, [cashReceivedCents, firstAmount, firstMethod, mode, secondMethod, selectedMethod, subtotalCents]);
+  }, [cashReceivedCents, compact, firstAmount, firstMethod, mode, secondMethod, selectedMethod, subtotalCents]);
 
   const plan = paymentState.plan;
   const displayPlan = compact && includesCash && !plan

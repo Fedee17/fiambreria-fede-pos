@@ -119,7 +119,16 @@ test("ventas abiertas conservan referencia y productos al alternar y cierran sol
   assert.deepEqual(resumed, { active: first, parked: [second], nextNumber: 3 });
   assert.deepEqual(finishSale(resumed, first.id, blank), { active: blank, parked: [second], nextNumber: 4 });
   assert.deepEqual(finishSale(resumed, second.id, blank), { active: first, parked: [], nextNumber: 3 });
-  assert.deepEqual(startNextSale({ active: blank, parked: [], nextNumber: 4 }, second).parked, [blank]);
+});
+
+test("una venta vacía no queda entre las ventas abiertas", () => {
+  const sold = { ...createDraft("TEST-1"), rows: [unit] };
+  const blank = createDraft("TEST-2", 2);
+  const state = { active: blank, parked: [sold], nextNumber: 3 };
+  assert.equal(startNextSale(state, createDraft("TEST-3", 3)), state);
+  assert.deepEqual(resumeSale(state, sold.id), { active: sold, parked: [], nextNumber: 3 });
+  assert.deepEqual(switchSaleOwner(state, 2), { ...state, active: { ...blank, ownerSlot: 2 } });
+  assert.deepEqual(restoreSaleNumbers({ active: sold, parked: [blank], nextNumber: 3 }), { active: sold, parked: [], nextNumber: 3 });
 });
 
 test("Caja recupera borradores anteriores y conserva sus números al volver a abrir la pestaña", () => {
