@@ -107,6 +107,7 @@ export function Home({
           {salesError ? <p className="web-error" role="alert">No se pudieron recuperar los borradores en este navegador.</p>
             : <>
               {checkoutLocked && <p className="web-warning">Hay un cobro pendiente de verificar en Caja.</p>}
+              {!drafts.length && <p className="web-muted">Sin ventas abiertas.</p>}
               <ul className="web-history web-home-drafts">
                 {drafts.map((draft) => (
                   <li key={draft.id}>

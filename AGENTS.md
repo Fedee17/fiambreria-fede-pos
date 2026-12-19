@@ -57,6 +57,8 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - En Caja web, mientras la facturación electrónica no esté habilitada, «Facturar» se muestra deshabilitado con la marca «Pendiente». Los dos botones siguen visibles.
 - En Caja web, el stock insuficiente se muestra como aviso y no exige confirmación. La base sigue rechazando el cobro si la existencia cambió desde que se mostró el aviso.
 - En Recepción de mercadería web, «Registrar recepción» registra en un solo paso; cada renglón muestra el precio nuevo de Caja mientras se carga. El tipo de comprobante por defecto es Factura. Cada recepción lleva un solo número de comprobante.
+- En Recepción de mercadería web, Enter pasa al campo siguiente y nunca registra la recepción. En un producto sin stock configurado, la cantidad recibida pasa a ser el stock inicial, sin pedir confirmación; si ya había unidades, se corrige con Recuento.
+- En Caja web, una venta sin productos no se guarda ni se cuenta entre las ventas abiertas. Después de cobrar, el cursor vuelve al buscador.
 - En Stock web, cualquier usuario puede ajustar la existencia de un producto que controla stock eligiendo un motivo habitual: Recuento (se ingresa el stock contado), Vencimiento o merma, Rotura, Consumo propio, Devolución a proveedor, Devolución de cliente y Corrección (suma o resta).
 - Si Caja web está abierta en otra pestaña, «Usar Caja acá» la toma con un clic; la otra pestaña se detiene y ofrece el mismo botón.
 

@@ -15,12 +15,15 @@ import {
 } from "./checkoutModel.js";
 import { getProducts } from "./supabase.js";
 import { useCheckout } from "./useCheckout.js";
-import { createDraft, finishSale, resumeSale, saleNumber, startNextSale, switchSaleOwner } from "./openSales.js";
+import { createDraft, finishSale, hasContent, resumeSale, saleNumber, startNextSale, switchSaleOwner } from "./openSales.js";
 import { useOpenSales } from "./useOpenSales.js";
 
 function describeItem(row, products) {
+  const product = products.get(row.productId ?? row.id);
+  // A weight not typed yet is not a mistake: the line just has no amount.
+  if (product && product.unit_type !== "variable" && row.quantity === "") return { ...row, missingQuantity: true };
   try {
-    return { ...row, item: ticketItem(products.get(row.productId ?? row.id), row.quantity, row.variableAmount) };
+    return { ...row, item: ticketItem(product, row.quantity, row.variableAmount) };
   } catch (error) {
     return { ...row, error: error.message };
   }
@@ -43,6 +46,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const sales = useOpenSales(keys.sales);
   const { rows, reference, ownerSlot } = sales.active;
   const drafts = [sales.active, ...sales.parked];
+  const openDrafts = drafts.filter(hasContent);
   const [paymentDraft, setPaymentDraft] = useState(defaultPaymentDraft);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
@@ -59,14 +63,6 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const catalogRequest = useRef(null);
   const previousDraft = useRef(sales.active.id);
   const focusOnReturn = useRef(false);
-
-  useLayoutEffect(() => {
-    if (visible && (focusOnReturn.current || previousDraft.current !== sales.active.id)) {
-      focusOnReturn.current = false;
-      previousDraft.current = sales.active.id;
-      searchRef.current?.focus();
-    }
-  }, [sales.active.id, visible]);
 
   const refresh = useCallback(async ({ background = false } = {}) => {
     catalogRequest.current?.abort();
@@ -109,11 +105,22 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       if (request.printTicket === true) setTicketToPrint(result);
       setPaymentDraft(defaultPaymentDraft);
       setQuantityFocus(null);
-      void refresh();
+      // In the background, so the search stays ready for the next customer.
+      void refresh({ background: true });
     },
     onRejected: () => refresh(),
   });
   const locked = !!checkout.pending || checkout.busy;
+
+  // The search is disabled while a payment is being confirmed: wait until it can take the focus.
+  useLayoutEffect(() => {
+    if (!visible || locked || checkoutDialogOpen) return;
+    if (focusOnReturn.current || previousDraft.current !== sales.active.id) {
+      focusOnReturn.current = false;
+      previousDraft.current = sales.active.id;
+      searchRef.current?.focus();
+    }
+  }, [sales.active.id, ownerSlot, visible, locked, checkoutDialogOpen]);
 
   const products = new Map(catalog.products.map((product) => [product.id, product]));
   const realCatalog = true;
@@ -147,6 +154,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     setReceipt(null);
     setQuantityFocus(null);
     checkout.clearError();
+    focusOnReturn.current = true;
     return true;
   }
 
@@ -161,6 +169,10 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   }
 
   function saveAndStart() {
+    if (!hasContent(sales.active)) {
+      searchRef.current?.focus();
+      return;
+    }
     switchSale((state) => startNextSale(state, createDraft(undefined, state.nextNumber, state.active.ownerSlot)));
   }
 
@@ -258,7 +270,8 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     if (ready) {
       setPaymentOpen(true);
     } else {
-      checkoutHeading.current?.focus();
+      const missing = lines.find((line) => line.missingQuantity);
+      (missing ? document.getElementById(`quantity-${missing.id}`) : checkoutHeading.current)?.focus();
     }
   }
 
@@ -292,7 +305,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
         <h1>Caja</h1>
         <div className="cashier-owner-row" role="group" aria-label="Cambiar dueño">
           {cashierOwners.map(({ slot, name }) => (
-            <OwnerSwitch key={slot} owner={name} count={drafts.filter((draft) => draft.ownerSlot === slot).length}
+            <OwnerSwitch key={slot} owner={name} count={openDrafts.filter((draft) => draft.ownerSlot === slot).length}
               selected={ownerSlot === slot} disabled={locked || sales.error}
               onClick={() => switchSale((state) => switchSaleOwner(state, slot))} />
           ))}
@@ -350,7 +363,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
           </button>
         </section>
       </div>
-      <OpenSales active={sales.active} parked={sales.parked} totalFor={draftTotal} disabled={locked || sales.error}
+      <OpenSales drafts={openDrafts} activeId={sales.active.id} totalFor={draftTotal} disabled={locked || sales.error}
         headingRef={openSalesHeading} onDiscard={discardDraft}
         onResume={(id) => id === sales.active.id ? searchRef.current?.focus() : switchSale((state) => resumeSale(state, id))} />
       <footer className="cashier-status">
@@ -368,7 +381,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
           onSimulateInvoice={!realCatalog && simulateFiscalSale ? (fiscalType) => submitPayment({ fiscalType }) : undefined} />
       </div>}
     </div>
-    {homeVisible && <Home client={client} drafts={drafts} activeId={sales.active.id}
+    {homeVisible && <Home client={client} drafts={openDrafts} activeId={sales.active.id}
       salesError={sales.error} checkoutLocked={locked} canManage={canManage}
       onResume={resumeFromHome} onOpenCashier={openCashier} onOpenHistory={() => setHistoryOpen(true)}
       onOpenStock={onOpenStock} />}

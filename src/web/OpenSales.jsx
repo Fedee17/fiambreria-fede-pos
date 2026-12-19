@@ -3,15 +3,16 @@ import { ownerName } from "../data/cashierOwners.js";
 import { formatMoney } from "./checkoutModel.js";
 import { saleNumber, saleTime } from "./openSales.js";
 
-export function OpenSales({ active, parked, totalFor, onResume, onDiscard, disabled, headingRef }) {
+export function OpenSales({ drafts, activeId, totalFor, onResume, onDiscard, disabled, headingRef }) {
   return (
     <section className="web-open-sales cashier-open-sales" aria-labelledby="open-sales-title">
       <header>
         <h2 id="open-sales-title" ref={headingRef} tabIndex={-1} aria-keyshortcuts="F3">Ventas abiertas</h2>
       </header>
+      {!drafts.length && <p>Sin ventas abiertas.</p>}
       <ul className="cashier-sale-cards">
-        {[active, ...parked].map((draft) => {
-          const current = draft.id === active.id;
+        {drafts.map((draft) => {
+          const current = draft.id === activeId;
           const total = totalFor(draft);
           const number = saleNumber(draft);
           return (

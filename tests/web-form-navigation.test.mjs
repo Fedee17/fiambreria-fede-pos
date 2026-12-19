@@ -33,6 +33,7 @@ test("Enter conserva su función en botones y con modificadores", () => {
     { key: "Enter", target: field("TEXTAREA") },
     { key: "Enter", target: name, shiftKey: true },
     { key: "Tab", target: name },
+    { key: "Enter", target: name, defaultPrevented: true },
   ]) {
     let prevented = false;
     focusNextFieldOnEnter({ ...event, preventDefault: () => { prevented = true; } });

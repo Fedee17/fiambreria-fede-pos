@@ -226,6 +226,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 }
 .web-purchases, .web-stock { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 .web-purchase-line { border-top: 1px solid var(--line); padding-top: .5rem; }
+.web-purchase-line .web-card-heading { align-items: end; margin-bottom: .5rem; }
 .web-purchases legend { padding-bottom: .375rem; }
 .web-purchases .web-success { margin-bottom: .75rem; }
 .web-amount-preview small, .web-history small { color: var(--muted); }

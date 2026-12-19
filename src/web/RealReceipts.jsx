@@ -1,7 +1,11 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { formatMoney, formatQuantity } from "./checkoutModel.js";
+import { focusNextFieldOnEnter } from "./formNavigation.js";
 import { ReceiptProductEditor } from "./RealProducts.jsx";
-import { buildReceiptRequest, calculateReceiptLine, isNewSupplier, productsToActivate, receiptDocumentTypes, receiptLineDraft } from "./receiptModel.js";
+import {
+  buildReceiptRequest, calculateReceiptLine, isNewSupplier, parseReceiptDraft, productsToActivate, receiptDocumentTypes,
+  receiptDraftText, receiptLineDraft,
+} from "./receiptModel.js";
 import { getRealProductDetails, getRealProducts, saveRealProductPrice } from "./supabase.js";
 import { usePendingOperation } from "./usePendingOperation.js";
 
@@ -13,7 +17,7 @@ const messages = {
   42501: "Tu cuenta no tiene permiso para registrar recepciones.",
   P1102: "Un producto ya no está disponible. Revisá los renglones.",
   P1401: "Esta recepción ya se registró con otros datos.",
-  P1402: "Confirmá el conteo inicial de cada artículo sin stock configurado.",
+  P1402: "Cambió el stock de un producto. Quitalo y volvé a agregarlo.",
   P1403: "Ese comprobante figura en otro proveedor.",
   P1404: "Completá la ganancia sobre costo de cada producto.",
   P1405: "El total del comprobante no coincide con la suma de los productos.",
@@ -49,31 +53,58 @@ const newProductFields = (query, supplier) => ({
   usual_supplier: supplier.trim(),
 });
 
+function loadDraft(key) {
+  try {
+    return parseReceiptDraft(localStorage.getItem(key));
+  } catch {
+    return null;
+  }
+}
+
+// A quantity never has this many digits: it is a product scanned while the cursor was there.
+const scannedCode = /^[0-9]{8,14}$/;
+
 export function RealReceipts({ client, userId, visible }) {
+  const draftKey = `pos-real-receipt-draft:${client.supabaseUrl}:${userId}`;
+  const [savedDraft] = useState(() => loadDraft(draftKey));
+  const searchRef = useRef(null);
+  const errorRef = useRef(null);
+  const focusQuantity = useRef(null);
   const suppliersId = useId();
   const [catalog, setCatalog] = useState(null);
   const [creating, setCreating] = useState(null);
-  const [createdIds, setCreatedIds] = useState([]);
-  const [supplier, setSupplier] = useState("");
+  const [createdIds, setCreatedIds] = useState(savedDraft?.createdIds ?? []);
+  const [supplier, setSupplier] = useState(savedDraft?.supplier ?? "");
   const [date, setDate] = useState(() => {
+    if (savedDraft) return savedDraft.date;
     const now = new Date();
     return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   });
-  const [documentType, setDocumentType] = useState("invoice");
-  const [documentNumber, setDocumentNumber] = useState("");
-  const [total, setTotal] = useState("");
+  const [documentType, setDocumentType] = useState(savedDraft?.documentType ?? "invoice");
+  const [documentNumber, setDocumentNumber] = useState(savedDraft?.documentNumber ?? "");
+  const [total, setTotal] = useState(savedDraft?.total ?? "");
   const [otherSupplier, setOtherSupplier] = useState(false);
   const [askOtherSupplier, setAskOtherSupplier] = useState(false);
   const [query, setQuery] = useState("");
   const [addOnResults, setAddOnResults] = useState(false);
   const [matches, setMatches] = useState(null);
   const [searchError, setSearchError] = useState(false);
-  const [lines, setLines] = useState([]);
+  const [lines, setLines] = useState(savedDraft?.lines ?? []);
   const [validation, setValidation] = useState("");
   const [notice, setNotice] = useState("");
   const [history, setHistory] = useState(null);
   const [historyError, setHistoryError] = useState(false);
   const [refresh, setRefresh] = useState(0);
+  const draftText = receiptDraftText({ supplier, date, documentType, documentNumber, total, lines, createdIds });
+
+  useEffect(() => {
+    try {
+      if (draftText === null) localStorage.removeItem(draftKey);
+      else localStorage.setItem(draftKey, draftText);
+    } catch {
+      // Without browser storage the receipt still works; it just does not survive a reload.
+    }
+  }, [draftKey, draftText]);
 
   useEffect(() => {
     if (!visible) return;
@@ -147,14 +178,7 @@ export function RealReceipts({ client, userId, visible }) {
       const registered = `Recepción de ${result.supplier} registrada. ${result.items.length === 1 ? "Se actualizó 1 producto." : `Se actualizaron ${result.items.length} productos.`}`;
       setNotice(registered);
       void activateCreated(productsToActivate(result.items, createdIds), registered);
-      setCreatedIds([]);
-      setLines([]);
-      setSupplier("");
-      setDocumentNumber("");
-      setDocumentType("invoice");
-      setTotal("");
-      setOtherSupplier(false);
-      setAskOtherSupplier(false);
+      clearForm();
       setRefresh((previous) => previous + 1);
     },
     onRejected(code) {
@@ -162,8 +186,32 @@ export function RealReceipts({ client, userId, visible }) {
     },
   });
 
-  function addProduct(product, line = receiptLineDraft(product)) {
-    setLines((current) => [...current, line]);
+  const error = validation || operation.error;
+  useEffect(() => {
+    if (error) errorRef.current?.scrollIntoView({ block: "center" });
+  }, [error]);
+
+  function clearForm() {
+    setCreatedIds([]);
+    setLines([]);
+    setSupplier("");
+    setDocumentNumber("");
+    setDocumentType("invoice");
+    setTotal("");
+    setOtherSupplier(false);
+    setAskOtherSupplier(false);
+  }
+
+  function discard() {
+    if (lines.length && !window.confirm("¿Descartar esta recepción?")) return;
+    clearForm();
+    setValidation("");
+    operation.clearError();
+  }
+
+  function addProduct(product) {
+    focusQuantity.current = product.id;
+    setLines((current) => [...current, receiptLineDraft(product)]);
     setQuery("");
     setMatches(null);
     setValidation("");
@@ -189,8 +237,19 @@ export function RealReceipts({ client, userId, visible }) {
     setCreating(null);
     if (product.unit_type === "variable") return;
     setCreatedIds((current) => [...current, product.id]);
-    // A new product has no stock yet: what arrives now is all of it.
-    addProduct(product, { ...receiptLineDraft(product), initialize: true });
+    addProduct(product);
+  }
+
+  // Scanning the next product while the cursor waits for a quantity searches it instead.
+  function scanFromQuantity(event, productId) {
+    const code = event.currentTarget.value.trim();
+    if (event.key !== "Enter" || !scannedCode.test(code)) return;
+    event.preventDefault();
+    updateLine(productId, "quantity", "");
+    setQuery(code);
+    setMatches(null);
+    setSearchError(false);
+    setAddOnResults(true);
   }
 
   function prepare(event) {
@@ -223,22 +282,24 @@ export function RealReceipts({ client, userId, visible }) {
   const updateLine = (productId, field, value) => setLines((current) =>
     current.map((line) => line.product.id === productId ? { ...line, [field]: value } : line));
 
+  const errorNotice = error && <p className="web-error" role="alert" ref={errorRef}>{error}</p>;
+
   return <div hidden={!visible}>
     <div className="web-page-heading"><h1>Compras</h1></div>
     {notice && <p className="web-success" role="status">{notice}</p>}
     <div className="web-purchases">
       <section className="web-card" aria-labelledby="real-receipt-title">
         <h2 id="real-receipt-title">Recepción de mercadería</h2>
-        {(validation || operation.error) && <p className="web-error" role="alert">{validation || operation.error}</p>}
         {operation.storageError && <p className="web-error" role="alert">Este navegador no puede conservar una confirmación pendiente.</p>}
         {creating ? <ReceiptProductEditor client={client} initialFields={creating}
           categories={(catalog?.categories ?? []).map((category) => ({ category }))} suppliers={knownSuppliers}
           onClose={() => setCreating(null)} onSaved={productCreated} />
         : operation.pending ? <div className="web-pending">
+          {errorNotice}
           <p>Hay una recepción pendiente de verificar.</p>
           <button type="button" className="web-primary" disabled={operation.busy || operation.storageError}
             onClick={() => operation.submit(operation.pending)}>{operation.busy ? "Confirmando…" : "Reintentar confirmación"}</button>
-        </div> : <form className="web-manage-form" onSubmit={prepare}>
+        </div> : <form className="web-manage-form" onSubmit={prepare} onKeyDown={focusNextFieldOnEnter}>
           <fieldset className="web-manage-fields">
             <label><span>Proveedor{newSupplier && <span className="web-badge">Proveedor nuevo</span>}</span>
               <input required list={suppliersId} maxLength={150} value={supplier} autoComplete="off"
@@ -256,7 +317,7 @@ export function RealReceipts({ client, userId, visible }) {
             <label>Total del comprobante<input inputMode="decimal" value={total} onChange={(event) => setTotal(event.target.value)} /></label>
           </fieldset>
           <label>Buscar producto por nombre o código de barras
-            <input type="search" maxLength={150} value={query} onKeyDown={(event) => {
+            <input ref={searchRef} type="search" maxLength={150} value={query} onKeyDown={(event) => {
               // Enter (or a scanner) adds the product instead of submitting the receipt.
               if (event.key !== "Enter") return;
               event.preventDefault();
@@ -285,7 +346,7 @@ export function RealReceipts({ client, userId, visible }) {
                 </li>
               </ul>}
           </div>}
-          {lines.map((line) => { const { product, quantity, cost, discount, gain, initialize } = line; const newPrice = linePrice(line); return <div key={product.id} className="web-purchase-line">
+          {lines.map((line, index) => { const { product, quantity, cost, discount, gain } = line; const newPrice = linePrice(line); return <div key={product.id} className="web-purchase-line">
             <strong>{product.name}</strong>
             {!createdIds.includes(product.id) && <p className="web-muted">Existencia actual: {stockLabel(product.stock_milli, product.unit_type)}
               {" · "}Precio en Caja: {formatMoney(product.price_cents ?? 0)}{newPrice != null && <> → <strong>{formatMoney(newPrice)}</strong></>}</p>}
@@ -293,6 +354,11 @@ export function RealReceipts({ client, userId, visible }) {
             <div className="web-card-heading">
               <label>Cantidad {product.unit_type === "kg" ? "(kg)" : "(u.)"}
                 <input required inputMode={product.unit_type === "kg" ? "decimal" : "numeric"} value={quantity}
+                  ref={(element) => {
+                    if (!element || focusQuantity.current !== product.id) return;
+                    focusQuantity.current = null;
+                    element.focus();
+                  }} onKeyDown={(event) => scanFromQuantity(event, product.id)}
                   onChange={(event) => updateLine(product.id, "quantity", event.target.value)} />
               </label>
               <label>Costo {product.unit_type === "kg" ? "por kilo" : "unitario"}
@@ -304,23 +370,28 @@ export function RealReceipts({ client, userId, visible }) {
                   onChange={(event) => updateLine(product.id, "discount", event.target.value)} />
               </label>
               <label>Ganancia %
-                <input required inputMode="decimal" value={gain}
+                <input required inputMode="decimal" value={gain} onKeyDown={(event) => {
+                  // Enter on the last line goes back to the search, to load the next product.
+                  if (event.key !== "Enter" || index < lines.length - 1) return;
+                  event.preventDefault();
+                  searchRef.current?.focus();
+                }}
                   onChange={(event) => updateLine(product.id, "gain", event.target.value)} />
               </label>
               <button type="button" className="web-quiet" aria-label={`Quitar ${product.name}`}
                 onClick={() => setLines((current) => current.filter((line) => line.product.id !== product.id))}>Quitar</button>
             </div>
-            {product.stock_milli == null && !createdIds.includes(product.id) && <label className="web-check">
-              <input type="checkbox" checked={initialize} onChange={(event) => updateLine(product.id, "initialize", event.target.checked)} />
-              La cantidad ingresada es todo el stock actual de {product.name}.
-            </label>}
           </div>; })}
           {askOtherSupplier && <label className="web-check">
             <input type="checkbox" checked={otherSupplier} onChange={(event) => setOtherSupplier(event.target.checked)} />
             Es otro proveedor que usa la misma numeración de comprobante.
           </label>}
-          <div className="web-manage-actions"><button className="web-primary" disabled={operation.storageError || operation.busy}>
-            {operation.busy ? "Registrando…" : "Registrar recepción"}</button></div>
+          {errorNotice}
+          <div className="web-manage-actions">
+            {draftText !== null && <button type="button" className="web-quiet" onClick={discard}>Descartar</button>}
+            <button className="web-primary" disabled={operation.storageError || operation.busy}>
+              {operation.busy ? "Registrando…" : "Registrar recepción"}</button>
+          </div>
         </form>}
       </section>
       <section className="web-card" aria-labelledby="real-receipt-history-title">

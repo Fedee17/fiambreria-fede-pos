@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { catalogDraft, catalogPayload, roundUpToHundredPesos } from "../src/web/catalogModel.js";
 import { parseCostMicros, parseMoneyCents, parseQuantityMilli } from "../src/web/numberInput.js";
-import { buildReceiptRequest, calculateReceiptLine, receiptLineDraft } from "../src/web/receiptModel.js";
+import { buildReceiptRequest, calculateReceiptLine, parseReceiptDraft, receiptDraftText, receiptLineDraft } from "../src/web/receiptModel.js";
 import { serverRejected } from "../src/web/usePendingOperation.js";
 
 test("los importes respetan el punto de miles y la coma decimal sin redondear en silencio", () => {
@@ -69,12 +69,21 @@ test("Recepción arma la solicitud y controla el total declarado", () => {
   assert.deepEqual(request.p_form.documents, ["0005-00002528"]);
   assert.throws(() => buildReceiptRequest({ ...base, documentNumber: "5-1" }), /formato/);
   assert.throws(() => buildReceiptRequest({ ...base, documentNumber: "0005-00002528\n0005-00002529" }), /formato/);
-  // The initial count is confirmed for each product without configured stock.
+  // Without a configured stock, the received quantity becomes the initial one.
   const hamLine = { ...receiptLineDraft(ham), quantity: "1", cost: "1", gain: "1" };
-  assert.throws(() => buildReceiptRequest({ ...base, total: "", lines: [...lines, hamLine] }), new RegExp(`stock actual`));
-  const counted = buildReceiptRequest({ ...base, total: "", lines: [...lines, { ...hamLine, initialize: true }] }).request;
+  const counted = buildReceiptRequest({ ...base, total: "", lines: [...lines, hamLine] }).request;
   assert.equal(counted.p_form.items[1].initialize_stock, true);
   assert.equal(Object.hasOwn(counted.p_form.items[0], "initialize_stock"), false);
+});
+
+test("Recepción conserva lo cargado al recargar la página y descarta un borrador dañado", () => {
+  const empty = { supplier: "", date: "2026-12-01", documentType: "invoice", documentNumber: "", total: "", lines: [], createdIds: [] };
+  assert.equal(receiptDraftText(empty), null);
+  const draft = { ...empty, supplier: "TEST-Sur", lines: [{ ...receiptLineDraft({ ...cheese, id: "p1" }), quantity: "2" }] };
+  assert.deepEqual(parseReceiptDraft(receiptDraftText(draft)), JSON.parse(JSON.stringify(draft)));
+  for (const text of [null, "", "{", "{}", JSON.stringify({ ...draft, documentType: "x" }), JSON.stringify({ ...draft, lines: [{}] })]) {
+    assert.equal(parseReceiptDraft(text), null);
+  }
 });
 
 test("Caja libera una operación que la base rechazó y conserva la incierta", () => {

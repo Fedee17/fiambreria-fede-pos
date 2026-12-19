@@ -134,7 +134,9 @@ En Windows se ensayó la copia con `pg_dump` y `pg_restore` 17.12, `age` 1.4.0 y
 
 ## Recepción y Productos: controles manuales
 
-- El conteo inicial se confirma con una casilla en cada producto sin stock configurado. La base sigue aceptando la confirmación general que enviaba la versión anterior de la web.
+- En un producto sin stock configurado, la cantidad recibida pasa a ser su stock inicial. Si ya había unidades en el local, se corrige con **Recuento** en Stock.
+- Enter pasa al campo siguiente y nunca registra la recepción. En el último renglón vuelve al buscador.
+- Lo cargado se conserva en el navegador al recargar la página. **Descartar** lo borra.
 - Una recepción que no se pudo verificar queda guardada en el navegador aunque se cierre la pestaña, para reintentarla con el mismo número de operación.
 - El costo promedio lo calcula solamente Recepción de mercadería. Productos lo muestra, pero no permite cambiarlo; un alta nueva empieza en cero hasta la primera recepción.
 - Cada cambio manual de último costo o ganancia en Productos queda en `pos_private.product_cost_changes` con quién y cuándo.

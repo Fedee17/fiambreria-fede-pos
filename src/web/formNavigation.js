@@ -18,7 +18,7 @@ export function nextEnterStop(elements, current) {
 
 export function focusNextFieldOnEnter(event) {
   const { target } = event;
-  if (event.key !== "Enter" || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
+  if (event.defaultPrevented || event.key !== "Enter" || event.isComposing || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey) return;
   if (!typingFields.has(target.tagName) || !target.form) return;
   event.preventDefault();
   // The field's own form: a field can belong to a form placed elsewhere (form attribute).
