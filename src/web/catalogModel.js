@@ -96,6 +96,15 @@ export function roundUpToHundredPesos(cents) {
   return rounded;
 }
 
+// A price or cost three times the previous one (or a third of it) is usually a zero too many
+// or too few. Null when the change looks normal or there is nothing to compare with.
+export function unusualChange(before, after) {
+  if (!(before > 0) || !(after > 0)) return null;
+  const up = after >= before * 3;
+  if (!up && after * 3 > before) return null;
+  return `${Math.round(up ? after / before : before / after)} veces más ${up ? "caro" : "barato"} que antes`;
+}
+
 // Price Productos suggests while the operator types the last cost or the gain: the same
 // formula as Recepción (last cost × (1 + gain)), rounded up to the hundred pesos.
 // Returns null while either value is empty or not yet valid.

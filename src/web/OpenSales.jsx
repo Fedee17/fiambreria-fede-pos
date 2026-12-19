@@ -3,7 +3,7 @@ import { ownerName } from "../data/cashierOwners.js";
 import { formatMoney } from "./checkoutModel.js";
 import { saleNumber, saleTime } from "./openSales.js";
 
-export function OpenSales({ drafts, activeId, totalFor, onResume, onDiscard, disabled, headingRef }) {
+export function OpenSales({ drafts, activeId, totalFor, onResume, onDiscard, pendingId, disabled, headingRef }) {
   return (
     <section className="web-open-sales cashier-open-sales" aria-labelledby="open-sales-title">
       <header>
@@ -26,7 +26,7 @@ export function OpenSales({ drafts, activeId, totalFor, onResume, onDiscard, dis
                   <strong>{total == null ? "—" : formatMoney(total)}</strong></span>
               </button>
               <button type="button" className="web-remove cashier-icon-button cashier-sale-discard"
-                aria-label={`Descartar borrador ${number}`} disabled={disabled}
+                aria-label={`Descartar borrador ${number}`} disabled={disabled || draft.id === pendingId}
                 onClick={() => onDiscard(draft)}><Trash size={17} aria-hidden="true" /></button>
             </li>
           );

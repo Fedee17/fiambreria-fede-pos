@@ -23,7 +23,7 @@ export function useBarcodeReader({ enabled, searchRef, onRead }) {
       const scan = burst;
       reset();
       if (!scan || scan.code.length < minCodeLength || scan.code.length > maxCodeLength) return;
-      if (read(scan.code, { inSearch: scan.inSearch }) || !scan.inSearch) enter?.preventDefault();
+      if (read(scan.code, { inSearch: scan.inSearch, quantity: scan.quantity }) || !scan.inSearch) enter?.preventDefault();
     }
 
     function collect(event) {
@@ -33,13 +33,18 @@ export function useBarcodeReader({ enabled, searchRef, onRead }) {
       }
       if (event.key === "Shift") return;
       const inSearch = event.target === searchRef.current;
-      if (!inSearch && event.target instanceof Element && event.target.closest(editable)) return reset();
+      // In a ticket quantity the code lands on top of what was typed: remember it to put it back.
+      const quantityId = event.target instanceof HTMLInputElement ? event.target.dataset.quantityId : undefined;
+      if (!inSearch && !quantityId && event.target instanceof Element && event.target.closest(editable)) return reset();
       if (event.key === "Enter") return finish(event);
       if (!/^[0-9a-z_-]$/i.test(event.key)) return reset();
       if (!burst || event.timeStamp - burst.lastKey > maxKeyGap) {
         reset();
         if (inSearch && searchRef.current.value) return;
-        burst = { code: "", inSearch, lastKey: 0 };
+        burst = {
+          code: "", inSearch, lastKey: 0,
+          ...(quantityId && { quantity: { id: quantityId, text: event.target.value } }),
+        };
       }
       if (burst.code.length <= maxCodeLength) burst.code += event.key;
       burst.lastKey = event.timeStamp;

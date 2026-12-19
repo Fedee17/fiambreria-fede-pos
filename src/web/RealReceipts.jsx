@@ -4,9 +4,9 @@ import { focusNextFieldOnEnter } from "./formNavigation.js";
 import { ReceiptProductEditor } from "./RealProducts.jsx";
 import {
   buildReceiptRequest, calculateReceiptLine, isNewSupplier, parseReceiptDraft, productsToActivate, receiptDocumentTypes,
-  receiptDraftText, receiptLineDraft,
+  receiptDraftText, receiptLineAlert, receiptLineDraft,
 } from "./receiptModel.js";
-import { getRealProductDetails, getRealProducts, saveRealProductPrice } from "./supabase.js";
+import { confirmRealReceipt, getRealProductDetails, getRealProducts, saveRealProductPrice } from "./supabase.js";
 import { usePendingOperation } from "./usePendingOperation.js";
 
 const messages = {
@@ -171,7 +171,7 @@ export function RealReceipts({ client, userId, visible }) {
     key: `pos-real-receipt:${client.supabaseUrl}:${userId}`,
     // Kept after closing the tab, so an unverified receipt is retried instead of forgotten.
     storage: () => localStorage,
-    send: ({ p_request_id, p_form }) => client.rpc("pos_confirm_real_receipt", { p_id: p_request_id, p_form }),
+    send: (request) => confirmRealReceipt(client, request),
     messages,
     uncertainMessage: "No se pudo verificar la recepción. Reintentá la misma operación.",
     onSuccess(result) {
@@ -282,6 +282,11 @@ export function RealReceipts({ client, userId, visible }) {
   const updateLine = (productId, field, value) => setLines((current) =>
     current.map((line) => line.product.id === productId ? { ...line, [field]: value } : line));
 
+  const priceAlerts = lines.flatMap((line) => {
+    const alert = receiptLineAlert(line);
+    return alert ? [{ id: line.product.id, name: line.product.name, alert }] : [];
+  });
+
   const errorNotice = error && <p className="web-error" role="alert" ref={errorRef}>{error}</p>;
 
   return <div hidden={!visible}>
@@ -386,6 +391,10 @@ export function RealReceipts({ client, userId, visible }) {
             <input type="checkbox" checked={otherSupplier} onChange={(event) => setOtherSupplier(event.target.checked)} />
             Es otro proveedor que usa la misma numeración de comprobante.
           </label>}
+          {priceAlerts.length > 0 && <div className="web-warning" role="status">
+            <strong>Revisá el costo</strong>
+            <ul>{priceAlerts.map(({ id, name, alert }) => <li key={id}>{name} · {alert}</li>)}</ul>
+          </div>}
           {errorNotice}
           <div className="web-manage-actions">
             {draftText !== null && <button type="button" className="web-quiet" onClick={discard}>Descartar</button>}

@@ -88,7 +88,7 @@ function RestockPanel({ client, onOpenStock }) {
 }
 
 export function Home({
-  client, drafts, activeId, salesError, checkoutLocked, canManage,
+  client, drafts, activeId, salesError, checkoutPending, canManage,
   onResume, onOpenCashier, onOpenHistory, onOpenStock,
 }) {
   const heading = useRef(null);
@@ -106,12 +106,12 @@ export function Home({
           <h2 id="home-drafts-title">Ventas abiertas</h2>
           {salesError ? <p className="web-error" role="alert">No se pudieron recuperar los borradores en este navegador.</p>
             : <>
-              {checkoutLocked && <p className="web-warning">Hay un cobro pendiente de verificar en Caja.</p>}
+              {checkoutPending && <p className="web-warning">Hay un cobro pendiente de verificar en Caja.</p>}
               {!drafts.length && <p className="web-muted">Sin ventas abiertas.</p>}
               <ul className="web-history web-home-drafts">
                 {drafts.map((draft) => (
                   <li key={draft.id}>
-                    <button type="button" className="web-home-sale" disabled={checkoutLocked}
+                    <button type="button" className="web-home-sale"
                       aria-label={`Retomar venta ${saleNumber(draft)}`} onClick={() => onResume(draft.id)}>
                       <span>
                         <strong>{saleNumber(draft)}{draft.id === activeId && <span className="web-home-current">Actual</span>}</strong>

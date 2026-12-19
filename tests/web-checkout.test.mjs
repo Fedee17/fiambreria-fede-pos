@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  checkoutRequest, exactScanProduct, formatMoney, matchProducts, parseVariableAmount, scanProduct, stepTicketQuantity, ticketItem, ticketSubtotal,
+  checkoutRequest, exactScanProduct, formatMoney, matchProducts, heavyWeight, missingWeight, nextWeighingText, parseVariableAmount, scaleTicketQuantity, scanProduct, stepTicketQuantity, ticketItem, ticketSubtotal,
 } from "../src/web/checkoutModel.js";
 import { buildCombinedPaymentPlan, buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
 import { catalogDraft, catalogPayload, productCategoryOptions } from "../src/web/catalogModel.js";
@@ -84,6 +84,38 @@ test("Caja calcula unidad y peso con half-up y detecta stock insuficiente", () =
   assert.equal(half.insufficient, false);
   assert.throws(() => ticketItem(unit, "0,500"), /entera/);
   assert.throws(() => ticketItem(weight, "0,0001"), /tres decimales/);
+});
+
+test("la segunda pesada a mano del mismo fiambre se suma a la primera", () => {
+  assert.equal(nextWeighingText(weight, "0,3"), "0,300+");
+  assert.equal(nextWeighingText(weight, "0,300+0,250"), "0,550+");
+  assert.equal(nextWeighingText(weight, ""), "");
+  assert.equal(nextWeighingText(weight, "0,300+"), "0,300+");
+  assert.equal(missingWeight("0,300+"), true);
+  assert.equal(missingWeight("0,300+0,250"), false);
+  assert.equal(ticketItem(weight, "0,300+0,250").milli, 550);
+  assert.equal(ticketItem(weight, "0,300+0,250").subtotal, ticketItem(weight, "0,550").subtotal);
+  assert.throws(() => ticketItem(weight, "0,300+"), /cantidad/);
+  assert.throws(() => ticketItem(weight, "0,300+0"), /mayor que cero/);
+  assert.throws(() => ticketItem(unit, "1+1"), /cantidad/);
+  const dear = { ...weight, price_cents: 1000000 };
+  assert.equal(scaleTicketQuantity(dear, "0,100", 100000, "0,300+0,250"), "0,650");
+});
+
+test("un peso cargado en gramos se avisa y ofrece el valor en kilos", () => {
+  assert.deepEqual(heavyWeight("300"), { suggestion: "0,300" });
+  assert.deepEqual(heavyWeight("1200"), { suggestion: "1,200" });
+  assert.deepEqual(heavyWeight("0,300+250"), { suggestion: "0,300+0,250" });
+  assert.deepEqual(heavyWeight("25"), { suggestion: null });
+  assert.equal(heavyWeight("8,500"), null);
+  assert.equal(heavyWeight("0,300"), null);
+});
+
+test("una cantidad o un total fuera de rango se explica en español", () => {
+  assert.throws(() => ticketItem(unit, "7790000000011"), /^Error: La cantidad es demasiado grande\.$/);
+  assert.throws(() => ticketItem(weight, "99999999999999999"), /^Error: La cantidad es demasiado grande\.$/);
+  const huge = { subtotal: Number.MAX_SAFE_INTEGER };
+  assert.throws(() => ticketSubtotal([huge, huge]), /^Error: El total es demasiado grande\.$/);
 });
 
 test("el payload combinado lleva partes base y stock confirmado, con vuelto solo en efectivo simple", () => {
