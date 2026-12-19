@@ -23,7 +23,7 @@ export const rejectedMessage =
 
 export function usePendingOperation({
   key, send, messages, uncertainMessage, onSuccess, onRejected,
-  storage = () => sessionStorage, signal, beforeClear, isRejection = serverRejected,
+  storage = () => sessionStorage, signal, beforeClear, setAside, isRejection = serverRejected,
 }) {
   const [pending, setPending] = useState(() => loadPending(key, storage));
   const [busy, setBusy] = useState(false);
@@ -64,8 +64,11 @@ export function usePendingOperation({
       beforeClear?.(request);
       clearPending();
       onSuccess(data, request);
-    } catch {
-      setError(uncertainMessage);
+    } catch (failure) {
+      if (signal?.aborted) return;
+      // Someone else may take charge of the uncertain request and keep retrying it.
+      if (setAside?.(request, failure)) clearPending();
+      else setError(uncertainMessage);
     } finally {
       inFlight.current = false;
       setBusy(false);

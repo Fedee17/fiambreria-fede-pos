@@ -17,7 +17,7 @@ La entrada web está en `/caja/`. El inicio de sesión usa Supabase Auth y el ac
 3. Configurá `VITE_POS_SUPABASE_URL` y `VITE_POS_SUPABASE_KEY` en `.env.local` con la URL y la clave **publicable** de `supabase status`.
 4. Ejecutá `npm ci` y `npm run dev -- --host 127.0.0.1 --port 5177 --strictPort`. Abrí <http://127.0.0.1:5177/caja/> e iniciá sesión con la cuenta de prueba.
 
-En Caja, las confirmaciones inciertas se guardan antes del envío y se recuperan al reabrir el mismo navegador, con el mismo perfil, dirección y cuenta. Elegí **Reintentar confirmación** para enviar la solicitud original. Si Supabase ya registró el cobro, devuelve el mismo recibo. Borrar los datos del sitio elimina esta recuperación local. Compras y Stock siguen conservando sus confirmaciones pendientes en la pestaña.
+En Caja, cada cobro se guarda en el navegador antes del envío. Si el servidor no responde en 5 segundos, la venta se cierra en el mostrador, queda en la lista de ventas por registrar de esa PC y se reenvía sola, en orden y con la misma solicitud, hasta que la base la registra. Si la base ya la tenía, devuelve el mismo recibo. Estas ventas se registran con la hora y el precio del cobro (`p_sold_at`), y `pos_private.sales.registered_at` guarda cuándo llegaron. Caja abre sin conexión con el último catálogo y la sesión guardados en ese navegador (`caja/sw.js`, generado al compilar). Borrar los datos del sitio elimina las ventas que falten registrar. Compras y Stock siguen conservando sus confirmaciones pendientes en la pestaña y necesitan conexión.
 
 ## Inicio
 

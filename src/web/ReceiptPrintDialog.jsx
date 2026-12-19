@@ -13,7 +13,7 @@ function PrintedReceipt({ sale, realSale }) {
       <header>
         <strong>Fiambrería Fede</strong>
         <p>{realSale ? "Ticket no fiscal" : "Ticket no fiscal de prueba"}</p>
-        <p>{saleNumber({ number: sale.sale_number })} · {businessDateTime.format(new Date(sale.created_at))}</p>
+        <p>{sale.sale_number && <>{saleNumber({ number: sale.sale_number })} · </>}{businessDateTime.format(new Date(sale.created_at))}</p>
       </header>
       <ul>
         {sale.items.map((item, index) => (
@@ -43,7 +43,7 @@ export function ReceiptPrintDialog({ client, receipt, onClose }) {
   const dialog = useRef(null);
   const autoPrint = useRef(false);
   const titleId = useId();
-  const [sale, setSale] = useState(null);
+  const [sale, setSale] = useState(receipt.sale ?? null);
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState(false);
 
@@ -54,6 +54,7 @@ export function ReceiptPrintDialog({ client, receipt, onClose }) {
   }, []);
 
   useEffect(() => {
+    if (receipt.sale) return;
     const controller = new AbortController();
     async function load() {
       try {
@@ -68,7 +69,7 @@ export function ReceiptPrintDialog({ client, receipt, onClose }) {
     }
     void load();
     return () => controller.abort();
-  }, [attempt, client, receipt.id, receipt.real_sale]);
+  }, [attempt, client, receipt.id, receipt.real_sale, receipt.sale]);
 
   useEffect(() => {
     if (!sale || autoPrint.current) return;

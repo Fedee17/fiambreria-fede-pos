@@ -24,6 +24,8 @@ export async function collectProducts(loadPage, pageSize = 200, parallelPages = 
 // A confirmation with no answer stops waiting and stays pending: retrying sends the same
 // request id, so the database never registers it twice.
 const confirmTimeoutMs = 15000;
+// At the counter the customer is waiting, and a sale with no answer is kept and sent again.
+const saleTimeoutMs = 5000;
 
 export function withDeadline(query, ms = confirmTimeoutMs) {
   const signal = AbortSignal.timeout(ms);
@@ -47,7 +49,7 @@ export function confirmTestSale(client, request) {
 }
 
 export function confirmRealSale(client, request) {
-  return withDeadline(client.rpc("pos_checkout_real_sale", request));
+  return withDeadline(client.rpc("pos_checkout_real_sale", request), saleTimeoutMs);
 }
 
 export function confirmRealReceipt(client, { p_request_id, p_form }) {

@@ -530,6 +530,57 @@ test("Productos crea un importe variable real, Caja lo lista y lo cobra sin prec
   assert.equal(back.price_cents, 30000);
 });
 
+test("una venta cobrada sin conexión se registra una sola vez, al precio cobrado y con su hora", async (t) => {
+  const db = await openDatabase(t);
+  const real = crypto.randomUUID();
+  await db.query(`insert into public.pos_products (id, code, name, unit_type, price_cents, stock_milli, is_test, active)
+    values ($1, 'TEST-SIN-CONEXION', 'TEST-Queso', 'unit', 10000, 1000, false, true)`, [real]);
+  const sell = (id, rows, subtotal, soldAt) => asUser(db, clerk, (tx) => tx.query(
+    `select public.pos_checkout_real_sale(p_request_id => $1, p_items => $2, p_subtotal_cents => $3, p_first_method => 'cash',
+      p_second_method => null, p_first_base_cents => null, p_cash_received_cents => null, p_reference => null,
+      p_owner_slot => 2::smallint, p_sold_at => $4) as receipt`,
+    [id, JSON.stringify(rows), subtotal, soldAt])).then(({ rows: [{ receipt }] }) => receipt);
+  const saved = async (id) => (await db.query("select * from pos_private.sales where request_id = $1", [id])).rows[0];
+  const stock = async () => (await db.query("select stock_milli::int as stock from public.pos_products where id = $1", [real])).rows[0].stock;
+  const hourAgo = new Date(Date.now() - 3600000);
+
+  // The answer to the first attempt was lost: the resend with the charge time returns the same sale.
+  const lost = crypto.randomUUID();
+  const first = await sell(lost, [item(real, 1000, 10000)], 10000, null);
+  assert.deepEqual(await sell(lost, [item(real, 1000, 10000)], 10000, hourAgo), first);
+  assert.equal((await saved(lost)).registered_at, null);
+  assert.equal(await stock(), 0);
+
+  await db.query("update public.pos_products set price_cents = 20000, active = false where id = $1", [real]);
+  const offline = crypto.randomUUID();
+  await assert.rejects(sell(offline, [item(real, 2000, 10000)], 20000, null), { code: "22023" });
+  const receipt = await sell(offline, [item(real, 2000, 10000)], 20000, hourAgo);
+  assert.equal(receipt.total_cents, 20000);
+  assert.deepEqual(await sell(offline, [item(real, 2000, 10000)], 20000, hourAgo), receipt);
+  const sale = await saved(offline);
+  assert.equal(sale.created_at.getTime(), hourAgo.getTime());
+  assert.ok(sale.registered_at > sale.created_at);
+  assert.equal(sale.owner_slot, 2);
+  assert.equal(await stock(), -2000);
+  await assert.rejects(sell(offline, [item(real, 1000, 10000)], 10000, hourAgo), { code: "23505" });
+  await assert.rejects(sell(crypto.randomUUID(), [item(real, 1000, 10000)], 9900, hourAgo), { code: "P1001" });
+  await assert.rejects(sell(crypto.randomUUID(), [item(real, 1000, 0)], 100, hourAgo), { code: "22023" });
+
+  // A wrong PC clock does not date the sale.
+  for (const wrong of [new Date(Date.now() + 86400000), new Date("2009-01-01")]) {
+    const id = crypto.randomUUID();
+    await sell(id, [item(real, 1000, 10000)], 10000, wrong);
+    assert.ok(Math.abs(Date.now() - (await saved(id)).created_at.getTime()) < 60000);
+  }
+
+  // With connection the usual checks stay.
+  await db.query("update public.pos_products set active = true where id = $1", [real]);
+  await assert.rejects(sell(crypto.randomUUID(), [item(real, 1000, 10000)], 10000, null), { code: "P1001" });
+  await assert.rejects(sell(crypto.randomUUID(), [item(real, 1000, 20000)], 20000, null), { code: "P1002" });
+  await assert.rejects(asUser(db, stranger, (tx) => tx.query(
+    "select public.pos_checkout_real_sale($1, '[]', 1, 'cash', null, null, null, null, 1::smallint, now())", [crypto.randomUUID()])), { code: "42501" });
+});
+
 test("la referencia de venta se valida, se guarda con el cobro y se conserva en reintentos", async (t) => {
   const db = await openDatabase(t);
   const id = crypto.randomUUID();

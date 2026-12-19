@@ -2,6 +2,8 @@ export function cashierKeys(url, userId) {
   return {
     sales: `pos-test-open-sales:${url}:${userId}`,
     checkout: `pos-test-checkout:${url}:${userId}`,
+    offlineSales: `pos-offline-sales:${url}:${userId}`,
+    catalog: `pos-catalog:${url}:${userId}`,
   };
 }
 
