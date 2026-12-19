@@ -362,13 +362,13 @@ test("Compras reconoce un proveedor nuevo con la misma regla que la base", async
 test("Un producto creado desde Compras, sin código interno visible, entra en la misma recepción", async (t) => {
   const db = await openDatabase(t);
   const id = crypto.randomUUID();
-  // The sheet hides the internal code and sends the product's own id, which is unique.
+  // The sheet sends a placeholder code; the database assigns the next free number.
   const created = await saveProduct(db, id, null, {
     code: id, name: "TEST-Mortadela nueva", barcode: "7790000000123", category: null, unit_type: "kg", scale_plu: null,
     price_cents: 0, active: false, last_purchase_cost_micros: null, gain_basis_points: 4000, stock_min_milli: 0,
     usual_supplier: "TEST-Proveedor nuevo",
   });
-  assert.equal(created.code, id);
+  assert.equal(created.code, "1");
   const receipt = await receive(db, "00000000-0000-4000-8000-000000000151", baseForm({
     supplier: "TEST-Proveedor nuevo", declared_total_cents: null, initialize_stock: false,
     items: [{ product_id: id, quantity_milli: 2500, invoice_cost_micros: 1000000000, discount_cents: 0, gain_basis_points: 4000, initialize_stock: true }],
@@ -444,4 +444,58 @@ test("Proveedores lista los proveedores reales y guarda su ficha", async (t) => 
   assert.equal((await saveProduct(db, cheese, draft.revision, draft.form)).usual_supplier, "TEST-Lácteos Nuevos");
   [rim] = (await suppliers(db, "lacteos"));
   assert.equal(rim.product_count, 1);
+});
+
+test("Un producto nuevo recibe el próximo código interno libre", async (t) => {
+  const db = await openDatabase(t);
+  await db.exec("update public.pos_products set code = '0007' where id = '" + ham + "'");
+  const { form } = await productForm(db, cheese, { barcode: null, name: "TEST-Alta automática" });
+  const first = crypto.randomUUID();
+  assert.equal((await saveProduct(db, first, null, { ...form, code: first })).code, "8");
+  // Retrying the same creation keeps its code; the next product takes the following number.
+  assert.equal((await saveProduct(db, first, null, { ...form, code: first })).code, "8");
+  const second = crypto.randomUUID();
+  assert.equal((await saveProduct(db, second, null, { ...form, code: second })).code, "9");
+  // Editing keeps the assigned code.
+  const edited = await productForm(db, second, { name: "TEST-Alta editada" });
+  assert.equal((await saveProduct(db, second, edited.revision, edited.form)).code, "9");
+});
+
+test("Cualquier usuario de Caja ajusta el stock con un motivo", async (t) => {
+  const db = await openDatabase(t);
+  const adjust = (request, product, type, quantity, user = clerk) =>
+    asUser(db, user, "select public.pos_adjust_real_stock($1, $2, $3, $4) as r", [request, product, type, quantity])
+      .then(({ rows: [{ r }] }) => r);
+  const breakage = crypto.randomUUID();
+  assert.equal((await adjust(breakage, cheese, "breakage", 1000)).stock_milli, 1000);
+  assert.equal((await adjust(breakage, cheese, "breakage", 1000)).stock_milli, 1000);
+  await assert.rejects(adjust(breakage, cheese, "waste", 1000), { code: "23505" });
+  assert.equal((await adjust(crypto.randomUUID(), cheese, "customer_return", 2000, manager)).stock_milli, 3000);
+  // A recount sets the counted stock; counting the same stock changes nothing.
+  assert.equal((await adjust(crypto.randomUUID(), cheese, "count", 7000)).stock_milli, 7000);
+  assert.equal((await adjust(crypto.randomUUID(), cheese, "count", 7000)).id, null);
+  assert.equal((await product(db, cheese)).stock_milli, 7000);
+  const { rows } = await db.query(
+    "select adjustment_type, quantity_milli::int as q, before_milli::int as b, after_milli::int as a, reason from pos_private.stock_adjustments order by created_at, before_milli desc");
+  assert.deepEqual(rows.map(({ reason, q }) => [reason, q]), [["Rotura", -1000], ["Devolución de cliente", 2000], ["Recuento", 4000]]);
+  const detail = (await asUser(db, manager, "select public.pos_real_stock_detail($1, 0) as d", [cheese])).rows[0].d;
+  assert.equal(detail.movements.filter(({ kind }) => kind === "adjustment")[0].reference, "Recuento");
+
+  await assert.rejects(adjust(crypto.randomUUID(), cheese, "breakage", 500), { code: "22023" });
+  await assert.rejects(adjust(crypto.randomUUID(), cheese, "breakage", 0), { code: "22023" });
+  await assert.rejects(adjust(crypto.randomUUID(), cheese, "robo", 1000), { code: "22023" });
+  await assert.rejects(adjust(crypto.randomUUID(), ham, "waste", 1000), { code: "P1201" });
+  await assert.rejects(asUser(db, clerk, "select pos_private.next_real_product_code()"), { code: "42501" });
+});
+
+test("Los productos que tenían su id como código reciben un número", async (t) => {
+  const placeholder = "00000000-0000-4000-8000-000000000171";
+  const db = await openDatabase(t, async (db, filename) => {
+    if (filename !== "20261223120000_pos_product_codes_and_stock_adjustments.sql") return;
+    await db.exec(`insert into public.pos_products (id, code, name, unit_type, price_cents, is_test) values
+      ('${placeholder}', '${placeholder}', 'TEST-Sin número', 'unit', 0, false),
+      ('00000000-0000-4000-8000-000000000172', '0012', 'TEST-Con código', 'unit', 0, false)`);
+  });
+  const { rows } = await db.query("select code from public.pos_products where id = $1", [placeholder]);
+  assert.equal(rows[0].code, "13");
 });

@@ -61,6 +61,14 @@ export async function findRealProductByBarcode(client, barcode, signal) {
   return data;
 }
 
+export async function adjustRealStock(client, requestId, productId, type, quantityMilli) {
+  const { data, error } = await client.rpc("pos_adjust_real_stock", {
+    p_request_id: requestId, p_product_id: productId, p_type: type, p_quantity_milli: quantityMilli,
+  });
+  if (error) throw error;
+  return data;
+}
+
 export async function getRealStockDetail(client, id, offset, signal) {
   const { data, error } = await client.rpc("pos_real_stock_detail", { p_id: id, p_offset: offset }).abortSignal(signal);
   if (error) throw error;

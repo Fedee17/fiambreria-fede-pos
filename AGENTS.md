@@ -47,7 +47,7 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - En el modal de cobro web, mostrá el total una sola vez. En efectivo simple, precargá el importe exacto y alineá el dinero recibido editable con el vuelto.
 - En la Caja web, el lector debe cargar productos al ticket sin exigir foco en el buscador. La venta actual se identifica por su número y no incluye un campo de referencia.
 - En la Caja web, el buscador despliega el catálogo al recibir foco y filtra mientras se escribe. El desplegable se cierra al elegir un producto, pulsar Escape o salir del buscador, sin mover el ticket.
-- En Productos web, Rubro se elige de un desplegable con opciones iniciales y rubros del catálogo. El código interno lo elige el operador y conserva los ceros a la izquierda. En el piloto, la base identifica los productos de prueba por separado.
+- En Productos web, Rubro se elige de un desplegable con opciones iniciales y rubros del catálogo. El código interno lo asigna el sistema (el próximo número libre) y se muestra sin edición en la ficha. Un producto nuevo queda activo por defecto y, al guardarlo, se vuelve a la lista sin aviso intermedio. En el piloto, la base identifica los productos de prueba por separado.
 - En Productos web, los artículos por kilo pueden tener un PLU de balanza opcional y único. El PLU se guarda con cinco dígitos y se edita de forma independiente del código interno.
 - En Productos web, la Unidad de venta (junto al nombre) ofrece Por unidad, Por kilo e Importe variable. Un artículo de Importe variable no tiene precio, costo ni stock; activo, aparece en Caja real.
 - Los dueños comparten una sola PC con Windows 11. En la app y en Caja web comparten una sesión de Caja. Cambiar de dueño o de venta abierta debe requerir un solo clic, sin PIN ni autenticación adicional.
@@ -57,6 +57,7 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - En Caja web, mientras la facturación electrónica no esté habilitada, «Facturar» se muestra deshabilitado con la marca «Pendiente». Los dos botones siguen visibles.
 - En Caja web, el stock insuficiente se muestra como aviso y no exige confirmación. La base sigue rechazando el cobro si la existencia cambió desde que se mostró el aviso.
 - En Recepción de mercadería web, «Registrar recepción» registra en un solo paso; cada renglón muestra el precio nuevo de Caja mientras se carga. El tipo de comprobante por defecto es Factura. Cada recepción lleva un solo número de comprobante.
+- En Stock web, cualquier usuario puede ajustar la existencia de un producto que controla stock eligiendo un motivo habitual: Recuento (se ingresa el stock contado), Vencimiento o merma, Rotura, Consumo propio, Devolución a proveedor, Devolución de cliente y Corrección (suma o resta).
 - Si Caja web está abierta en otra pestaña, «Usar Caja acá» la toma con un clic; la otra pestaña se detiene y ofrece el mismo botón.
 
 ## 3. Stack y arquitectura
@@ -161,7 +162,7 @@ Después de calcular el pago, la elección entre los dos botones de facturación
 ### Botón 2
 
 - Pertenece al usuario y está fuera del alcance normal de Codex.
-- En Caja web, el botón 2 se llama «Venta sin factura electrónica». No tiene ninguna conexión con ARCA/AFIP: confirma la venta y da la opción de imprimir un ticket común o no. Ofrece «Confirmar venta sin imprimir» y «Confirmar e imprimir». Ambas opciones confirman la venta con sus pagos y descuentan el stock controlado en la misma transacción. «Confirmar venta sin imprimir» abre una venta nueva. «Confirmar e imprimir» prepara el ticket no fiscal de la venta confirmada y abre el diálogo de impresión del navegador. Cancelar la impresión no revierte ni repite la venta.
+- En Caja web, el botón 2 se llama «Venta sin factura electrónica». No tiene ninguna conexión con ARCA/AFIP: confirma la venta y da la opción de imprimir un ticket común o no. Ofrece «Confirmar venta sin imprimir» y «Confirmar e imprimir». Ambas opciones confirman la venta con sus pagos y descuentan el stock controlado en la misma transacción. «Confirmar venta sin imprimir» abre una venta nueva. «Confirmar e imprimir» prepara el ticket no fiscal de la venta confirmada y abre el diálogo de impresión del navegador. Cancelar la impresión no revierte ni repite la venta. Ninguna de las dos opciones aparece destacada ni preseleccionada.
 - No modificar su callback, comportamiento, texto, destino ni pruebas baseline en escritorio.
 - Si un cambio compartido pudiera afectarlo, demostrá mediante diff y tests que permanece idéntico.
 - Solo tocarlo cuando el usuario lo pida expresamente.
