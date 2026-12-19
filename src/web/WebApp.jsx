@@ -6,6 +6,7 @@ import { NewRealProduct, RealProducts } from "./RealProducts.jsx";
 import { RealReceipts } from "./RealReceipts.jsx";
 import { RealSuppliers } from "./RealSuppliers.jsx";
 import { StockLookup } from "./StockLookup.jsx";
+import { serverRejected } from "./usePendingOperation.js";
 import logo from "./fiambreria-fede-logo.png";
 
 function SignIn({ client }) {
@@ -100,15 +101,20 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
 
   useEffect(() => {
     const controller = new AbortController();
-    void (async () => {
-      try {
-        const { data } = await client.rpc("pos_can_manage").abortSignal(controller.signal);
-        if (!controller.signal.aborted) setCanManage(data === true);
-      } catch {
-        if (!controller.signal.aborted) setCanManage(false);
-      }
-    })();
-    return () => controller.abort();
+    let retry;
+    async function check() {
+      const { data, error } = await client.rpc("pos_can_manage").abortSignal(controller.signal)
+        .then((result) => result, (failure) => ({ error: failure }));
+      if (controller.signal.aborted) return;
+      setCanManage(data === true);
+      // Opened without connection: the other modules appear when it comes back.
+      if (error && (!serverRejected(error) || error.code === "42501")) retry = setTimeout(check, 10000);
+    }
+    void check();
+    return () => {
+      controller.abort();
+      clearTimeout(retry);
+    };
   }, [client]);
 
   const showBackups = driveEnabled && canManage;
@@ -147,12 +153,23 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
   );
 }
 
+// Without connection an expired session cannot be renewed, but it stays saved until it is closed or
+// the server refuses it: Caja opens with it and renews it when the connection is back.
+function savedSession(client) {
+  try {
+    const session = JSON.parse(localStorage.getItem(client.auth.storageKey));
+    return session?.user?.id && session.refresh_token ? session : null;
+  } catch {
+    return null;
+  }
+}
+
 export function WebApp({ client, driveEnabled = false, driveCallback = null, simulateFiscalSale }) {
-  const [session, setSession] = useState(undefined);
+  const [session, setSession] = useState(() => (client && savedSession(client)) ?? undefined);
 
   useEffect(() => {
     if (!client) return;
-    const { data } = client.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession));
+    const { data } = client.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession ?? savedSession(client)));
     return () => data.subscription.unsubscribe();
   }, [client]);
 

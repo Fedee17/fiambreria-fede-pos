@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { CashRegister, Clock } from "@phosphor-icons/react";
 import { OwnerSwitch } from "../OwnerSwitch.jsx";
 import { cashierOwners } from "../data/cashierOwners.js";
@@ -11,10 +11,14 @@ import { ReceiptPrintDialog } from "./ReceiptPrintDialog.jsx";
 import { SaleTicket } from "./SaleTicket.jsx";
 import { defaultPaymentDraft, PaymentModal } from "../PaymentModal.jsx";
 import {
-  checkoutRequest, formatMoney, formatQuantity, heavyWeight, missingWeight, nextWeighingText, scaleTicketQuantity, ticketItem, ticketSubtotal,
+  businessDateTime, checkoutRequest, formatMoney, formatQuantity, heavyWeight, missingWeight, nextWeighingText, scaleTicketQuantity, ticketItem, ticketSubtotal,
 } from "./checkoutModel.js";
+import { chargedSale, discountQueued } from "./offlineSales.js";
+import { readCatalog, saveCatalog } from "./catalogCache.js";
 import { getProducts } from "./supabase.js";
 import { useCheckout } from "./useCheckout.js";
+import { useOfflineSales } from "./useOfflineSales.js";
+import { serverRejected } from "./usePendingOperation.js";
 import { createDraft, finishSale, hasContent, resumeSale, saleNumber, startNextSale, switchSaleOwner } from "./openSales.js";
 import { useOpenSales } from "./useOpenSales.js";
 
@@ -54,6 +58,25 @@ function HeavyWarning({ lines, onUse }) {
   );
 }
 
+function OfflineNotice({ offline, waiting, rejected, onRetry }) {
+  const count = waiting.length;
+  return <>
+    {(offline || count > 0) && <p className="web-warning cashier-offline" role="status">
+      {[offline && "Sin conexión", count > 0 && `${count} ${count === 1 ? "venta" : "ventas"} por registrar`].filter(Boolean).join(" · ")}
+    </p>}
+    {rejected.length > 0 && <div className="web-error cashier-offline" role="alert">
+      <strong>No se pudo registrar:</strong>
+      <ul>{rejected.map(({ request, sale }) => <li key={request.p_request_id}>
+        {businessDateTime.format(new Date(request.p_sold_at))} · {formatMoney(sale?.total_cents ?? request.p_subtotal_cents)}
+        {sale && <> · {sale.items.map(({ name }) => name).join(", ")}</>}
+      </li>)}</ul>
+      <button type="button" className="web-quiet" onClick={onRetry}>Reintentar</button>
+    </div>}
+  </>;
+}
+
+const catalogTimeoutMs = 60000;
+
 export function Cashier({ client, keys, signal, visible, homeVisible, canManage, onOpenCashier, onOpenStock, simulateFiscalSale }) {
   const [catalog, setCatalog] = useState({ products: [], loading: true, error: "" });
   const sales = useOpenSales(keys.sales);
@@ -75,29 +98,52 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const payButton = useRef(null);
   const catalogRequest = useRef(null);
   const catalogLoaded = useRef(false);
+  const refreshing = useRef(false);
   const previousDraft = useRef(sales.active.id);
   const focusOnReturn = useRef(false);
+
+  const offlineSales = useOfflineSales(client, {
+    key: keys.offlineSales,
+    signal,
+    onRegistered: () => refresh({ background: true }),
+    onReconnect: () => { if (!refreshing.current) void refresh({ background: catalogLoaded.current }); },
+  });
+  const { setOffline } = offlineSales;
 
   const refresh = useCallback(async ({ background = false } = {}) => {
     catalogRequest.current?.abort();
     const controller = new AbortController();
     catalogRequest.current = controller;
+    refreshing.current = true;
     setCatalog((previous) => ({ ...previous, loading: !background, updating: background, error: "", updateError: "" }));
     try {
-      const products = await getProducts(client, controller.signal);
+      // The catalog of the last visit is ready at once, with or without connection.
+      const saved = catalogLoaded.current ? null : await readCatalog(keys.catalog);
+      if (saved && !controller.signal.aborted) {
+        catalogLoaded.current = true;
+        setCatalog({ products: saved, loading: false, updating: true, error: "" });
+      }
+      const products = await getProducts(client, AbortSignal.any([controller.signal, AbortSignal.timeout(catalogTimeoutMs)]));
       if (!controller.signal.aborted) {
+        void saveCatalog(keys.catalog, products);
+        setOffline(false);
         catalogLoaded.current = true;
         setCatalog({ products, loading: false, error: "" });
       }
-    } catch {
-      if (!controller.signal.aborted) setCatalog((previous) => ({
+    } catch (failure) {
+      if (controller.signal.aborted) return;
+      const lost = !serverRejected(failure);
+      setOffline(lost);
+      setCatalog((previous) => ({
         ...previous, loading: false, updating: false,
-        // Without internet Caja keeps selling with the catalog it has; the server checks price and stock.
-        ...(background || catalogLoaded.current ? { updateError: "No se pudo actualizar el catálogo." }
+        // Caja keeps selling with the catalog it has; the notice above already says there is no connection.
+        ...(background || catalogLoaded.current ? { updateError: lost ? "" : "No se pudo actualizar el catálogo." }
           : { error: "No se pudo cargar el catálogo." }),
       }));
+    } finally {
+      if (catalogRequest.current === controller) refreshing.current = false;
     }
-  }, [client]);
+  }, [client, keys.catalog, setOffline]);
 
   useEffect(() => {
     if (!visible) return;
@@ -105,22 +151,42 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     return () => catalogRequest.current?.abort();
   }, [refresh, visible]);
 
+  function closeDraft(id) {
+    if (!drafts.some((draft) => draft.id === id)) return;
+    const saved = sales.change((state) => finishSale(
+      state, id, createDraft(undefined, state.nextNumber, state.active.ownerSlot),
+    ));
+    if (!saved) throw new Error();
+  }
+
+  function showReceipt(result, printTicket) {
+    setReceipt(result);
+    if (printTicket === true) setTicketToPrint(result);
+    setPaymentDraft(defaultPaymentDraft);
+    setQuantityFocus(null);
+  }
+
   const checkout = useCheckout(client, {
     key: keys.checkout,
     signal,
     simulateFiscalSale,
-    beforeClear: (request) => {
-      if (!drafts.some(({ id }) => id === request.p_request_id)) return;
-      const saved = sales.change((state) => finishSale(
-        state, request.p_request_id, createDraft(undefined, state.nextNumber, state.active.ownerSlot),
-      ));
-      if (!saved) throw new Error();
+    offline: offlineSales.offline || offlineSales.waiting.length > 0,
+    beforeClear: (request) => closeDraft(request.p_request_id),
+    // No answer: the sale is closed at the counter and sent again, with the same id, until it is registered.
+    setAside: ({ printTicket, realSale, soldAt, sale, ...request }, failure) => {
+      if (!realSale) return false;
+      try {
+        offlineSales.add({ request: { ...request, p_sold_at: soldAt ?? new Date().toISOString() }, sale });
+        closeDraft(request.p_request_id);
+      } catch {
+        return false;
+      }
+      setOffline(!serverRejected(failure));
+      if (sale) showReceipt({ total_cents: sale.total_cents, change_cents: sale.change_cents, real_sale: true, sale }, printTicket);
+      return true;
     },
     onSuccess: (result, request) => {
-      setReceipt(result);
-      if (request.printTicket === true) setTicketToPrint(result);
-      setPaymentDraft(defaultPaymentDraft);
-      setQuantityFocus(null);
+      showReceipt(result, request.printTicket);
       // In the background, so the search stays ready for the next customer.
       void refresh({ background: true });
     },
@@ -133,6 +199,17 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       void refresh();
     },
   });
+  // Closed while a sale was being confirmed or set aside: finish what was left halfway.
+  const resume = useRef(() => {
+    try {
+      for (const { request } of offlineSales.queue) closeDraft(request.p_request_id);
+    } catch {
+      return;
+    }
+    if (checkout.pending?.realSale) void checkout.submit(checkout.pending);
+  });
+  useEffect(() => resume.current(), []);
+
   // Only the sale being confirmed is locked; the next customers can be served meanwhile.
   const pendingId = checkout.pending?.p_request_id;
   const pendingSale = drafts.find(({ id }) => id === pendingId);
@@ -148,9 +225,10 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     }
   }, [sales.active.id, ownerSlot, visible, locked, checkoutDialogOpen]);
 
-  const products = new Map(catalog.products.map((product) => [product.id, product]));
+  const catalogProducts = useMemo(() => discountQueued(catalog.products, offlineSales.queue), [catalog.products, offlineSales.queue]);
+  const products = new Map(catalogProducts.map((product) => [product.id, product]));
   const realCatalog = true;
-  const searchProducts = catalog.products.filter(({ real }) => (real === true) === realCatalog);
+  const searchProducts = catalogProducts.filter(({ real }) => (real === true) === realCatalog);
   const lines = rows.map((row) => describeItem(row, products));
   const items = lines.flatMap(({ item }) => item ? [item] : []);
   const shortages = items.filter((item) => item.insufficient);
@@ -299,7 +377,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
 
   const ready = subtotal > 0 && items.every(({ product }) => (product.real === true) === realCatalog)
     && !catalog.loading
-    && !catalog.error && !checkout.storageError && !sales.error && !checkout.pending && !checkout.busy;
+    && !catalog.error && !checkout.storageError && !offlineSales.error && !sales.error && !checkout.pending && !checkout.busy;
 
   function requestPayment() {
     if (ready) {
@@ -330,7 +408,10 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     if (!fiscalPayment || !ready || fiscalPayment.subtotalCents !== subtotal || (realCatalog && options.fiscalType != null)) return;
     const request = checkoutRequest(sales.active.id, items, fiscalPayment, true, reference, ownerSlot);
     setFiscalPayment(null);
-    void checkout.submit({ ...request, ...options, ...(realCatalog && { realSale: true }) });
+    const soldAt = new Date().toISOString();
+    void checkout.submit({
+      ...request, ...options, ...(realCatalog && { realSale: true, soldAt, sale: chargedSale(items, fiscalPayment, soldAt) }),
+    });
   }
 
   return (
@@ -345,8 +426,10 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
               onClick={() => switchSale((state) => switchSaleOwner(state, slot))} />
           ))}
         </div>
-        <button className="web-quiet" onClick={signOut} disabled={!!checkout.pending || checkout.busy}>Cerrar sesión</button>
+        <button className="web-quiet" onClick={signOut}
+          disabled={!!checkout.pending || checkout.busy || offlineSales.offline || offlineSales.queue.length > 0}>Cerrar sesión</button>
       </header>
+      <OfflineNotice {...offlineSales} onRetry={offlineSales.retryRejected} />
       {authError && <p className="web-error" role="alert">{authError}</p>}
       <div className="web-cashier">
         <div className="web-sale">
@@ -359,14 +442,14 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
         </div>
         <section className="web-card cashier-totals" aria-labelledby="checkout-title">
           <h2 id="checkout-title" ref={checkoutHeading} tabIndex={-1}>Total de la venta</h2>
-          {checkout.storageError && <p className="web-error" role="alert">
+          {(checkout.storageError || offlineSales.error) && <p className="web-error" role="alert">
             No se puede recuperar el estado de Caja en este navegador. Verificá la sesión antes de cobrar.
           </p>}
           {checkout.error && <p className="web-error" role="alert">{checkout.error}</p>}
           {receipt && <div className="web-success" role="status">
             <strong>{receipt.invoice
               ? `Factura ${receipt.invoice.type === 1 ? "A" : "B"} simulada · N.º ${receipt.invoice.number}`
-              : receipt.real_sale ? "Venta registrada" : "Venta de prueba registrada"}</strong>
+              : receipt.sale ? "Venta cobrada" : receipt.real_sale ? "Venta registrada" : "Venta de prueba registrada"}</strong>
             <span>Total {formatMoney(receipt.total_cents)}{receipt.change_cents != null
               ? ` · Vuelto ${formatMoney(receipt.change_cents)}` : ""}</span>
           </div>}

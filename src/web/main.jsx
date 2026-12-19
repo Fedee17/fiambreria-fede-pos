@@ -19,6 +19,13 @@ try {
   client = null;
 }
 
+// Keeps Caja available without connection; only the published build has the worker.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register(new URL("sw.js", document.baseURI)).catch(() => {});
+  // The sales not registered yet are kept in this browser: ask it not to clear them by itself.
+  void navigator.storage?.persist?.().catch(() => {});
+}
+
 createRoot(document.getElementById("root")).render(
   <React.StrictMode>
     <WebApp client={client} driveEnabled={driveEnabled} driveCallback={driveCallback} />

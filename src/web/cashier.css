@@ -293,3 +293,5 @@
 @media (min-width: 64rem) {
   .web-main-cashier { min-height: 100dvh; }
 }
+.cashier-offline { margin: .75rem var(--cashier-gutter); }
+.cashier-offline ul { margin: .375rem 0; padding-left: 1.125rem; }
