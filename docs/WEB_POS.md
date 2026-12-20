@@ -25,6 +25,14 @@ Elegí **Inicio** en la navegación para ver los borradores del navegador y las 
 
 Con permiso de gestión también ves los productos activos cuya existencia llegó al mínimo o quedó por debajo. **Ver Stock** abre las existencias y los movimientos.
 
+## Tablero
+
+Con permiso de gestión, **Tablero** muestra lo vendido, la cantidad de ventas, el promedio, la ganancia estimada y el valor del stock a costo. Los períodos son Hoy, 7 días, 30 días, Este mes y Fechas (hasta un año). Cada uno se compara con otro del mismo largo; si incluye el día de hoy, la comparación corta a la misma hora.
+
+**Para decidir hoy** no depende del período: productos que se acaban en menos de una semana según lo vendido en 28 días, productos con precio por debajo del último costo y mercadería con stock a costo que no se vendió ni se compró en 30 días. Cada producto abre su ficha en Stock.
+
+Los importes descuentan lo devuelto y lo restan del día de la venta original. Cada renglón lleva su parte del descuento o recargo de la venta. La ganancia usa el costo promedio guardado en cada renglón vendido; si hay renglones sin costo, se indica sobre qué parte de lo vendido se calculó. La consulta es `pos_real_dashboard`.
+
 ## Productos y Proveedores
 
 Una cuenta sintética de gestión se da de alta con `can_manage = true` en `pos_private.staff`. Este permiso habilita el catálogo con costos y el mantenimiento de productos y proveedores de prueba. Una cuenta de Caja conserva acceso al catálogo activo para vender.
@@ -48,6 +56,8 @@ En **Recepción de mercadería** de productos reales, cada renglón lleva la can
 Los importes se escriben con coma decimal y punto de miles: «12.345» es doce mil trescientos cuarenta y cinco pesos. En cantidades y costos, un punto ambiguo como «1.000» se rechaza y se pide escribir «1000» o «1,5».
 
 Usá **Guardar borrador** para retomar una compra incompleta desde la misma cuenta de gestión. Guardar solo conserva el formulario. Al confirmar se registra la compra y se cierra el borrador en una sola transacción. Si el borrador cambió en otra sesión, volvé a abrirlo para recuperar la última revisión.
+
+**Anular compra**, dentro de una recepción reciente, resta el stock que entró y devuelve costo, ganancia y precio a los valores anteriores, salvo los que se hayan cambiado después. El número de comprobante queda libre para volver a cargarlo. En las recepciones registradas antes de la migración `20261225120000` no se guardaban el último costo ni la ganancia anteriores: esos dos datos no se recuperan.
 
 ## Stock
 
@@ -78,6 +88,8 @@ La vista sigue la captura de Caja de escritorio aprobada para la web. El escáne
 En el pie de Caja, **Historial de ventas** muestra hasta 30 cobros de prueba de la cuenta activa, ordenados del más reciente al más antiguo. Buscá por referencia parcial, número de venta u operación exacta. Abrí un resultado para ver dueño, fecha, productos y pagos. El número que muestra el cobro confirmado lo asigna Supabase y se conserva en los reintentos. Cada borrador conserva su propio número mientras está abierto. El historial muestra «Sin dueño registrado» para ventas anteriores que no guardaron ese dato.
 
 La venta de Caja web queda registrada como operación de prueba. La facturación fiscal, la impresión y la activación comercial requieren una integración autorizada.
+
+En el historial, **Anular venta o productos** devuelve la venta entera o los productos y cantidades elegidos. El importe se reparte por medio de pago con el descuento o recargo original. La mercadería vuelve al stock; si está rota o vencida, se descarga después desde Stock con su motivo. El sistema registra la devolución: entregar el efectivo o devolver el cobro electrónico se hace aparte.
 
 ## Referencia funcional y de diseño
 

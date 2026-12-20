@@ -238,6 +238,8 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-history small { display: block; margin-top: .25rem; }
 .web-history details ul { padding: 0 0 .75rem 1rem; }
 .web-history details li + li { margin-top: .375rem; }
+.web-receipt-void { display: flex; flex-wrap: wrap; gap: .5rem; padding-bottom: .75rem; }
+.web-receipt-void .web-error { flex-basis: 100%; margin: 0; }
 .web-stock-select, .web-stock-values { margin-top: 1rem; }
 .web-movements li { display: flex; justify-content: space-between; align-items: start; gap: .75rem; padding-block: .625rem; }
 .web-movements li div { min-width: 0; overflow-wrap: anywhere; }

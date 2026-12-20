@@ -3,14 +3,19 @@ import { PAYMENT_METHOD_LABELS } from "../data/paymentLogic.js";
 import { ownerName } from "../data/cashierOwners.js";
 import { businessDateTime, formatMoney, formatQuantity } from "./checkoutModel.js";
 import { saleNumber } from "./openSales.js";
+import { pendingMilli, refundedCents, returnReasons, returnState } from "./returnModel.js";
+import { SaleReturn } from "./SaleReturn.jsx";
 import { getRealSaleHistory, getTestSaleHistory } from "./supabase.js";
 
+const stateLabels = { void: "Anulada", partial: "Devolución parcial" };
 
-export function SaleHistoryEntry({ sale }) {
+export function SaleHistoryEntry({ sale, children }) {
+  const state = returnState(sale);
   return (
     <details>
       <summary>
         <strong>{saleNumber({ number: sale.sale_number })} · {formatMoney(sale.total_cents)}</strong>
+        {state && <span className="web-badge">{stateLabels[state]}</span>}
         <small>{businessDateTime.format(new Date(sale.created_at))} · {ownerName(sale.owner_slot) || "—"}
           {sale.reference && <> · {sale.reference}</>}</small>
       </summary>
@@ -19,6 +24,8 @@ export function SaleHistoryEntry({ sale }) {
         {sale.items.map((item, index) => <li key={`${item.code}-${index}`}>
           <strong>{item.name}</strong>{item.unit_type !== "variable" && <> · {formatQuantity(item.quantity_milli)} {item.unit_type === "kg" ? "kg" : "u."}</>}
           <small>{item.unit_type !== "variable" && <>Precio {formatMoney(item.price_cents)} · </>}Importe {formatMoney(item.subtotal_cents)}</small>
+          {item.returned_milli > 0 && <small>{pendingMilli(item) === 0 ? "Devuelto"
+            : `Devuelto ${formatQuantity(item.returned_milli)} ${item.unit_type === "kg" ? "kg" : "u."}`}</small>}
         </li>)}
       </ul>
       <h3>Pagos</h3>
@@ -26,17 +33,28 @@ export function SaleHistoryEntry({ sale }) {
         {sale.payments.map((pay) => <li key={pay.method}>{PAYMENT_METHOD_LABELS[pay.method]} · {formatMoney(pay.payable_cents)}</li>)}
       </ul>
       {sale.cash_received_cents != null && <p>Recibido {formatMoney(sale.cash_received_cents)} · Vuelto {formatMoney(sale.change_cents)}</p>}
+      {state && <>
+        <h3>Devuelto {formatMoney(refundedCents(sale))}</h3>
+        <ul>
+          {sale.returns.map((entry) => <li key={entry.id}>{returnReasons[entry.reason]} · {formatMoney(entry.refund_cents)}
+            <small>{businessDateTime.format(new Date(entry.created_at))} · {ownerName(entry.owner_slot)}</small>
+          </li>)}
+        </ul>
+      </>}
+      {children}
     </details>
   );
 }
 
-export function SaleHistory({ client, onClose, realCatalog }) {
+export function SaleHistory({ client, onClose, realCatalog, ownerSlot, onReturned }) {
   const dialog = useRef(null);
   const searchInput = useRef(null);
   const [query, setQuery] = useState("");
   const [search, setSearch] = useState({ value: "" });
   const [result, setResult] = useState(null);
-  const currentResult = result?.search === search ? result : null;
+  const [returning, setReturning] = useState(null);
+  // After a return the same list stays on screen while it is read again.
+  const currentResult = result && (result.search === search || result.search.value === search.value) ? result : null;
 
   useEffect(() => {
     dialog.current.showModal();
@@ -70,7 +88,12 @@ export function SaleHistory({ client, onClose, realCatalog }) {
         : currentResult.error ? <p className="web-error" role="alert">No se pudo consultar el historial. Volvé a buscar.</p>
         : !currentResult.sales.length ? <p role="status">{search.value ? "No se encontraron ventas." : "Todavía no hay ventas."}</p>
         : <ul className="web-history">{currentResult.sales.map((sale) => <li key={sale.id}>
-          <SaleHistoryEntry sale={sale} />
+          <SaleHistoryEntry sale={sale}>
+            {realCatalog && returnState(sale) !== "void" && (returning === sale.id
+              ? <SaleReturn client={client} sale={sale} ownerSlot={ownerSlot} onCancel={() => setReturning(null)}
+                onDone={() => { setReturning(null); setSearch({ ...search }); onReturned(); }} />
+              : <button type="button" className="web-quiet" onClick={() => setReturning(sale.id)}>Anular venta o productos</button>)}
+          </SaleHistoryEntry>
         </li>)}</ul>}
     </dialog>
   );
