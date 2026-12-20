@@ -1194,7 +1194,7 @@ test("El historial encuentra un solo cobro combinado reintentado y conserva sus 
   assert.equal(sale.reference, "TEST-Pedido %_42");
   assert.equal(sale.total_cents, 4000015);
   assert.equal(sale.change_cents, null);
-  assert.deepEqual(sale.payments, [{ method: "cash", payable_cents: 500000 }, { method: "debit", payable_cents: 3500015 }]);
+  assert.deepEqual(sale.payments, [{ method: "cash", payable_cents: 500000, refunded_cents: 0 }, { method: "debit", payable_cents: 3500015, refunded_cents: 0 }]);
   assert.ok(sale.items.some((line) => line.code === "TEST-UNIT" && line.name === "TEST-Queso por unidad" && line.quantity_milli === 1000));
   assert.deepEqual(await history(clerk, "#" + receipt.sale_number.padStart(4, "0")), rows);
   assert.deepEqual(await history(clerk, receipt.id), rows);

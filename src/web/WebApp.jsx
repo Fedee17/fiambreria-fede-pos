@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Archive, CashRegister, ClipboardText, House, Package, Stack, Truck } from "@phosphor-icons/react";
+import { Archive, CashRegister, ChartLineUp, ClipboardText, House, Package, Stack, Truck } from "@phosphor-icons/react";
 import { CashierTab } from "./CashierTab.jsx";
+import { Dashboard } from "./Dashboard.jsx";
 import { DriveBackups } from "./DriveBackups.jsx";
 import { NewRealProduct, RealProducts } from "./RealProducts.jsx";
 import { RealReceipts } from "./RealReceipts.jsx";
@@ -45,7 +46,7 @@ function SignIn({ client }) {
 }
 
 const cashierViews = [["home", "Inicio", House], ["cashier", "Caja", CashRegister]];
-const managementViews = [["products", "Productos", Package], ["suppliers", "Proveedores", Truck], ["purchases", "Compras", ClipboardText], ["stock", "Stock", Stack]];
+const managementViews = [["dashboard", "Tablero", ChartLineUp], ["products", "Productos", Package], ["suppliers", "Proveedores", Truck], ["purchases", "Compras", ClipboardText], ["stock", "Stock", Stack]];
 const backupView = ["backups", "Respaldos", Archive];
 
 function PosIdentity({ showTrialMode = false }) {
@@ -132,6 +133,8 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
         <CashierTab client={client} userId={userId} visible={view === "cashier"} homeVisible={view === "home"}
           canManage={canManage} simulateFiscalSale={simulateFiscalSale} onOpenCashier={() => setView("cashier")}
           onOpenStock={(id) => { setStockTarget(id ?? null); setView("stock"); }} />
+        {canManage && <Dashboard client={client} visible={view === "dashboard"}
+          onOpenStock={(id) => { setStockTarget(id); setView("stock"); }} />}
         {canManage && <div hidden={view !== "products" || showingCreation}>
           <RealProducts client={client} visible={view === "products" && !showingCreation}
             onCreate={() => openCreation("products")} />

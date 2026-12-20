@@ -52,6 +52,14 @@ export function confirmRealSale(client, request) {
   return withDeadline(client.rpc("pos_checkout_real_sale", request), saleTimeoutMs);
 }
 
+export function returnRealSale(client, request) {
+  return withDeadline(client.rpc("pos_return_real_sale", request));
+}
+
+export function voidRealReceipt(client, id) {
+  return withDeadline(client.rpc("pos_void_real_receipt", { p_id: id }));
+}
+
 export function confirmRealReceipt(client, { p_request_id, p_form }) {
   return withDeadline(client.rpc("pos_confirm_real_receipt", { p_id: p_request_id, p_form }));
 }
@@ -126,6 +134,12 @@ export async function getTestSaleHistory(client, query, signal) {
 
 export async function getRealSaleHistory(client, query, signal) {
   const { data, error } = await client.rpc("pos_real_sale_history", { p_query: query }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export async function getRealDashboard(client, { from, to, compareFrom }, signal) {
+  const { data, error } = await client.rpc("pos_real_dashboard", { p_from: from, p_to: to, p_compare_from: compareFrom }).abortSignal(signal);
   if (error) throw error;
   return data;
 }

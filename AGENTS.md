@@ -67,6 +67,9 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - En Productos y Recepción de mercadería web, un precio o costo tres veces mayor o menor que el anterior se avisa junto al botón de guardar, sin bloquear.
 - En Stock web, cualquier usuario puede ajustar la existencia de un producto que controla stock eligiendo un motivo habitual: Recuento (se ingresa el stock contado), Vencimiento o merma, Rotura, Consumo propio, Devolución a proveedor, Devolución de cliente y Corrección (suma o resta).
 - Si Caja web está abierta en otra pestaña, «Usar Caja acá» la toma con un clic; la otra pestaña se detiene y ofrece el mismo botón.
+- En Caja web, cualquier dueño puede anular una venta entera o por producto desde Historial de ventas, sin límite de tiempo. La mercadería vuelve al stock, la venta queda marcada y deja de sumar, y se guardan dueño, fecha y motivo. Una venta con factura electrónica no se anula así.
+- En Compras web se puede anular una recepción. Se resta el stock que entró, y costo y precio vuelven a los de antes, salvo que después se hayan cambiado a mano o por otra compra.
+- «Tablero» muestra las métricas del negocio a las cuentas con permiso de gestión. Suma lo cobrado sin lo devuelto, en el día de la venta original, y compara con un período del mismo largo. La ganancia es estimada y usa solo los renglones con costo. Priorizá lo que sirve para decidir y conservá una presentación cuidada, con la paleta del logo.
 
 ## 3. Stack y arquitectura
 

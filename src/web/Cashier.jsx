@@ -505,7 +505,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       salesError={sales.error} checkoutPending={!!checkout.pending} canManage={canManage}
       onResume={resumeFromHome} onOpenCashier={openCashier} onOpenHistory={() => setHistoryOpen(true)}
       onOpenStock={onOpenStock} />}
-    {historyOpen && <SaleHistory client={client} realCatalog={realCatalog} onClose={() => setHistoryOpen(false)} />}
+    {historyOpen && <SaleHistory client={client} realCatalog={realCatalog} ownerSlot={ownerSlot} onReturned={refresh} onClose={() => setHistoryOpen(false)} />}
     {ticketToPrint && <ReceiptPrintDialog client={client} receipt={ticketToPrint} onClose={() => {
       setTicketToPrint(null);
       searchRef.current?.focus();

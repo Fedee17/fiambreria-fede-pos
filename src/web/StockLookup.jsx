@@ -7,7 +7,9 @@ import { saleNumber } from "./openSales.js";
 import { stockAmount } from "./stockModel.js";
 
 const pageSize = 25;
-const movementNames = { receipt: "Ingreso", sale: "Venta", adjustment: "Ajuste" };
+const movementNames = {
+  receipt: "Ingreso", sale: "Venta", adjustment: "Ajuste", return: "Venta anulada", receipt_void: "Compra anulada",
+};
 // Usual stock adjustment reasons; a recount takes the counted stock instead of a difference.
 const adjustmentReasons = [
   ["count", "Recuento"], ["waste", "Vencimiento o merma"], ["breakage", "Rotura"], ["own_use", "Consumo propio"],
@@ -117,7 +119,7 @@ function StockDetail({ client, id, initialProduct }) {
             {viewed.data.movements.map((movement) => (
               <li key={movement.id}>
                 <div><strong>{movementNames[movement.kind]}{movement.reference &&
-                  ` · ${movement.kind === "sale" ? saleNumber({ number: movement.reference }) : movement.reference}`}</strong>
+                  ` · ${["sale", "return"].includes(movement.kind) ? saleNumber({ number: movement.reference }) : movement.reference}`}</strong>
                   <small>{businessDateTime.format(new Date(movement.created_at))}</small>
                   {movement.documents && <small>{movement.documents} · Recepción {movement.received_on}</small>}
                 </div>

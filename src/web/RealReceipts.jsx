@@ -6,7 +6,7 @@ import {
   buildReceiptRequest, calculateReceiptLine, isNewSupplier, parseReceiptDraft, productsToActivate, receiptDocumentTypes,
   receiptDraftText, receiptLineAlert, receiptLineDraft,
 } from "./receiptModel.js";
-import { confirmRealReceipt, getRealProductDetails, getRealProducts, saveRealProductPrice } from "./supabase.js";
+import { confirmRealReceipt, getRealProductDetails, getRealProducts, saveRealProductPrice, voidRealReceipt } from "./supabase.js";
 import { usePendingOperation } from "./usePendingOperation.js";
 
 const messages = {
@@ -26,13 +26,38 @@ const messages = {
 const stockLabel = (amount, unit) => amount == null ? "Sin configurar"
   : `${formatQuantity(amount)} ${unit === "kg" ? "kg" : "un."}`;
 
-function ReceiptHistory({ receipts }) {
+// Voiding takes a second click in the same place: it changes stock and prices.
+function VoidReceipt({ client, receipt, onVoided }) {
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  async function confirm() {
+    setBusy(true);
+    setError("");
+    const { error: failure } = await voidRealReceipt(client, receipt.id).then((result) => result, (reason) => ({ error: reason }));
+    setBusy(false);
+    if (failure) setError("No se pudo anular la compra. Volvé a intentar.");
+    else onVoided();
+  }
+
+  return <div className="web-receipt-void">
+    {error && <p className="web-error" role="alert">{error}</p>}
+    {asking ? <>
+      <button type="button" className="web-primary" disabled={busy} onClick={confirm}>{busy ? "Anulando…" : "Sí, anular compra"}</button>
+      <button type="button" className="web-quiet" disabled={busy} onClick={() => setAsking(false)}>Cancelar</button>
+    </> : <button type="button" className="web-quiet" onClick={() => setAsking(true)}>Anular compra</button>}
+  </div>;
+}
+
+function ReceiptHistory({ client, receipts, onVoided }) {
   if (receipts === null) return <p role="status" className="web-muted">Cargando recepciones…</p>;
   if (!receipts.length) return <p className="web-muted">Todavía no hay recepciones registradas.</p>;
   return <ul className="web-history">{receipts.map((receipt) => (
     <li key={receipt.id}>
       <details>
         <summary><strong>{receipt.supplier}</strong> · {receipt.received_on}
+          {receipt.voided_at && <span className="web-badge">Anulada</span>}
           <small>{receipt.document_type && `${receiptDocumentTypes[receipt.document_type]} `}{receipt.documents.join(", ")}{receipt.declared_total_cents != null && ` · ${formatMoney(receipt.declared_total_cents)}`}</small>
         </summary>
         <ul>{receipt.items.map((item) => <li key={item.product_id}>
@@ -40,6 +65,7 @@ function ReceiptHistory({ receipts }) {
           <small>Ingreso: {stockLabel(item.quantity_milli, item.unit_type)} · {stockLabel(item.before_milli, item.unit_type)} → {stockLabel(item.after_milli, item.unit_type)}</small>
           {item.price_after_cents != null && <small>Precio: {formatMoney(item.price_before_cents ?? 0)} → {formatMoney(item.price_after_cents)}</small>}
         </li>)}</ul>
+        {!receipt.voided_at && <VoidReceipt client={client} receipt={receipt} onVoided={onVoided} />}
       </details>
     </li>
   ))}</ul>;
@@ -405,7 +431,8 @@ export function RealReceipts({ client, userId, visible }) {
       </section>
       <section className="web-card" aria-labelledby="real-receipt-history-title">
         <h2 id="real-receipt-history-title">Recepciones recientes</h2>
-        {historyError ? <p className="web-error" role="alert">No se pudo consultar el historial.</p> : <ReceiptHistory receipts={history} />}
+        {historyError ? <p className="web-error" role="alert">No se pudo consultar el historial.</p> : <ReceiptHistory client={client} receipts={history}
+          onVoided={() => setRefresh((value) => value + 1)} />}
       </section>
     </div>
   </div>;
