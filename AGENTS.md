@@ -71,6 +71,7 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - En Compras web se puede anular una recepción. Se resta el stock que entró, y costo y precio vuelven a los de antes, salvo que después se hayan cambiado a mano o por otra compra.
 - «Tablero» muestra las métricas del negocio a las cuentas con permiso de gestión. Suma lo cobrado sin lo devuelto, en el día de la venta original, y compara con un período del mismo largo. La ganancia es estimada y usa solo los renglones con costo. Priorizá lo que sirve para decidir y conservá una presentación cuidada, con la paleta del logo.
 - En Caja web, el cierre de caja es configurable por comercio en Configuración, con valores por defecto: por turnos o uno por día, caja compartida o una por dueño, movimientos habilitados (retiros, pagos a proveedores, gastos, ingresos), conteo total o por billete y control opcional de los demás medios. Lo que queda en caja pasa a ser el fondo siguiente. Las reglas que varían entre comercios se hacen configurables con un valor por defecto.
+- En Promociones web, las cuentas de gestión crean descuentos por porcentaje, «Llevá N, pagá menos» (2x1, 3x2, 2ª al 50 %) y precio especial desde una cantidad, para productos o rubros, con fechas y días opcionales. Cada renglón de Caja recibe la mejor promoción vigente, una sola. Una venta sin promoción se registra igual que antes. Sin conexión vale el descuento que se cobró. Al anular, se devuelve la parte proporcional. Los combos de productos distintos quedan para más adelante.
 
 ## 3. Stack y arquitectura
 

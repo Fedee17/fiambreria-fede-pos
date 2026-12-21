@@ -375,3 +375,7 @@
 .cash-settings-fields { display: grid; gap: .75rem; border: 0; margin: 0 0 1rem; padding: 0; }
 .cash-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
 .cash-choice > span { flex-basis: 100%; font-weight: 600; }
+
+/* Promotion applied to a ticket line. */
+.cashier-table .cashier-promotion { color: var(--success-ink); font-weight: 600; }
+.cashier-table s.cashier-money { display: block; font-size: .8125rem; }

@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { attachPromotions } from "./promotionModel.js";
 
 const columns = "id,code,barcode,name,unit_type,price_cents,stock_milli,scale_plu";
 
@@ -34,12 +35,13 @@ export function withDeadline(query, ms = confirmTimeoutMs) {
 }
 
 export async function getProducts(client, signal) {
-  const [test, real] = await Promise.all([
+  const [test, real, promotions] = await Promise.all([
     collectProducts((offset, size) => client.from("pos_products").select(columns)
       .order("id").range(offset, offset + size - 1).abortSignal(signal)),
     collectProducts((offset) => client.rpc("pos_cashier_real_products", { p_offset: offset }).abortSignal(signal)),
+    client.rpc("pos_cashier_promotions").abortSignal(signal).then(({ data, error }) => { if (error) throw error; return data; }),
   ]);
-  return [...test, ...real.map((product) => ({ ...product, real: true }))];
+  return [...test, ...attachPromotions(real.map((product) => ({ ...product, real: true })), promotions)];
 }
 
 export function confirmTestSale(client, request) {
@@ -62,6 +64,16 @@ export function voidRealReceipt(client, id) {
 
 export function confirmRealReceipt(client, { p_request_id, p_form }) {
   return withDeadline(client.rpc("pos_confirm_real_receipt", { p_id: p_request_id, p_form }));
+}
+
+export async function getPromotions(client, signal) {
+  const { data, error } = await client.rpc("pos_promotions").abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export function savePromotion(client, { id, revision, form }) {
+  return withDeadline(client.rpc("pos_save_promotion", { p_id: id, p_revision: revision, p_form: form }));
 }
 
 export async function getRealProducts(client, query, offset, signal) {

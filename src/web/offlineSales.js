@@ -75,8 +75,9 @@ export function chargedSale(items, plan, soldAt) {
     total_cents: plan.totalCents,
     cash_received_cents: cash?.receivedAmountCents ?? null,
     change_cents: cash?.changeCents ?? null,
-    items: items.map(({ product, milli, subtotal }) => ({
+    items: items.map(({ product, milli, subtotal, discount = 0, promotion }) => ({
       name: product.name, unit_type: product.unit_type, quantity_milli: milli, subtotal_cents: subtotal,
+      discount_cents: discount, promotion_name: promotion?.name ?? null,
     })),
     payments: plan.payments.map(({ method, payableAmountCents }) => ({ method, payable_cents: payableAmountCents })),
   };
