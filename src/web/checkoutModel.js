@@ -176,11 +176,13 @@ export function checkoutRequest(requestId, items, plan, stockAcknowledged, refer
   const [first, second] = plan.payments;
   return {
     p_request_id: requestId,
-    p_items: items.map(({ product, milli, subtotal, insufficient }) => ({
+    p_items: items.map(({ product, milli, subtotal, insufficient, discount, promotion }) => ({
       product_id: product.id,
       quantity_milli: milli,
       ...(product.unit_type === "variable" ? { variable_amount_cents: subtotal } : { price_cents: product.price_cents }),
       stock_ack_milli: insufficient && stockAcknowledged ? product.stock_milli : null,
+      // Only a line with a promotion carries these, so every other sale is sent exactly as before.
+      ...(discount > 0 ? { discount_cents: discount, promotion_id: promotion.id } : {}),
     })),
     p_subtotal_cents: plan.subtotalCents,
     p_first_method: first.method,

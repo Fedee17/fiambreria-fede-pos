@@ -161,3 +161,14 @@ En Windows se ensayó la copia con `pg_dump` y `pg_restore` 17.12, `age` 1.4.0 y
 - El costo promedio lo calcula solamente Recepción de mercadería. Productos lo muestra, pero no permite cambiarlo; un alta nueva empieza en cero hasta la primera recepción.
 - Cada cambio manual de último costo o ganancia en Productos queda en `pos_private.product_cost_changes` con quién y cuándo.
 - Un código interno, código de barras o PLU repetido se informa por su nombre.
+
+## Promociones
+
+- Tipos: descuento por porcentaje, «Llevá N, pagá menos» (cada N unidades, la última con X % de descuento: 2x1, 3x2, 2ª al 50 %) y precio especial desde una cantidad (por unidad o por kilo).
+- Se aplican a productos por unidad o por kilo, elegidos uno por uno o por rubro. Los artículos de importe variable no llevan promoción.
+- Vigencia opcional por fechas y días de la semana, en hora de Buenos Aires.
+- Cada renglón toma la promoción que más ahorra; nunca se suman dos. El descuento deja al menos un centavo a cobrar.
+- La base recalcula el descuento al cobrar y rechaza el ticket si la promoción cambió (P1001); Caja actualiza el catálogo y muestra el ticket nuevo.
+- Una venta cobrada sin conexión conserva el descuento que se cobró.
+- Una anulación por producto devuelve la parte proporcional del importe con descuento.
+- Migración: `20261228120000_pos_promotions.sql`. Pruebas: `tests/web-promotions.test.mjs` y `tests/web-promotion-model.test.mjs`.

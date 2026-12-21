@@ -24,6 +24,7 @@ export function SaleHistoryEntry({ sale, children }) {
         {sale.items.map((item, index) => <li key={`${item.code}-${index}`}>
           <strong>{item.name}</strong>{item.unit_type !== "variable" && <> · {formatQuantity(item.quantity_milli)} {item.unit_type === "kg" ? "kg" : "u."}</>}
           <small>{item.unit_type !== "variable" && <>Precio {formatMoney(item.price_cents)} · </>}Importe {formatMoney(item.subtotal_cents)}</small>
+          {item.discount_cents > 0 && <small>{item.promotion_name} · −{formatMoney(item.discount_cents)}</small>}
           {item.returned_milli > 0 && <small>{pendingMilli(item) === 0 ? "Devuelto"
             : `Devuelto ${formatQuantity(item.returned_milli)} ${item.unit_type === "kg" ? "kg" : "u."}`}</small>}
         </li>)}

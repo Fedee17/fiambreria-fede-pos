@@ -3,7 +3,7 @@ import { confirmRealSale, confirmTestSale } from "./supabase.js";
 import { usePendingOperation } from "./usePendingOperation.js";
 
 const messages = {
-  P1001: "Cambió un precio. Revisá el ticket actualizado antes de volver a cobrar.",
+  P1001: "Cambió un precio o una promoción. Revisá el ticket actualizado antes de volver a cobrar.",
   P1002: "Cambió la existencia. Actualizá el catálogo y cobrá de nuevo.",
   "23505": "La venta ya tiene otro cobro asociado. Revisá el ticket guardado.",
   "22023": "El servidor rechazó el ticket. Revisá las cantidades y los importes.",

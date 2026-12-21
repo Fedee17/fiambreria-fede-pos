@@ -22,13 +22,14 @@ import { useOfflineSales } from "./useOfflineSales.js";
 import { serverRejected } from "./usePendingOperation.js";
 import { createDraft, finishSale, hasContent, resumeSale, saleNumber, startNextSale, switchSaleOwner } from "./openSales.js";
 import { useOpenSales } from "./useOpenSales.js";
+import { promotedItem } from "./promotionModel.js";
 
 function describeItem(row, products) {
   const product = products.get(row.productId ?? row.id);
   // A weight not typed yet is not a mistake: the line just has no amount.
   if (product && product.unit_type !== "variable" && missingWeight(row.quantity)) return { ...row, missingQuantity: true };
   try {
-    return { ...row, item: ticketItem(product, row.quantity, row.variableAmount) };
+    return { ...row, item: promotedItem(ticketItem(product, row.quantity, row.variableAmount)) };
   } catch (error) {
     return { ...row, error: error.message };
   }

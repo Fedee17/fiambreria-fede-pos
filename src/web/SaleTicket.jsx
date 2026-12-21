@@ -48,6 +48,7 @@ export function SaleTicket({ sale, lines, update, remove, quantityFocus, disable
               <tr key={line.id}>
                 <td>{index + 1}</td>
                 <th scope="row">{line.name}
+                  {line.item?.discount > 0 && <small className="cashier-promotion">{line.item.promotion.name} · −{formatMoney(line.item.discount)}</small>}
                   {line.error && <small className="web-error" id={`error-${line.id}`}>{line.error}</small>}
                 </th>
                 <td>{line.unitType === "variable" ? "—" : <TicketQuantity line={line} update={update} remove={remove}
@@ -56,7 +57,8 @@ export function SaleTicket({ sale, lines, update, remove, quantityFocus, disable
                   <span className="cashier-money">{formatMoney(line.item.product.price_cents)}</span>
                   {line.unitType === "kg" && <small className="web-muted">por kg</small>}
                 </> : "—"}</td>
-                <td><strong className="cashier-money">{line.item ? formatMoney(line.item.subtotal) : "—"}</strong></td>
+                <td>{line.item?.discount > 0 && <s className="cashier-money web-muted">{formatMoney(line.item.gross)}</s>}
+                  <strong className="cashier-money">{line.item ? formatMoney(line.item.subtotal) : "—"}</strong></td>
                 <td><button type="button" className="web-remove cashier-icon-button" aria-label={`Quitar ${line.name}`}
                   disabled={disabled} onClick={() => remove(line.id)}><Trash size={18} aria-hidden="true" /></button></td>
               </tr>

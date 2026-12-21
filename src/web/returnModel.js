@@ -30,8 +30,10 @@ export function planReturn(sale, quantities) {
     }
     items.push({ product_id: item.product_id, line_number: item.line_number, quantity_milli: quantity });
     const total = item.returned_milli + quantity;
-    const amount = halfUp(BigInt(total) * BigInt(item.price_cents), 1000n);
     const whole = BigInt(item.subtotal_cents);
+    // A line with a promotion gives back its share of what was charged, not the list price.
+    const amount = item.discount_cents > 0 ? halfUp(BigInt(total) * whole, BigInt(item.quantity_milli))
+      : halfUp(BigInt(total) * BigInt(item.price_cents), 1000n);
     returnedBase += total === item.quantity_milli || amount > whole ? whole : amount;
   }
   const payments = sale.payments.map((pay) => ({

@@ -20,7 +20,7 @@ function PrintedReceipt({ sale, realSale }) {
           <li key={index}>
             <span>{item.name}{item.unit_type !== "variable" && <small>
               {formatQuantity(item.quantity_milli)} {item.unit_type === "kg" ? "kg" : "u."}
-            </small>}</span>
+            </small>}{item.discount_cents > 0 && <small>{item.promotion_name} −{formatMoney(item.discount_cents)}</small>}</span>
             <span>{formatMoney(item.subtotal_cents)}</span>
           </li>
         ))}
