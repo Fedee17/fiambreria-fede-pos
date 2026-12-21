@@ -163,10 +163,15 @@ test("returning part of a promoted line gives back its share of what was paid", 
   await asUser(db, clerk, "select public.pos_return_real_sale($1, $2, 1::smallint, 'customer_return', $3, $4) as value",
     [crypto.randomUUID(), sale.id, JSON.stringify([{ ...line, quantity_milli: 1000 }]), first.refund_cents]);
   const after = (await asUser(db, clerk, "select public.pos_real_sale_history('') as value"))[0];
+  const totals = async () => (await asUser(db, manager, "select public.pos_promotions() as value"))
+    .map((promotion) => [promotion.sold_lines, promotion.discount_cents]);
+  // The promotion list counts only what was kept: 2 of 3 breads keep 2/3 of the discount.
+  assert.deepEqual(await totals(), [[1, 166667]]);
   const rest = planReturn(after, { [key]: 2000 });
   assert.equal(rest.refund_cents, 500000 - 166667);
   await asUser(db, clerk, "select public.pos_return_real_sale($1, $2, 1::smallint, 'customer_return', $3, $4) as value",
     [crypto.randomUUID(), sale.id, JSON.stringify([{ ...line, quantity_milli: 2000 }]), rest.refund_cents]);
+  assert.deepEqual(await totals(), [[0, 0]]);
 });
 
 test("only managers edit promotions, and an edit needs the current revision", async (t) => {
