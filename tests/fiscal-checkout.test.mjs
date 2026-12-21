@@ -190,8 +190,10 @@ test("WSFE endpoints and auth scopes cannot be selected from a request",async()=
   await assert.rejects(()=>wrong.lastNumber({pointOfSale:1,type:6}));
 });
 test("button 2 implementation and callback remain byte-identical to the baseline",()=>{
-  const before=fs.readFileSync(new URL("./fixtures/button2-baseline.txt",import.meta.url),"utf8");
-  const app=fs.readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8");
+  // Git stores both files with LF; a Windows checkout may turn them into CRLF. Compare the code, not the checkout.
+  const lf=(text)=>text.replace(/\r\n/g,"\n");
+  const before=lf(fs.readFileSync(new URL("./fixtures/button2-baseline.txt",import.meta.url),"utf8"));
+  const app=lf(fs.readFileSync(new URL("../src/App.jsx",import.meta.url),"utf8"));
   assert.equal(app.slice(app.indexOf("  const finalizeSaleN ="),app.indexOf("  const selectFiscalOption =")),before);
   assert.ok(app.includes('onClick={() => onSelect(FISCAL_OPTION_N_LABEL)}'));
 });
