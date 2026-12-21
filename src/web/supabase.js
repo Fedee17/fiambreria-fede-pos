@@ -143,3 +143,29 @@ export async function getRealDashboard(client, { from, to, compareFrom }, signal
   if (error) throw error;
   return data;
 }
+
+export async function getCashStatus(client, ownerSlot, signal) {
+  const { data, error } = await client.rpc("pos_cash_status", { p_owner_slot: ownerSlot }).abortSignal(signal);
+  if (error) throw error;
+  return data;
+}
+
+export function openCash(client, request) {
+  return withDeadline(client.rpc("pos_open_cash", request));
+}
+
+export function addCashMovement(client, request) {
+  return withDeadline(client.rpc("pos_add_cash_movement", request));
+}
+
+export function voidCashMovement(client, id, ownerSlot) {
+  return withDeadline(client.rpc("pos_void_cash_movement", { p_id: id, p_owner_slot: ownerSlot }));
+}
+
+export function closeCash(client, request) {
+  return withDeadline(client.rpc("pos_close_cash", request));
+}
+
+export function saveCashSettings(client, revision, form) {
+  return withDeadline(client.rpc("pos_save_cash_settings", { p_revision: revision, p_form: form }));
+}

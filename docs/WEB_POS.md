@@ -33,6 +33,14 @@ Con permiso de gestión, **Tablero** muestra lo vendido, la cantidad de ventas, 
 
 Los importes descuentan lo devuelto y lo restan del día de la venta original. Cada renglón lleva su parte del descuento o recargo de la venta. La ganancia usa el costo promedio guardado en cada renglón vendido; si hay renglones sin costo, se indica sobre qué parte de lo vendido se calculó. La consulta es `pos_real_dashboard`.
 
+## Cierre de caja
+
+En Caja, **Cierre de caja** muestra el fondo inicial, las ventas y devoluciones en efectivo, los movimientos (retiros, pagos a proveedores, gastos e ingresos) y el efectivo esperado. Se cuenta el efectivo, se ve la diferencia y se indica cuánto queda en caja; eso pasa a ser el fondo del período siguiente. Los demás medios se muestran como referencia o se controlan, según la configuración.
+
+Cada período se delimita por número de venta, devolución y movimiento, no por hora: una venta sin conexión que se registra después del cierre cae en el período siguiente. No se puede cerrar mientras haya ventas sin conexión por registrar.
+
+En **Configuración** (permiso de gestión) cada comercio elige: cierre por turnos o uno por día, caja compartida o una por dueño, qué movimientos se usan, conteo total o por billete, y si se controlan transferencias, tarjetas y QR. Por defecto: por turnos, compartida, todos los movimientos, conteo total y sin control de otros medios. Para pasar de caja compartida a una por dueño (o al revés) todas las cajas deben estar cerradas.
+
 ## Productos y Proveedores
 
 Una cuenta sintética de gestión se da de alta con `can_manage = true` en `pos_private.staff`. Este permiso habilita el catálogo con costos y el mantenimiento de productos y proveedores de prueba. Una cuenta de Caja conserva acceso al catálogo activo para vender.

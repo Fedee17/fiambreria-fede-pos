@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { Archive, CashRegister, ChartLineUp, ClipboardText, House, Package, Stack, Truck } from "@phosphor-icons/react";
+import { Archive, CashRegister, ChartLineUp, ClipboardText, GearSix, House, Package, Stack, Truck } from "@phosphor-icons/react";
 import { CashierTab } from "./CashierTab.jsx";
+import { CashSettings } from "./CashSettings.jsx";
 import { Dashboard } from "./Dashboard.jsx";
 import { DriveBackups } from "./DriveBackups.jsx";
 import { NewRealProduct, RealProducts } from "./RealProducts.jsx";
@@ -46,7 +47,7 @@ function SignIn({ client }) {
 }
 
 const cashierViews = [["home", "Inicio", House], ["cashier", "Caja", CashRegister]];
-const managementViews = [["dashboard", "Tablero", ChartLineUp], ["products", "Productos", Package], ["suppliers", "Proveedores", Truck], ["purchases", "Compras", ClipboardText], ["stock", "Stock", Stack]];
+const managementViews = [["dashboard", "Tablero", ChartLineUp], ["products", "Productos", Package], ["suppliers", "Proveedores", Truck], ["purchases", "Compras", ClipboardText], ["stock", "Stock", Stack], ["settings", "Configuración", GearSix]];
 const backupView = ["backups", "Respaldos", Archive];
 
 function PosIdentity({ showTrialMode = false }) {
@@ -143,6 +144,7 @@ function PointOfSale({ client, userId, driveEnabled, driveCallback, simulateFisc
           onCreate={(barcode) => openCreation("stock", barcode)} onOpenReceipts={() => setView("purchases")} />}
         {canManage && <div hidden={view !== "suppliers"}><RealSuppliers client={client} visible={view === "suppliers"} /></div>}
         {canManage && <RealReceipts client={client} userId={userId} visible={view === "purchases"} />}
+        {canManage && <CashSettings client={client} visible={view === "settings"} />}
         {canManage && Object.entries(creations).map(([origin, barcode]) => (
           <div key={origin} className="web-new-product" hidden={view !== origin}>
             <NewRealProduct client={client} initialBarcode={barcode} onClose={() => closeCreation(origin)} />

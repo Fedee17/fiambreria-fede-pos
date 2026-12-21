@@ -6,6 +6,7 @@ import { Catalog } from "./Catalog.jsx";
 import { FiscalPaymentDialog } from "./FiscalPaymentDialog.jsx";
 import { Home } from "./Home.jsx";
 import { OpenSales } from "./OpenSales.jsx";
+import { CashClosing } from "./CashClosing.jsx";
 import { SaleHistory } from "./SaleHistory.jsx";
 import { ReceiptPrintDialog } from "./ReceiptPrintDialog.jsx";
 import { SaleTicket } from "./SaleTicket.jsx";
@@ -85,6 +86,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const openDrafts = drafts.filter(hasContent);
   const [paymentDraft, setPaymentDraft] = useState(defaultPaymentDraft);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [cashOpen, setCashOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [fiscalPayment, setFiscalPayment] = useState(null);
   const [ticketToPrint, setTicketToPrint] = useState(null);
@@ -308,7 +310,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   useEffect(() => {
     if (!visible) return;
     function handleShortcut(event) {
-      if (checkoutDialogOpen || historyOpen || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (checkoutDialogOpen || historyOpen || cashOpen || event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
       if (event.key === "F2" && !sales.error) {
         event.preventDefault();
         saveAndStart();
@@ -434,7 +436,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       <div className="web-cashier">
         <div className="web-sale">
           <Catalog key={`${sales.active.id}:${realCatalog}`} {...catalog} products={searchProducts} realCatalog={realCatalog}
-            disabled={locked || sales.error} readerActive={visible && !checkoutDialogOpen && !historyOpen}
+            disabled={locked || sales.error} readerActive={visible && !checkoutDialogOpen && !historyOpen && !cashOpen}
             onAdd={add} onAddScale={addScale} onAddVariable={addVariable} onRestoreQuantity={setQuantity} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} />
           <SaleTicket sale={sales.active} lines={lines} quantityFocus={quantityFocus} disabled={locked || sales.error} storageError={sales.error}
             update={setQuantity}
@@ -488,6 +490,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
         onResume={(id) => id === sales.active.id ? searchRef.current?.focus() : switchSale((state) => resumeSale(state, id))} />
       <footer className="cashier-status">
         <button type="button" className="web-quiet" onClick={() => setHistoryOpen(true)}>Historial de ventas</button>
+        <button type="button" className="web-quiet" onClick={() => setCashOpen(true)}>Cierre de caja</button>
         <button type="button" className="web-remove" onClick={() => refresh({ background: catalogLoaded.current })}
           disabled={catalog.loading || catalog.updating}>Actualizar catálogo</button>
       </footer>
@@ -505,6 +508,8 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       salesError={sales.error} checkoutPending={!!checkout.pending} canManage={canManage}
       onResume={resumeFromHome} onOpenCashier={openCashier} onOpenHistory={() => setHistoryOpen(true)}
       onOpenStock={onOpenStock} />}
+    {cashOpen && <CashClosing client={client} ownerSlot={ownerSlot} onClose={() => setCashOpen(false)}
+      blocked={offlineSales.offline || offlineSales.queue.length > 0} />}
     {historyOpen && <SaleHistory client={client} realCatalog={realCatalog} ownerSlot={ownerSlot} onReturned={refresh} onClose={() => setHistoryOpen(false)} />}
     {ticketToPrint && <ReceiptPrintDialog client={client} receipt={ticketToPrint} onClose={() => {
       setTicketToPrint(null);

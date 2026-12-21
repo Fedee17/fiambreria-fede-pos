@@ -314,3 +314,64 @@
 }
 .cashier-offline { margin: .75rem var(--cashier-gutter); }
 .cashier-offline ul { margin: .375rem 0; padding-left: 1.125rem; }
+
+/* Cierre de caja */
+.cash-dialog { width: min(40rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); overflow: auto; color: var(--ink); }
+.cash-dialog::backdrop { background: rgb(35 20 13 / 55%); }
+.cash-dialog > header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: .75rem; }
+.cash-dialog h2 { margin: 0; }
+.cash-dialog > .web-muted { margin-top: 0; }
+.cash-summary { display: grid; gap: .125rem; margin: .5rem 0; }
+.cash-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2rem; }
+.cash-row dt { color: var(--muted); }
+.cash-row dd { margin: 0; font-variant-numeric: tabular-nums; }
+.cash-row-total { margin-top: .25rem; padding-top: .5rem; border-top: 1px solid var(--line); font-weight: 700; font-size: 1.125rem; }
+.cash-row-total dt { color: var(--ink); }
+.cash-difference { font-weight: 700; }
+.cash-off dd { color: var(--warning-ink); }
+.cash-movement, .cash-opening, .cash-count fieldset, .cash-bills, .cash-methods {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .625rem;
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.cash-movement { margin-block: .75rem; padding-block: .75rem; border-block: 1px solid var(--line); }
+.cash-movement label { flex: 1 1 8rem; min-width: 0; }
+.cash-movement label:last-of-type { flex: 2 1 10rem; }
+.cash-movement .web-error, .cash-opening .web-error { flex-basis: 100%; margin: 0; }
+.cash-row dd:has(.cash-opening, .web-remove) { display: flex; align-items: center; gap: .5rem; }
+.cash-opening { align-items: center; justify-content: end; }
+.cash-opening input { width: 9rem; }
+.cash-dialog > .web-success { margin: 0 0 .75rem; }
+.cash-count { display: grid; gap: .75rem; margin-top: .75rem; }
+.cash-count fieldset { align-items: end; }
+.cash-counted { flex: 1 1 12rem; }
+.cash-left { flex: 1 1 12rem; }
+.cash-bills { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); }
+.cash-bills label { min-width: 0; }
+
+.cash-methods { flex: 1 1 12rem; }
+.cash-methods label { flex: 1 1 9rem; min-width: 0; }
+.cash-count input, .cash-movement input, .cash-opening input { text-align: right; font-variant-numeric: tabular-nums; }
+.cash-movement label:last-of-type input { text-align: left; }
+.cash-count .web-error { margin: 0; }
+.cash-movements { list-style: none; margin: 0 0 .5rem; padding: 0; }
+.cash-movements li { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; border-bottom: 1px solid var(--line); }
+.cash-movements span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cash-movements small { display: block; color: var(--muted); }
+.cash-movements strong { font-variant-numeric: tabular-nums; }
+.cash-voided span, .cash-voided strong { color: var(--muted); text-decoration: line-through; }
+.cash-closings { margin-top: 1rem; }
+.cash-closings summary { cursor: pointer; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; }
+.cash-closings li { padding-block: .5rem; }
+
+/* Configuración */
+.cash-settings { max-width: 40rem; }
+.cash-settings h2 { margin: 0 0 1rem; }
+.cash-settings-fields { display: grid; gap: .75rem; border: 0; margin: 0 0 1rem; padding: 0; }
+.cash-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
+.cash-choice > span { flex-basis: 100%; font-weight: 600; }
