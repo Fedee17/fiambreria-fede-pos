@@ -79,7 +79,9 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const drafts = [sales.active, ...sales.parked];
   const openDrafts = drafts.filter(hasContent);
   const [paymentDraft, setPaymentDraft] = useState(defaultPaymentDraft);
+  // false, true, or the id of the sale to show unfolded.
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [salesVersion, setSalesVersion] = useState(0);
   const [cashOpen, setCashOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
   const [fiscalPayment, setFiscalPayment] = useState(null);
@@ -509,11 +511,12 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     </div>
     {homeVisible && <Home client={client} drafts={openDrafts} activeId={sales.active.id} totalFor={draftTotal}
       salesError={sales.error} checkoutPending={!!checkout.pending} canManage={canManage}
-      onResume={resumeFromHome} onOpenCashier={openCashier} onOpenHistory={() => setHistoryOpen(true)}
+      onResume={resumeFromHome} onOpenCashier={openCashier} onOpenHistory={(saleId) => setHistoryOpen(saleId ?? true)} salesVersion={salesVersion}
       onOpenStock={onOpenStock} />}
     {cashOpen && <CashClosing client={client} ownerSlot={ownerSlot} onClose={() => setCashOpen(false)}
       blocked={offlineSales.offline || offlineSales.queue.length > 0} />}
-    {historyOpen && <SaleHistory client={client} realCatalog={realCatalog} ownerSlot={ownerSlot} onReturned={refresh} onClose={() => setHistoryOpen(false)} />}
+    {historyOpen && <SaleHistory client={client} saleId={historyOpen} realCatalog={realCatalog} ownerSlot={ownerSlot}
+      onReturned={() => { refresh(); setSalesVersion((value) => value + 1); }} onClose={() => setHistoryOpen(false)} />}
     {ticketToPrint && <ReceiptPrintDialog client={client} receipt={ticketToPrint} onClose={() => {
       setTicketToPrint(null);
       focusSearch(searchRef);

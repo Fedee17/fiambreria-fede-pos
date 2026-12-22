@@ -95,7 +95,7 @@ function RecentSales({ client, onOpenHistory }) {
   return <section aria-labelledby="home-recent-title">
     <header>
       <h2 id="home-recent-title">Ventas recientes</h2>
-      <button className="web-home-link" type="button" onClick={onOpenHistory}>Historial de ventas</button>
+      <button className="web-home-link" type="button" onClick={() => onOpenHistory()}>Historial de ventas</button>
     </header>
     {error ? <LoadError message="No se pudieron consultar las ventas recientes." retry={retry} />
       : !data ? <p className="web-muted" role="status">Cargando…</p>
@@ -103,7 +103,7 @@ function RecentSales({ client, onOpenHistory }) {
       : <ul className="web-home-list">{data.slice(0, pageSize).map((sale) => {
         const state = returnState(sale);
         return <li key={sale.id}>
-          <button className="web-home-row web-home-sale" type="button" data-state={state} onClick={onOpenHistory}>
+          <button className="web-home-row web-home-sale" type="button" data-state={state} onClick={() => onOpenHistory(sale.id)}>
             <span>
               <span className="web-home-items">{sale.items.map((item) => item.name).join(", ")}</span>
               <small>{saleNumber({ number: sale.sale_number })} · {businessDateTime.format(new Date(sale.created_at))} · {ownerName(sale.owner_slot) || "—"}
@@ -118,7 +118,7 @@ function RecentSales({ client, onOpenHistory }) {
 
 export function Home({
   client, drafts, activeId, totalFor, salesError, checkoutPending, canManage,
-  onResume, onOpenCashier, onOpenHistory, onOpenStock,
+  salesVersion, onResume, onOpenCashier, onOpenHistory, onOpenStock,
 }) {
   const heading = useRef(null);
   // Not on a row: a barcode scan ends in Enter and would open it.
@@ -132,7 +132,7 @@ export function Home({
           checkoutPending={checkoutPending} onResume={onResume} onOpenCashier={onOpenCashier} />
         {canManage && <Restock client={client} onOpenStock={onOpenStock} />}
       </div>}
-      <div className="web-home-column"><RecentSales client={client} onOpenHistory={onOpenHistory} /></div>
+      <div className="web-home-column"><RecentSales key={salesVersion} client={client} onOpenHistory={onOpenHistory} /></div>
     </div>
   );
 }

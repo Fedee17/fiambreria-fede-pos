@@ -90,7 +90,7 @@ function displayedValue(key, value) {
 
 const reveal = (element) => element?.scrollIntoView({ block: "nearest" });
 
-function ProductEditor({ client, product, initialBarcode, initialFields, categories, suppliers = [], blocked, onDirtyChange, onClose, onSaved }) {
+function ProductEditor({ client, product, initialBarcode, initialFields, categories, suppliers = [], blocked, onDirtyChange, onScan, onClose, onSaved }) {
   const headingId = useId();
   const suppliersId = useId();
   const [receipts, setReceipts] = useState(product ? null : []);
@@ -109,6 +109,7 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
   const saving = useRef(false);
   const nameField = useRef(null);
   const priceField = useRef(null);
+  const beforePrice = useRef(draft);
   const activeField = useRef(null);
   const saveButton = useRef(null);
   // Last sale price the operator typed (or the saved one): restored while cost or gain is incomplete.
@@ -222,7 +223,13 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
 
   // In a saved product, Enter goes from the price to the save button (through "Activo en Caja" when it is off).
   function advance(event) {
-    if (baseline && event.key === "Enter" && [priceField.current, activeField.current].includes(event.target)) {
+    // The price has the focus: a scanned barcode lands here and is not a price. Undo it and look for that product.
+    if (onScan && event.key === "Enter" && event.target === priceField.current && /^[0-9]{8,14}$/.test(draft.price_cents.trim())) {
+      event.preventDefault();
+      typedPrice.current = beforePrice.current.price_cents;
+      setDraft(beforePrice.current);
+      onScan(draft.price_cents.trim());
+    } else if (baseline && event.key === "Enter" && [priceField.current, activeField.current].includes(event.target)) {
       event.preventDefault();
       (event.target === priceField.current && !draft.active ? activeField : saveButton).current.focus();
     } else focusNextFieldOnEnter(event);
@@ -236,6 +243,7 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
             {[...new Set([...categories, draft.category])].map((category) => <option key={category}>{category}</option>)}
           </select>
           : <input {...attributes} ref={{ name: nameField, price_cents: priceField }[key]} value={draft[key]}
+              onFocus={key === "price_cents" ? () => { beforePrice.current = draft; } : undefined}
             onChange={(event) => change(key, event.target.value)} />}
       </label>
     ));
@@ -477,6 +485,7 @@ export function RealProducts({ client, visible, onCreate }) {
         </div>}
       </section>
       {editor ? <ProductEditor key={editor.id} client={client} product={editor} blocked={blocked} onDirtyChange={setDirty}
+        onScan={(code) => { openFirst.current = true; setQuery(code); loadPage(0); }}
         categories={productCategoryOptions([editor, ...(result?.categories ?? []).map((category) => ({ category }))])}
         suppliers={result?.suppliers ?? []}
         onClose={() => setEditor(null)}

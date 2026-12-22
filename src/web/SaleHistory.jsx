@@ -71,7 +71,8 @@ export function SaleHistoryEntry({ sale, open, onReturn, returnForm }) {
   );
 }
 
-export function SaleHistory({ client, onClose, realCatalog, ownerSlot, onReturned }) {
+// `saleId`: the sale it was opened from (Inicio), already unfolded.
+export function SaleHistory({ client, saleId, onClose, realCatalog, ownerSlot, onReturned }) {
   const dialog = useRef(null);
   const searchInput = useRef(null);
   const [query, setQuery] = useState("");
@@ -120,7 +121,7 @@ export function SaleHistory({ client, onClose, realCatalog, ownerSlot, onReturne
         : currentResult.error ? <p className="web-error" role="alert">No se pudo consultar el historial. Volvé a buscar.</p>
         : !currentResult.sales.length ? <p role="status">{search.value ? "No se encontraron ventas." : "Todavía no hay ventas."}</p>
         : <ul className="sale-entries">{currentResult.sales.map((sale) => <li key={sale.id}>
-          <SaleHistoryEntry sale={sale} open={!!search.value && currentResult.sales.length === 1}
+          <SaleHistoryEntry sale={sale} open={(!search.value && sale.id === saleId) || (!!search.value && currentResult.sales.length === 1)}
             onReturn={realCatalog && returnState(sale) !== "void" && returning?.id !== sale.id
               ? (line) => setReturning({ id: sale.id, line }) : undefined}
             returnForm={returning?.id === sale.id ? <SaleReturn client={client} sale={sale} line={returning.line} ownerSlot={ownerSlot}

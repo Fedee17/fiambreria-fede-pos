@@ -36,7 +36,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button, input:not([type="checkbox"]), select { min-height: 2.75rem; }
 button { cursor: pointer; }
 :disabled { cursor: default; opacity: .64; }
-:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 h1, h2, p, dl, dd { margin: 0; }
 h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; }
 h2, legend { font-size: 1rem; font-weight: 700; letter-spacing: -.01em; }
@@ -159,7 +159,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
     padding: .75rem .375rem;
     overflow: auto;
   }
-  .web-navigation .web-header-inner { width: 100%; min-height: 0; justify-content: center; padding: 0 0 .75rem; }
+  .web-navigation .web-header-inner { flex: none; width: 100%; min-height: 0; justify-content: center; padding: 0 0 .75rem; }
   .web-navigation .web-brand-logo { width: 3.25rem; }
   .web-navigation .web-brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .web-nav, .web-nav-group { flex-direction: column; flex-wrap: nowrap; }
