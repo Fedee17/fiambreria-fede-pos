@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { Barcode } from "@phosphor-icons/react";
+import { Barcode, X } from "@phosphor-icons/react";
+import { receiptDateText } from "./catalogModel.js";
 import { formatMoney, formatQuantity } from "./checkoutModel.js";
 import { focusNextFieldOnEnter } from "./formNavigation.js";
 import { ReceiptProductEditor } from "./RealProducts.jsx";
@@ -59,18 +60,14 @@ function ReceiptHistory({ client, receipts, onVoided }) {
     <li key={receipt.id} data-voided={receipt.voided_at ? "true" : undefined}>
       <details>
         <summary>
-          <span className="purchase-history-main">
-            <strong>{receipt.supplier}</strong>
-            <span className="purchase-pills">
-              <span className="purchase-pill">{receipt.document_type && `${receiptDocumentTypes[receipt.document_type]} `}{receipt.documents.join(", ")}</span>
-              <span className="purchase-pill purchase-pill-quiet">{receipt.received_on}</span>
-              {receipt.voided_at && <span className="purchase-pill purchase-pill-void">Anulada</span>}
-            </span>
-          </span>
-          {receipt.declared_total_cents != null && <strong className="purchase-history-total">{formatMoney(receipt.declared_total_cents)}</strong>}
+          <span>{receiptDateText(receipt.received_on)}</span>
+          <strong>{receipt.supplier}</strong>
+          <span className="purchase-history-document">{receipt.document_type && `${receiptDocumentTypes[receipt.document_type]} `}{receipt.documents.join(", ")}</span>
+          <span className="purchase-history-total">{receipt.voided_at && <b>Anulada</b>}
+            {receipt.declared_total_cents != null && <span>{formatMoney(receipt.declared_total_cents)}</span>}</span>
         </summary>
         <ul>{receipt.items.map((item) => <li key={item.product_id}>
-          <strong>{item.product_name}</strong>
+          <span>{item.product_name}</span>
           <small>Ingreso: {stockLabel(item.quantity_milli, item.unit_type)} · {stockLabel(item.before_milli, item.unit_type)} → {stockLabel(item.after_milli, item.unit_type)}</small>
           {item.price_after_cents != null && <small>Precio: {formatMoney(item.price_before_cents ?? 0)} → <b>{formatMoney(item.price_after_cents)}</b></small>}
         </li>)}</ul>
@@ -102,7 +99,10 @@ const scannedCode = /^[0-9]{8,14}$/;
 export function RealReceipts({ client, userId, visible }) {
   const draftKey = `pos-real-receipt-draft:${client.supabaseUrl}:${userId}`;
   const [savedDraft] = useState(() => loadDraft(draftKey));
+  const formRef = useRef(null);
+  const supplierRef = useRef(null);
   const searchRef = useRef(null);
+  const resultsRef = useRef(null);
   const errorRef = useRef(null);
   const focusQuantity = useRef(null);
   const suppliersId = useId();
@@ -223,8 +223,14 @@ export function RealReceipts({ client, userId, visible }) {
 
   const error = validation || operation.error;
   useEffect(() => {
-    if (error) errorRef.current?.scrollIntoView({ block: "center" });
+    if (error) errorRef.current?.scrollIntoView({ block: "nearest" });
   }, [error]);
+
+  const pending = operation.pending !== null;
+  // The cursor waits where loading starts: the supplier, or the search once there is one.
+  useEffect(() => {
+    if (visible && !pending) (supplier.trim() ? searchRef : supplierRef).current?.focus();
+  }, [visible, pending]);
 
   function clearForm() {
     setCreatedIds([]);
@@ -242,6 +248,7 @@ export function RealReceipts({ client, userId, visible }) {
     clearForm();
     setValidation("");
     operation.clearError();
+    supplierRef.current?.focus();
   }
 
   function addProduct(product) {
@@ -273,6 +280,20 @@ export function RealReceipts({ client, userId, visible }) {
     if (product.unit_type === "variable") return;
     setCreatedIds((current) => [...current, product.id]);
     addProduct(product);
+  }
+
+  // Arrows walk from the search through the results; Enter on a result adds it.
+  function moveThroughResults(event) {
+    if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
+    const stops = [searchRef.current, ...resultsRef.current?.querySelectorAll("button:enabled") ?? []];
+    if (stops.length === 1) return;
+    event.preventDefault();
+    stops[stops.indexOf(event.target) + (event.key === "ArrowDown" ? 1 : -1)]?.focus();
+  }
+
+  function removeLine(productId) {
+    setLines((current) => current.filter((line) => line.product.id !== productId));
+    searchRef.current?.focus();
   }
 
   // Scanning the next product while the cursor waits for a quantity searches it instead.
@@ -315,7 +336,8 @@ export function RealReceipts({ client, userId, visible }) {
   }
 
   const figures = lines.map(lineFigures);
-  const linesTotal = figures.reduce((sum, figure) => sum + (figure?.subtotalCents ?? 0), 0);
+  // What is owed to the supplier does not depend on the gain, which is the last field to be typed.
+  const linesTotal = lines.reduce((sum, line) => sum + (lineFigures({ ...line, gain: "0" })?.subtotalCents ?? 0), 0);
 
   const updateLine = (productId, field, value) => setLines((current) =>
     current.map((line) => line.product.id === productId ? { ...line, [field]: value } : line));
@@ -325,141 +347,160 @@ export function RealReceipts({ client, userId, visible }) {
     return alert ? [{ id: line.product.id, name: line.product.name, alert }] : [];
   });
 
+  // A new warning makes the fixed bar taller: keep the field being typed above it.
+  useEffect(() => {
+    const field = document.activeElement;
+    if (priceAlerts.length && field?.closest(".purchase-lines")) field.scrollIntoView({ block: "nearest" });
+  }, [priceAlerts.length]);
+
+  // The results open between the search and the fixed bar, never behind it.
+  useEffect(() => {
+    if (matches) resultsRef.current?.scrollIntoView({ block: "nearest" });
+  }, [matches]);
+
+  // F4 registers from anywhere on the screen, like charging in Caja.
+  useEffect(() => {
+    if (!visible) return;
+    function handleShortcut(event) {
+      if (event.key !== "F4" || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      if (!operation.busy && !operation.storageError) formRef.current?.requestSubmit();
+    }
+    window.addEventListener("keydown", handleShortcut);
+    return () => window.removeEventListener("keydown", handleShortcut);
+  });
+
   const errorNotice = error && <p className="web-error" role="alert" ref={errorRef}>{error}</p>;
 
   return <div hidden={!visible} className="purchase-page">
     <div className="web-page-heading"><h1>Compras</h1></div>
     {notice && <p className="web-success" role="status">{notice}</p>}
     <div className="web-purchases">
-      <section className="purchase-receipt" aria-labelledby="real-receipt-title">
-        <h2 id="real-receipt-title">Recepción de mercadería</h2>
+      <section aria-label="Recepción de mercadería">
         {operation.storageError && <p className="web-error" role="alert">Este navegador no puede conservar una confirmación pendiente.</p>}
-        {creating ? <div className="web-card"><ReceiptProductEditor client={client} initialFields={creating}
+        {creating ? <ReceiptProductEditor client={client} initialFields={creating}
           categories={(catalog?.categories ?? []).map((category) => ({ category }))} suppliers={knownSuppliers}
-          onClose={() => setCreating(null)} onSaved={productCreated} /></div>
-        : operation.pending ? <div className="web-pending purchase-strong">
+          onClose={() => setCreating(null)} onSaved={productCreated} />
+        : operation.pending ? <div className="web-pending">
           {errorNotice}
           <p>Hay una recepción pendiente de verificar.</p>
-          <button type="button" className="purchase-submit" disabled={operation.busy || operation.storageError}
+          <button type="button" className="web-primary" disabled={operation.busy || operation.storageError}
             onClick={() => operation.submit(operation.pending)}>{operation.busy ? "Confirmando…" : "Reintentar confirmación"}</button>
-        </div> : <form className="purchase-form" onSubmit={prepare} onKeyDown={focusNextFieldOnEnter}>
+        </div> : <form className="purchase-form" ref={formRef} onSubmit={prepare} onKeyDown={focusNextFieldOnEnter}>
           <fieldset className="purchase-head">
-            <label className="purchase-supplier"><span>Proveedor{newSupplier && <span className="purchase-pill purchase-pill-new">Proveedor nuevo</span>}</span>
-              <input required list={suppliersId} maxLength={150} value={supplier} autoComplete="off"
+            <label className="purchase-supplier"><span>Proveedor{newSupplier && <b> nuevo</b>}</span>
+              <input ref={supplierRef} required list={suppliersId} maxLength={150} value={supplier} autoComplete="off"
                 placeholder="Elegí o escribí un proveedor" onChange={(event) => setSupplier(event.target.value)} />
               <datalist id={suppliersId}>{knownSuppliers.map((name) => <option key={name} value={name} />)}</datalist>
             </label>
-            <label>Fecha de recepción<input required type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
+            <label>Fecha<input required type="date" value={date} onChange={(event) => setDate(event.target.value)} /></label>
             <label>Tipo de comprobante
               <select required value={documentType} onChange={(event) => setDocumentType(event.target.value)}>
                 {Object.entries(receiptDocumentTypes).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>
             </label>
-            <label className="purchase-number">Número de comprobante<input required maxLength={14} value={documentNumber} placeholder="0005-00002528"
+            <label>Número de comprobante<input required maxLength={14} value={documentNumber} placeholder="0005-00002528"
               autoComplete="off" onChange={(event) => setDocumentNumber(event.target.value)} /></label>
             <label>Total del comprobante<input inputMode="decimal" value={total} onChange={(event) => setTotal(event.target.value)} /></label>
           </fieldset>
-          <label className="purchase-scan">
-            <Barcode size={30} aria-hidden="true" />
-            <input ref={searchRef} type="search" maxLength={150} value={query} aria-label="Buscar producto por nombre o código de barras"
-              placeholder="Escaneá o buscá un producto" onKeyDown={(event) => {
-              // Enter (or a scanner) adds the product instead of submitting the receipt.
-              if (event.key !== "Enter") return;
-              event.preventDefault();
-              if (matches === null && query.trim()) setAddOnResults(true);
-              else addSearchMatch();
-            }} onChange={(event) => {
-              setQuery(event.target.value);
-              setAddOnResults(false);
-              setMatches(null);
-              setSearchError(false);
-            }} />
-          </label>
-          {query.trim() && <div className="purchase-results">
-            {searchError ? <p className="web-error" role="alert">No se pudo buscar el producto.</p>
-              : matches === null ? <p role="status">Buscando…</p>
-              : <ul className="web-products web-search-results" aria-label="Productos encontrados">
-                {matches.map((product) => <li key={product.id}>
-                  <button type="button" disabled={lines.some((line) => line.product.id === product.id)} onClick={() => addProduct(product)}>
-                    <span><strong>{product.name}</strong>{product.barcode && <small>{product.barcode}</small>}</span>Agregar
-                  </button>
-                </li>)}
-                <li>
-                  <button type="button" onClick={() => setCreating(newProductFields(query.trim(), supplier))}>
-                    <span><strong>Crear «{query.trim()}»</strong></span>Crear producto
-                  </button>
-                </li>
-              </ul>}
-          </div>}
-          {lines.length > 0 && <ol className="purchase-lines">{lines.map((line, index) => {
-            const { product, quantity, cost, discount, gain } = line;
-            const created = createdIds.includes(product.id);
-            const newPrice = figures[index]?.priceCents ?? null;
-            const alerted = priceAlerts.some((alert) => alert.id === product.id);
-            return <li key={product.id} className="purchase-tag" data-alert={alerted ? "true" : undefined}>
-              <div className="purchase-tag-heading">
-                <strong>{product.name}</strong>
-                {!created && <span className="purchase-pill purchase-pill-quiet">Existencia actual: {stockLabel(product.stock_milli, product.unit_type)}</span>}
-                <button type="button" className="purchase-link" aria-label={`Quitar ${product.name}`}
-                  onClick={() => setLines((current) => current.filter((line) => line.product.id !== product.id))}>Quitar</button>
-              </div>
-              <div className="purchase-tag-fields">
-                <label>Cantidad {product.unit_type === "kg" ? "(kg)" : "(u.)"}
-                  <input required inputMode={product.unit_type === "kg" ? "decimal" : "numeric"} value={quantity}
+          <div className="purchase-search" onKeyDown={moveThroughResults}>
+            <label className="purchase-scan">
+              <Barcode size={24} aria-hidden="true" />
+              <input ref={searchRef} type="search" maxLength={150} value={query} aria-label="Buscar producto por nombre o código de barras"
+                placeholder="Escaneá o buscá un producto" onKeyDown={(event) => {
+                // Enter (or a scanner) adds the product instead of submitting the receipt.
+                if (event.key !== "Enter") return;
+                event.preventDefault();
+                if (matches === null && query.trim()) setAddOnResults(true);
+                else addSearchMatch();
+              }} onChange={(event) => {
+                setQuery(event.target.value);
+                setAddOnResults(false);
+                setMatches(null);
+                setSearchError(false);
+              }} />
+            </label>
+            {query.trim() && <div className="purchase-results" ref={resultsRef}>
+              {searchError ? <p className="web-error" role="alert">No se pudo buscar el producto.</p>
+                : matches === null ? <p role="status">Buscando…</p>
+                : <ul className="web-products" aria-label="Productos encontrados">
+                  {matches.map((product) => <li key={product.id}>
+                    <button type="button" disabled={lines.some((line) => line.product.id === product.id)} onClick={() => addProduct(product)}>
+                      <span>{product.name}</span>{product.barcode && <small>{product.barcode}</small>}
+                    </button>
+                  </li>)}
+                  <li>
+                    <button type="button" onClick={() => setCreating(newProductFields(query.trim(), supplier))}>
+                      <strong>Crear «{query.trim()}»</strong>
+                    </button>
+                  </li>
+                </ul>}
+            </div>}
+          </div>
+          {lines.length > 0 && <table className="purchase-lines" onFocus={(event) => event.target.scrollIntoView({ block: "nearest" })}>
+            <thead><tr>
+              <th scope="col">Producto</th><th scope="col">Cantidad</th><th scope="col">Costo $</th><th scope="col">Descuento $</th>
+              <th scope="col">Ganancia %</th><th scope="col">Precio en Caja</th><td />
+            </tr></thead>
+            <tbody>{lines.map((line, index) => {
+              const { product, quantity, cost, discount, gain } = line;
+              const created = createdIds.includes(product.id);
+              const kilo = product.unit_type === "kg";
+              const oldPrice = created ? null : product.price_cents ?? 0;
+              const newPrice = figures[index]?.priceCents ?? null;
+              const alerted = priceAlerts.some((alert) => alert.id === product.id);
+              return <tr key={product.id} data-alert={alerted ? "true" : undefined}>
+                <th scope="row">{product.name}
+                  {!created && product.stock_milli != null && <small>Existencia: {stockLabel(product.stock_milli, product.unit_type)}</small>}</th>
+                <td data-label={kilo ? "Cant. (kg)" : "Cantidad"}><span className="purchase-quantity">
+                  <input required inputMode={kilo ? "decimal" : "numeric"} value={quantity} aria-label={`Cantidad de ${product.name} (${kilo ? "kg" : "unidades"})`}
                     ref={(element) => {
                       if (!element || focusQuantity.current !== product.id) return;
                       focusQuantity.current = null;
                       element.focus();
                     }} onKeyDown={(event) => scanFromQuantity(event, product.id)}
                     onChange={(event) => updateLine(product.id, "quantity", event.target.value)} />
-                </label>
-                <label>Costo {product.unit_type === "kg" ? "por kilo" : "unitario"}
-                  <input required inputMode="decimal" value={cost}
-                    onChange={(event) => updateLine(product.id, "cost", event.target.value)} />
-                </label>
-                <label>Descuento $
-                  <input inputMode="decimal" value={discount} placeholder="0"
-                    onChange={(event) => updateLine(product.id, "discount", event.target.value)} />
-                </label>
-                <label>Ganancia %
-                  <input required inputMode="decimal" value={gain} onKeyDown={(event) => {
-                    // Enter on the last line goes back to the search, to load the next product.
-                    if (event.key !== "Enter" || index < lines.length - 1) return;
-                    event.preventDefault();
-                    searchRef.current?.focus();
-                  }}
-                    onChange={(event) => updateLine(product.id, "gain", event.target.value)} />
-                </label>
-              </div>
-              <p className="purchase-tag-price" data-ready={newPrice != null ? "true" : undefined}>
-                <span>Precio en Caja{!created && newPrice != null && <s>{formatMoney(product.price_cents ?? 0)}</s>}</span>
-                <strong>{newPrice != null ? formatMoney(newPrice) : created ? "—" : formatMoney(product.price_cents ?? 0)}</strong>
-              </p>
-            </li>;
-          })}</ol>}
+                  <small aria-hidden="true">{kilo ? "kg" : "un."}</small></span></td>
+                <td data-label="Costo $"><input required inputMode="decimal" value={cost} aria-label={`Costo ${kilo ? "por kilo" : "unitario"} de ${product.name}`}
+                  onChange={(event) => updateLine(product.id, "cost", event.target.value)} /></td>
+                <td data-label="Desc. $"><input inputMode="decimal" value={discount} placeholder="0" aria-label={`Descuento en pesos de ${product.name}`}
+                  onChange={(event) => updateLine(product.id, "discount", event.target.value)} /></td>
+                <td data-label="Gan. %"><input required inputMode="decimal" value={gain} aria-label={`Ganancia sobre costo de ${product.name} (%)`} onKeyDown={(event) => {
+                  // Enter on the last line goes back to the search, to load the next product.
+                  if (event.key !== "Enter" || index < lines.length - 1) return;
+                  event.preventDefault();
+                  searchRef.current?.focus();
+                }} onChange={(event) => updateLine(product.id, "gain", event.target.value)} /></td>
+                <td className="purchase-price" data-label="Precio en Caja">
+                  {newPrice != null ? <strong>{formatMoney(newPrice)}</strong> : <span>{oldPrice ? formatMoney(oldPrice) : "—"}</span>}
+                  {newPrice != null && oldPrice > 0 && oldPrice !== newPrice && <s>{formatMoney(oldPrice)}</s>}
+                </td>
+                <td className="purchase-remove"><button type="button" title="Quitar" aria-label={`Quitar ${product.name}`}
+                  onClick={() => removeLine(product.id)}><X size={18} aria-hidden="true" /></button></td>
+              </tr>;
+            })}</tbody>
+          </table>}
           {askOtherSupplier && <label className="web-check">
             <input type="checkbox" checked={otherSupplier} onChange={(event) => setOtherSupplier(event.target.checked)} />
             Es otro proveedor que usa la misma numeración de comprobante.
           </label>}
-          <div className="purchase-strong">
-            <p className="purchase-total">
-              <span>Total de la compra{lines.length > 0 && <small>{lines.length === 1 ? "1 producto" : `${lines.length} productos`}</small>}</span>
-              <strong>{formatMoney(linesTotal)}</strong>
-            </p>
+          <div className="purchase-bar">
             {priceAlerts.length > 0 && <div className="web-warning" role="status">
               <strong>Revisá el costo</strong>
               <ul>{priceAlerts.map(({ id, name, alert }) => <li key={id}>{name} · {alert}</li>)}</ul>
             </div>}
             {errorNotice}
-            <div className="purchase-actions">
-              <button className="purchase-submit" disabled={operation.storageError || operation.busy}>
-                {operation.busy ? "Registrando…" : "Registrar recepción"}</button>
-              {draftText !== null && <button type="button" className="purchase-link" onClick={discard}>Descartar</button>}
-            </div>
+            {lines.length > 0 && <p className="purchase-total">
+              <span>Total · {lines.length === 1 ? "1 producto" : `${lines.length} productos`}</span>
+              <strong>{formatMoney(linesTotal)}</strong>
+            </p>}
+            {draftText !== null && <button type="button" className="purchase-link" onClick={discard}>Descartar</button>}
+            <button className="web-primary purchase-submit" aria-keyshortcuts="F4" disabled={operation.storageError || operation.busy}>
+              <kbd>F4</kbd> {operation.busy ? "Registrando…" : "Registrar recepción"}</button>
           </div>
         </form>}
       </section>
-      <section className="purchase-recent" aria-labelledby="real-receipt-history-title">
+      <section aria-labelledby="real-receipt-history-title">
         <h2 id="real-receipt-history-title">Recepciones recientes</h2>
         {historyError ? <p className="web-error" role="alert">No se pudo consultar el historial.</p> : <ReceiptHistory client={client} receipts={history}
           onVoided={() => setRefresh((value) => value + 1)} />}

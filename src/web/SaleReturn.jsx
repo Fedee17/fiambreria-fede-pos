@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PAYMENT_METHOD_LABELS } from "../data/paymentLogic.js";
 import { formatMoney, formatQuantity } from "./checkoutModel.js";
 import { parseQuantityMilli } from "./numberInput.js";
@@ -20,10 +20,10 @@ const quantityOf = (item, text) => {
   return quantity;
 };
 
-// Everything still sold starts selected: voiding the whole sale takes one click.
-export function SaleReturn({ client, sale, ownerSlot, onDone, onCancel }) {
+// Starts with the chosen line, or with everything still sold: either way it only needs confirming.
+export function SaleReturn({ client, sale, line, ownerSlot, onDone, onCancel }) {
   const items = sale.items.filter((item) => pendingMilli(item) > 0);
-  const [selected, setSelected] = useState(() => Object.fromEntries(items.map((item) => [lineKey(item), true])));
+  const [selected, setSelected] = useState(() => Object.fromEntries(items.map((item) => [lineKey(item), !line || lineKey(item) === line])));
   const [amounts, setAmounts] = useState(() => Object.fromEntries(items.map((item) => [lineKey(item), formatQuantity(pendingMilli(item))])));
   const [reason, setReason] = useState("charge_error");
   const [busy, setBusy] = useState(false);
@@ -31,6 +31,13 @@ export function SaleReturn({ client, sale, ownerSlot, onDone, onCancel }) {
   // A request without an answer may have been registered: it can only be sent again as it was.
   const [uncertain, setUncertain] = useState(null);
   const sending = useRef(false);
+  const form = useRef(null);
+
+  useEffect(() => {
+    const field = form.current.querySelector('input[inputmode="decimal"]:enabled, select');
+    field.focus();
+    if (field.tagName === "INPUT") field.select();
+  }, []);
 
   let plan = null;
   let problem = "";
@@ -72,7 +79,7 @@ export function SaleReturn({ client, sale, ownerSlot, onDone, onCancel }) {
   }
 
   return (
-    <form className="sale-return" onSubmit={submit} aria-label="Anular venta">
+    <form className="sale-return" ref={form} onSubmit={submit} aria-label="Anular venta">
       <ul>
         {items.map((item) => {
           const key = lineKey(item);
@@ -83,8 +90,8 @@ export function SaleReturn({ client, sale, ownerSlot, onDone, onCancel }) {
                 onChange={(event) => setSelected({ ...selected, [key]: event.target.checked })} />
               <span>{item.name}</span>
             </label>
-            {countable && <label className="sale-return-quantity">
-              <input inputMode="decimal" value={amounts[key]} disabled={locked || !selected[key]} aria-label={`Cantidad de ${item.name}`}
+            {countable && selected[key] && <label className="sale-return-quantity">
+              <input inputMode="decimal" value={amounts[key]} disabled={locked} aria-label={`Cantidad de ${item.name}`}
                 onChange={(event) => setAmounts({ ...amounts, [key]: event.target.value })} />
               <span>{item.unit_type === "kg" ? "kg" : "u."}</span>
             </label>}

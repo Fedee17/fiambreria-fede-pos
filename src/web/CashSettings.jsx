@@ -68,36 +68,37 @@ export function CashSettings({ client, visible }) {
       {!draft ? <p className={error ? "web-error" : undefined} role={error ? "alert" : "status"}>{error || "Cargando…"}</p>
         : <form onSubmit={submit}>
           <fieldset className="settings-fields" disabled={busy}>
-            {choices.map(([key, label, options]) => <fieldset key={key} className="settings-group">
-              <legend>{label}</legend>
+            {choices.map(([key, label, options]) => <div key={key} role="radiogroup" aria-labelledby={`settings-${key}`} className="settings-row">
+              <span id={`settings-${key}`}>{label}</span>
               <div className="settings-options">
                 {options.map(([value, text]) => <label key={value} className="settings-option">
                   <input type="radio" name={key} checked={draft[key] === value} onChange={() => change({ [key]: value })} />
-                  <span>{text}</span>
+                  {text}
                 </label>)}
               </div>
-            </fieldset>)}
-            <fieldset className="settings-group settings-full">
-              <legend>Movimientos</legend>
+            </div>)}
+            <div role="group" aria-labelledby="settings-movements" className="settings-row">
+              <span id="settings-movements">Movimientos</span>
               <div className="settings-options">
-                {movementOrder.map((kind) => <label key={kind} className="settings-option" data-kind="check">
+                {movementOrder.map((kind) => <label key={kind} className="settings-option">
                   <input type="checkbox" checked={draft.movements.includes(kind)}
                     onChange={(event) => change({ movements: movementOrder.filter((id) =>
                       id === kind ? event.target.checked : draft.movements.includes(id)) })} />
-                  <span>{movementTotals[kind]}</span>
+                  {movementTotals[kind]}
                 </label>)}
               </div>
-            </fieldset>
-            <label className="settings-option settings-wide" data-kind="check">
-              <input type="checkbox" checked={draft.check_methods} onChange={(event) => change({ check_methods: event.target.checked })} />
-              <span>Controlar también transferencias, tarjetas y QR</span>
-            </label>
+            </div>
+            <div className="settings-row">
+              <span>Otros medios</span>
+              <label className="settings-option">
+                <input type="checkbox" checked={draft.check_methods} onChange={(event) => change({ check_methods: event.target.checked })} />
+                Controlar también transferencias, tarjetas y QR
+              </label>
+            </div>
           </fieldset>
           {error && <p className="web-error" role="alert">{error}</p>}
-          {notice && <p className="web-success" role="status">{notice}</p>}
-          <div className="settings-actions">
-            <button className="web-primary" disabled={busy || !changed}>{busy ? "Guardando…" : "Guardar"}</button>
-          </div>
+          {notice && <p className="settings-saved" role="status">{notice}</p>}
+          {(changed || busy) && <button className="web-primary" disabled={busy}>{busy ? "Guardando…" : "Guardar"}</button>}
         </form>}
     </section>
   </>;

@@ -24,16 +24,16 @@ export function TicketInputForm({ product, amountCents, disabled, onConfirm, onC
       }
     }}>
       <p><strong>{product.name}</strong>{amountCents != null && <> · Etiqueta {formatMoney(amountCents)}</>}</p>
-      <label>{label}
-        <input autoFocus inputMode="decimal" value={value} disabled={disabled}
-          aria-invalid={!!error} aria-describedby={error ? "cashier-scale-error" : undefined}
-          onChange={(event) => { setValue(event.target.value); setError(""); }} />
-      </label>
-      {error && <p className="web-error" id="cashier-scale-error" role="alert">{error}</p>}
-      <div className="cashier-scale-actions">
+      <div className="cashier-scale-fields">
+        <label>{label}
+          <input autoFocus inputMode="decimal" value={value} disabled={disabled}
+            aria-invalid={!!error} aria-describedby={error ? "cashier-scale-error" : undefined}
+            onChange={(event) => { setValue(event.target.value); setError(""); }} />
+        </label>
         <button className="web-primary" type="submit" disabled={disabled}>Agregar al ticket</button>
         <button className="web-quiet" type="button" onClick={onCancel}>{cancelLabel}</button>
       </div>
+      {error && <p className="web-error" id="cashier-scale-error" role="alert">{error}</p>}
     </form>
   );
 }

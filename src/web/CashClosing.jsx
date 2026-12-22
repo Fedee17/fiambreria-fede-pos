@@ -3,6 +3,7 @@ import { ownerName } from "../data/cashierOwners.js";
 import { PAYMENT_METHOD_LABELS } from "../data/paymentLogic.js";
 import { closingPlan, methodDifferences, moneyInput, moneyOut, movementLabels, movementOrder, movementTotals } from "./cashClosingModel.js";
 import { businessDateTime, formatMoney } from "./checkoutModel.js";
+import { focusNextFieldOnEnter } from "./formNavigation.js";
 import { parseMoneyCents } from "./numberInput.js";
 import { addCashMovement, closeCash, getCashStatus, openCash, voidCashMovement } from "./supabase.js";
 import { serverRejected } from "./usePendingOperation.js";
@@ -33,7 +34,7 @@ function Row({ label, cents, out = false, strong = false }) {
 function Summary({ status, fund }) {
   const { figures } = status;
   const cash = figures.methods.find(({ method }) => method === "cash");
-  return <dl className="cash-summary">
+  return <dl>
     <div className="cash-row"><dt>Fondo inicial</dt><dd>{fund ?? formatMoney(figures.opening_cents)}</dd></div>
     <Row label="Ventas en efectivo" cents={cash?.paid_cents} />
     <Row label="Devoluciones en efectivo" cents={cash?.refunded_cents} out />
@@ -189,9 +190,9 @@ function CountForm({ client, ownerSlot, status, blocked, onClosed, onStale }) {
   const locked = busy || uncertain !== null;
   return <form className="cash-count" onSubmit={submit} aria-label="Conteo">
     <fieldset disabled={locked}>
-      {settings.cash_count === "bills" ? <div className="cash-bills">
-        {settings.bill_values.map((value) => <label key={value}>${value.toLocaleString("es-AR")}
-          <input inputMode="numeric" value={count.bills[value] ?? ""} maxLength={6} aria-label={`Billetes de $${value.toLocaleString("es-AR")}`}
+      {settings.cash_count === "bills" ? <div className="cash-bills" onKeyDown={focusNextFieldOnEnter}>
+        {settings.bill_values.map((value, index) => <label key={value}>${value.toLocaleString("es-AR")}
+          <input inputMode="numeric" autoFocus={index === 0} value={count.bills[value] ?? ""} maxLength={6} aria-label={`Billetes de $${value.toLocaleString("es-AR")}`}
             onChange={(event) => change({ bills: { ...count.bills, [value]: event.target.value } })} />
         </label>)}
         <label>Monedas
@@ -207,7 +208,7 @@ function CountForm({ client, ownerSlot, status, blocked, onClosed, onStale }) {
             onChange={(event) => change({ methods: { ...count.methods, [method]: event.target.value } })} />
         </label>)}
       </div>}
-      <label className="cash-left">Queda en caja
+      <label>Queda en caja
         <input inputMode="decimal" maxLength={16}
           value={count.left ?? (plan ? moneyInput(plan.left_cents) : "")}
           onChange={(event) => change({ left: event.target.value })} />
@@ -215,26 +216,24 @@ function CountForm({ client, ownerSlot, status, blocked, onClosed, onStale }) {
     </fieldset>
     {(problem || error) && <p className="web-error" role="alert">{error || problem}</p>}
     {blocked && <p className="web-warning" role="status">Esperá a que se registren las ventas sin conexión.</p>}
-    <div className="cash-verdict">
-      {plan && <dl className="cash-verdict-figures">
-        <div className={`cash-row cash-difference${plan.difference_cents ? " cash-off" : ""}`}>
-          <dt>Diferencia</dt><dd>{plan.difference_cents ? signed(plan.difference_cents) : "Sin diferencia"}</dd>
-        </div>
-        <div className="cash-row"><dt>Contado</dt><dd>{formatMoney(plan.counted_cents)}</dd></div>
-        {methodDifferences(status.figures, plan.methods).map(({ method, cents }) =>
-          <div key={method} className="cash-row cash-off"><dt>{PAYMENT_METHOD_LABELS[method]}</dt><dd>{signed(cents)}</dd></div>)}
-        <div className="cash-row"><dt>Se retira</dt><dd>{formatMoney(plan.taken_cents)}</dd></div>
-      </dl>}
-      <button className="web-primary cash-close-button" disabled={busy || blocked || (!plan && !uncertain)}>
-        {busy ? "Cerrando…" : uncertain ? "Reintentar" : "Cerrar caja"}
-      </button>
-    </div>
+    <dl>
+      {settings.cash_count === "bills" && <div className="cash-row"><dt>Contado</dt><dd>{plan ? formatMoney(plan.counted_cents) : "—"}</dd></div>}
+      <div className="cash-row"><dt>Se retira</dt><dd>{plan ? formatMoney(plan.taken_cents) : "—"}</dd></div>
+      {plan && methodDifferences(figures, plan.methods).map(({ method, cents }) =>
+        <div key={method} className="cash-row cash-off"><dt>Diferencia en {PAYMENT_METHOD_LABELS[method]}</dt><dd>{signed(cents)}</dd></div>)}
+      <div className={plan?.difference_cents ? "cash-row cash-row-total cash-off" : "cash-row cash-row-total"}>
+        <dt>Diferencia</dt><dd>{!plan ? "—" : plan.difference_cents ? signed(plan.difference_cents) : "Sin diferencia"}</dd>
+      </div>
+    </dl>
+    <button className="web-primary" disabled={busy || blocked || (!plan && !uncertain)}>
+      {busy ? "Cerrando…" : uncertain ? "Reintentar" : "Cerrar caja"}
+    </button>
   </form>;
 }
 
 function Closings({ closings }) {
   if (!closings.length) return null;
-  return <details className="cash-closings">
+  return <details className="cash-more">
     <summary>Cierres anteriores</summary>
     <ul className="web-history">
       {closings.map((closing) => <li key={closing.id}>
@@ -287,16 +286,20 @@ export function CashClosing({ client, ownerSlot, blocked, onClose }) {
             {" · "}{status.figures.sales} {status.figures.sales === 1 ? "venta" : "ventas"} · {formatMoney(status.figures.sales_cents)}</p>
           <Summary status={status} fund={!daily && !status.period.session_id && quiet ? <OpeningFund key={reload} client={client} ownerSlot={ownerSlot} status={status} onSaved={refresh} />
             : null} />
-          {others.length > 0 && <p className="web-muted">
-            {others.map(({ method, paid_cents, refunded_cents }) => `${PAYMENT_METHOD_LABELS[method]} ${formatMoney(paid_cents - refunded_cents)}`).join(" · ")}
-          </p>}
-          {status.settings.movements.length > 0 && <MovementForm client={client} ownerSlot={ownerSlot}
-            kinds={movementOrder.filter((kind) => status.settings.movements.includes(kind))} onSaved={refresh} />}
+          {others.length > 0 && <dl className="cash-other-methods">
+            {others.map(({ method, paid_cents, refunded_cents }) => <div key={method} className="cash-row">
+              <dt>{PAYMENT_METHOD_LABELS[method]}</dt><dd>{formatMoney(paid_cents - refunded_cents)}</dd></div>)}
+          </dl>}
+          {status.settings.movements.length > 0 && <details className="cash-more"
+            onToggle={(event) => { if (event.currentTarget.open) event.currentTarget.querySelector("input").focus(); }}>
+            <summary>Anotar movimiento</summary>
+            <MovementForm client={client} ownerSlot={ownerSlot}
+              kinds={movementOrder.filter((kind) => status.settings.movements.includes(kind))} onSaved={refresh} />
+          </details>}
           {status.movements.length > 0 && <ul className="cash-movements">
             {status.movements.map((movement) => <li key={movement.id} className={movement.voided ? "cash-voided" : undefined}>
               <span>{movementLabels[movement.kind]}{movement.note && ` · ${movement.note}`}
-                <small>{businessDateTime.format(new Date(movement.created_at))} · {ownerName(movement.owner_slot)}</small></span>
-              {movement.voided && <span className="cash-pill cash-pill-strong">Anulado</span>}
+                <small>{businessDateTime.format(new Date(movement.created_at))} · {ownerName(movement.owner_slot)}{movement.voided && <> · <b>Anulado</b></>}</small></span>
               <strong>{moneyOut.has(movement.kind) ? "−" : "+"}{formatMoney(movement.amount_cents)}</strong>
               {!movement.voided && <button type="button" className="web-remove" onClick={async () => {
                 const { error } = await voidCashMovement(client, movement.id, ownerSlot).then((result) => result, (failure) => ({ error: failure }));

@@ -1,8 +1,9 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useId, useRef, useState } from "react";
 import { MagnifyingGlass } from "@phosphor-icons/react";
 import {
   catalogDraft, catalogPayload, changeProductDraft, gainCents, productCategoryOptions, productFields, receiptDateText,
-  receiptQuantityText, roundUpToHundredPesos, scaledText, suggestedRealPrice, unusualChange,
+  receiptQuantityText, roundUpToHundredPesos, scaledText, suggestedRealPrice, unclassifiedCategory,
+  unusualChange,
 } from "./catalogModel.js";
 import { formatMoney } from "./checkoutModel.js";
 import { parseCostMicros, parseMoneyCents } from "./numberInput.js";
@@ -87,7 +88,9 @@ function displayedValue(key, value) {
   return value || "Sin valor";
 }
 
-function ProductEditor({ client, product, initialBarcode, initialFields, categories, suppliers = [], onClose, onSaved }) {
+const reveal = (element) => element?.scrollIntoView({ block: "nearest" });
+
+function ProductEditor({ client, product, initialBarcode, initialFields, categories, suppliers = [], blocked, onDirtyChange, onScan, onClose, onSaved }) {
   const headingId = useId();
   const suppliersId = useId();
   const [receipts, setReceipts] = useState(product ? null : []);
@@ -104,6 +107,11 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const saving = useRef(false);
+  const nameField = useRef(null);
+  const priceField = useRef(null);
+  const beforePrice = useRef(draft);
+  const activeField = useRef(null);
+  const saveButton = useRef(null);
   // Last sale price the operator typed (or the saved one): restored while cost or gain is incomplete.
   const typedPrice = useRef(draft.price_cents);
   const pricing = roundedPrice(draft.price_cents);
@@ -112,7 +120,18 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
   const priceAlert = changingPrice ? unusualChange(baseline.price_cents, pricing.cents) : null;
   // The shelf label prints the saved sheet: any unsaved name, unit or price change must be saved first.
   const variable = draft.unit_type === "variable";
+  const unsaved = busy || (baseline && Object.entries(productDraft(baseline)).some(([key, value]) => draft[key] !== value));
   const labelOutdated = baseline && (changingPrice || draft.name.trim() !== baseline.name || draft.unit_type !== baseline.unit_type);
+
+  // The price is what changes most: a saved product opens with it selected, ready to be typed over.
+  useEffect(() => {
+    if (productId && priceField.current) {
+      priceField.current.focus();
+      priceField.current.select();
+    } else nameField.current.focus();
+  }, [productId]);
+
+  useEffect(() => { onDirtyChange?.(Boolean(unsaved)); }, [onDirtyChange, unsaved]);
 
   useEffect(() => {
     if (!productId) return;
@@ -202,6 +221,20 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
     }
   }
 
+  // In a saved product, Enter goes from the price to the save button (through "Activo en Caja" when it is off).
+  function advance(event) {
+    // The price has the focus: a scanned barcode lands here and is not a price. Undo it and look for that product.
+    if (onScan && event.key === "Enter" && event.target === priceField.current && /^[0-9]{8,14}$/.test(draft.price_cents.trim())) {
+      event.preventDefault();
+      typedPrice.current = beforePrice.current.price_cents;
+      setDraft(beforePrice.current);
+      onScan(draft.price_cents.trim());
+    } else if (baseline && event.key === "Enter" && [priceField.current, activeField.current].includes(event.target)) {
+      event.preventDefault();
+      (event.target === priceField.current && !draft.active ? activeField : saveButton).current.focus();
+    } else focusNextFieldOnEnter(event);
+  }
+
   function fields(keys) {
     return productFields.filter(([key]) => keys.includes(key)).map(([key, label, attributes]) => (
       <label key={key}>{label}
@@ -209,7 +242,8 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
           ? <select value={draft.category} onChange={(event) => change(key, event.target.value)}>
             {[...new Set([...categories, draft.category])].map((category) => <option key={category}>{category}</option>)}
           </select>
-          : <input {...attributes} autoFocus={key === "name"} value={draft[key]}
+          : <input {...attributes} ref={{ name: nameField, price_cents: priceField }[key]} value={draft[key]}
+              onFocus={key === "price_cents" ? () => { beforePrice.current = draft; } : undefined}
             onChange={(event) => change(key, event.target.value)} />}
       </label>
     ));
@@ -217,11 +251,14 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
 
   return (
     <section className="products-editor" aria-labelledby={headingId}>
-      <h2 id={headingId}>{baseline ? `Editar ${baseline.name}` : "Nuevo producto"}</h2>
-      <form className="products-form" onSubmit={submit} onKeyDown={focusNextFieldOnEnter}>
-        <fieldset className="products-block" disabled={busy || stale}>
-          <legend>Producto</legend>
-          <div className="products-name-row">
+      <form className="products-form" onSubmit={submit} onKeyDown={advance}>
+        <div className="products-editor-heading">
+          <h2 id={headingId}>{baseline ? "Editar producto" : "Nuevo producto"}</h2>
+          <label className="web-check"><input ref={activeField} type="checkbox" checked={draft.active} disabled={busy || stale}
+            onChange={(event) => change("active", event.target.checked)} />Activo en Caja</label>
+        </div>
+        <fieldset className="products-fields" disabled={busy || stale}>
+          <div className="products-row products-name-row">
             {fields(["name"])}
             <label>Unidad de venta
               <select value={draft.unit_type} onChange={(event) => change("unit_type", event.target.value)}>
@@ -229,65 +266,47 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
               </select>
             </label>
           </div>
-          <div className="products-pair">{fields(["category", "barcode"])}</div>
-          <label className="products-active"><input type="checkbox" checked={draft.active}
-            onChange={(event) => change("active", event.target.checked)} />Activo en Caja</label>
-        </fieldset>
-        {!variable && <fieldset className="products-block" disabled={busy || stale}>
-          <legend>Precio</legend>
-          <div className="products-pair">
-            <label>Último costo de compra
-              <input inputMode="decimal" value={draft.last_purchase_cost_micros}
-                onChange={(event) => change("last_purchase_cost_micros", event.target.value)} />
-            </label>
-            {fields(["gain_basis_points"])}
-          </div>
-          <div className="products-price-row">
-            {fields(["price_cents"])}
-            <div className="products-price-tag" data-alert={priceAlert ? "true" : undefined}>
-              <p><strong>{draft.name.trim() || "Nuevo producto"}</strong><span>Precio final en Caja</span></p>
-              <p className="products-price-strip"><output>{price == null ? "—" : formatMoney(price)}</output>
-                <small>{draft.unit_type === "kg" ? "/kg" : "u."}</small></p>
+          {!variable && <div>
+            <div className="products-row products-price-row">
+              {fields(["price_cents"])}
+              <label>Último costo de compra
+                <input inputMode="decimal" value={draft.last_purchase_cost_micros}
+                  onChange={(event) => change("last_purchase_cost_micros", event.target.value)} />
+              </label>
+              {fields(["gain_basis_points"])}
             </div>
-          </div>
-          {changingPrice && !linkedUnits && <p className="products-linked">{linkError
-            ? "No se pudo consultar si el precio actualiza otros artículos."
-            : "Consultando artículos vinculados…"}</p>}
-          {changingPrice && linkedUnits?.map(({ name, units_per_pack: quantity }) => {
-            const units = BigInt(quantity);
-            const unitPrice = ((price / 10000n + units - 1n) / units) * 10000n;
-            return <p key={name} className="products-linked">{name} quedará a <strong>{formatMoney(unitPrice)}</strong>.</p>;
-          })}
-          <dl className="products-figures">
-            <div><dt>Ganancia en pesos</dt><dd>{gain == null ? "—" : formatMoney(gain)}</dd></div>
-            {baseline && <div><dt>Costo promedio</dt>
-              <dd>{baseline?.average_cost_micros > 0 ? formatCostMicros(baseline.average_cost_micros) : "Sin compras registradas"}</dd></div>}
-          </dl>
-        </fieldset>}
-        {!variable && <fieldset className="products-block" disabled={busy || stale}>
-          <legend>Compras e inventario</legend>
-          <div className="products-pair">
+            <dl className="products-figures">
+              {price != null && price !== BigInt(pricing.cents) && <div><dt>Precio final en Caja</dt><dd>{formatMoney(price)}</dd></div>}
+              {gain != null && <div><dt>Ganancia en pesos</dt><dd>{formatMoney(gain)}</dd></div>}
+              {baseline?.average_cost_micros > 0 && <div><dt>Costo promedio</dt><dd>{formatCostMicros(baseline.average_cost_micros)}</dd></div>}
+            </dl>
+            {changingPrice && !linkedUnits && <p className="products-linked">{linkError
+              ? "No se pudo consultar si el precio actualiza otros artículos."
+              : "Consultando artículos vinculados…"}</p>}
+            {changingPrice && linkedUnits?.map(({ name, units_per_pack: quantity }) => {
+              const units = BigInt(quantity);
+              const unitPrice = ((price / 10000n + units - 1n) / units) * 10000n;
+              return <p key={name} className="products-linked">{name} quedará a <strong>{formatMoney(unitPrice)}</strong>.</p>;
+            })}
+          </div>}
+          <div className="products-row">{fields(["category", "barcode"])}</div>
+          {!variable && <div className="products-row">
             <label>Proveedor habitual
               <input list={suppliersId} maxLength={150} value={draft.usual_supplier} autoComplete="off"
                 placeholder="Elegí o escribí un proveedor" onChange={(event) => change("usual_supplier", event.target.value)} />
               <datalist id={suppliersId}>{suppliers.map((name) => <option key={name} value={name} />)}</datalist>
             </label>
-            {baseline && <div className="products-last-supplier">
-              <span>Último proveedor que lo entregó</span>
-              <output>{receipts == null ? (linkError ? "No se pudo consultar" : "Consultando…")
-                : receipts.length ? receipts[0].supplier : "Sin recepciones"}</output>
-              {receipts?.length > 0 && <small>{receiptDateText(receipts[0].received_on)}</small>}
-            </div>}
-          </div>
-          <div className="products-pair">
             {draft.unit_type === "kg" && <label>PLU de balanza
               <input inputMode="numeric" maxLength={5} value={draft.scale_plu}
                 onChange={(event) => change("scale_plu", event.target.value)} />
             </label>}
             {fields(["stock_min_milli"])}
-          </div>
-          {receipts?.length > 0 && <section className="products-receipts" aria-labelledby={`${headingId}-receipts`}>
-            <h3 id={`${headingId}-receipts`}>Últimas recepciones</h3>
+          </div>}
+        </fieldset>
+        {baseline && !variable && <div className="products-extras">
+          {linkError && !receipts && <p className="products-linked">No se pudieron consultar las recepciones.</p>}
+          {receipts?.length > 0 && <details className="products-receipts">
+            <summary>Última recepción: {receipts[0].supplier}, {receiptDateText(receipts[0].received_on)}</summary>
             <ul>
               {receipts.map((receipt, index) => <li key={index}>
                 <span>{receiptDateText(receipt.received_on)} · <strong>{receipt.supplier}</strong></span>
@@ -295,12 +314,12 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
                   {receipt.effective_cost_micros != null && ` · costo ${formatCostMicros(receipt.effective_cost_micros)}`}</span>
               </li>)}
             </ul>
-          </section>}
-        </fieldset>}
-        {error && <p className="web-error" role="alert">{error}</p>}
-        {stale && !conflict && <button type="button" className="web-quiet" disabled={checking}
-          onClick={reviewLatest}>{checking ? "Consultando…" : "Revisar versión actual"}</button>}
-        {conflict && <section className="web-warning products-conflict" aria-label="Cambios desde que abriste la ficha">
+          </details>}
+          <button type="button" className="products-link" disabled={busy || !(baseline.price_cents > 0) || labelOutdated}
+            title={labelOutdated ? "Guardá los cambios antes de imprimir la etiqueta." : undefined}
+            onClick={() => setLabel(true)}>Imprimir etiqueta</button>
+        </div>}
+        {conflict && <section ref={reveal} className="web-warning" aria-label="Cambios desde que abriste la ficha">
           <strong>Cambios desde que abriste la ficha</strong>
           {updatedFields.length ? <ul>
             {updatedFields.map((key) => <li key={key}>{fieldLabels[key]} · Actual: {displayedValue(key, current[key])}
@@ -312,12 +331,13 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
           </div>
         </section>}
         <div className="products-actions">
-          {priceAlert && <p className="products-price-alert" role="status"><strong>Revisá el precio:</strong> {formatMoney(price)} es {priceAlert} ({formatMoney(baseline.price_cents)}).</p>}
-          {baseline && !variable && <button type="button" className="products-link" disabled={busy || !(baseline.price_cents > 0) || labelOutdated}
-            title={labelOutdated ? "Guardá los cambios antes de imprimir la etiqueta." : undefined}
-            onClick={() => setLabel(true)}>Imprimir etiqueta</button>}
+          {error && <p className="products-notice" role="alert">{error}</p>}
+          {blocked && unsaved && <p className="products-notice" role="alert">Guardá o cancelá los cambios antes de abrir otro producto.</p>}
+          {priceAlert && <p className="products-notice" role="status"><strong>Revisá el precio:</strong> {formatMoney(price)} es {priceAlert} ({formatMoney(baseline.price_cents)}).</p>}
+          {stale && !conflict && <button type="button" className="web-quiet" disabled={checking}
+            onClick={reviewLatest}>{checking ? "Consultando…" : "Revisar versión actual"}</button>}
           <button type="button" className="web-quiet" onClick={onClose} disabled={busy}>Cancelar</button>
-          <button className="web-primary products-save" disabled={busy || stale}>{busy ? "Guardando…" : "Guardar producto"}</button>
+          <button ref={saveButton} className="web-primary" disabled={busy || stale}>{busy ? "Guardando…" : "Guardar producto"}</button>
         </div>
       </form>
       {label && <ShelfLabelDialog product={baseline} onClose={() => setLabel(false)} />}
@@ -353,6 +373,11 @@ export function ReceiptProductEditor({ client, initialFields, categories, suppli
     suppliers={suppliers} onClose={onClose} onSaved={onSaved} />;
 }
 
+// "Sin clasificar" is not shown: only a product that has a category says so.
+const productNote = (product) => [
+  !product.active && "Inactivo", product.category !== unclassifiedCategory && product.category, product.usual_supplier,
+].filter(Boolean).join(" · ");
+
 export function RealProducts({ client, visible, onCreate }) {
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
@@ -360,7 +385,24 @@ export function RealProducts({ client, visible, onCreate }) {
   const [result, setResult] = useState(null);
   const [error, setError] = useState("");
   const [editor, setEditor] = useState(null);
+  const [dirty, setDirty] = useState(false);
+  const [blocked, setBlocked] = useState(false);
   const [notice, setNotice] = useState("");
+  const search = useRef(null);
+  // Enter pressed before the results arrived (a barcode reader always does it): open the first one then.
+  const openFirst = useRef(false);
+
+  function open(product) {
+    if (product.id === editor?.id) return;
+    if (editor && dirty) {
+      setBlocked(true);
+      return;
+    }
+    setNotice("");
+    setBlocked(false);
+    setEditor(product);
+  }
+  const openResult = useEffectEvent(open);
 
   useEffect(() => {
     if (!visible) return;
@@ -368,14 +410,26 @@ export function RealProducts({ client, visible, onCreate }) {
     const timer = setTimeout(async () => {
       try {
         const page = await getRealProducts(client, query.trim(), offset, controller.signal);
-        if (!controller.signal.aborted) setResult(page);
+        if (controller.signal.aborted) return;
+        setResult(page);
+        if (openFirst.current && page.products.length) openResult(page.products[0]);
+        openFirst.current = false;
       } catch (failure) {
-        if (!controller.signal.aborted) setError(failure.code === "42501" ? "Tu cuenta no tiene acceso a Productos."
+        if (controller.signal.aborted) return;
+        openFirst.current = false;
+        setError(failure.code === "42501" ? "Tu cuenta no tiene acceso a Productos."
           : "No se pudo cargar el catálogo real.");
       }
     }, 180);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [client, visible, query, offset, refresh]);
+
+  // Every task starts in the search: on arrival and after closing a sheet, ready to type the next product.
+  useEffect(() => {
+    if (!visible || editor) return;
+    search.current.focus();
+    search.current.select();
+  }, [visible, editor]);
 
   function loadPage(nextOffset) {
     setResult(null);
@@ -385,68 +439,64 @@ export function RealProducts({ client, visible, onCreate }) {
   }
 
   return (
-    <>
-      <div className="web-page-heading products-heading"><h1>Productos</h1>
-        <button type="button" className="web-primary products-new" onClick={onCreate}>Nuevo producto</button>
+    <div className="products-page" data-editing={Boolean(editor)}>
+      <div className="products-toolbar">
+        <h1>Productos</h1>
+        <label className="products-search"><span className="products-hidden-label">Buscar productos</span>
+          <MagnifyingGlass size={20} aria-hidden="true" />
+          <input ref={search} type="search" value={query} maxLength={150} autoComplete="off"
+            placeholder="Nombre, código de barras o proveedor"
+            onChange={(event) => {
+              openFirst.current = false;
+              setQuery(event.target.value);
+              setResult(null);
+              setOffset(0);
+              setError("");
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || !query.trim()) return;
+              event.preventDefault();
+              if (result?.products.length) open(result.products[0]);
+              else openFirst.current = !result;
+            }} /></label>
+        <button type="button" className="products-link" onClick={() => loadPage(offset)}>Actualizar</button>
+        <button type="button" className={editor ? "web-quiet" : "web-primary"} onClick={onCreate}>Nuevo producto</button>
       </div>
-      <div className="web-manage product-layout products-layout" data-editing={Boolean(editor)}>
-        <section className="product-catalog products-catalog" aria-label="Catálogo real">
-          <div className="products-search-row">
-            <label className="products-search"><span className="products-hidden-label">Buscar productos</span>
-              <MagnifyingGlass size={24} weight="bold" aria-hidden="true" />
-              <input type="search" value={query} maxLength={150} disabled={!!editor}
-                placeholder="Nombre, código de barras o proveedor"
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setResult(null);
-                  setOffset(0);
-                  setError("");
-                }} /></label>
-            <button type="button" className="products-link" disabled={!!editor} onClick={() => loadPage(offset)}>Actualizar</button>
-          </div>
-          {notice && <p className="web-success" role="status">{notice}</p>}
-          {error ? <p className="web-error" role="alert">{error}</p>
-            : !result ? <p className="web-muted" role="status">Cargando…</p>
-            : !result.products.length ? <p className="web-muted">Sin resultados.</p>
-            : <ul className="products-shelf">
-              {result.products.map((product) => (
-                <li key={product.id}>
-                  <button type="button" className="products-tag" data-inactive={product.active ? undefined : "true"}
-                    disabled={!!editor} aria-current={editor?.id === product.id ? "true" : undefined} onClick={() => {
-                      setNotice("");
-                      setEditor(product);
-                    }}>
-                    <span className="products-tag-body">
-                      <strong>{product.name}</strong>
-                      <small>{[product.category, unitNames[product.unit_type] ?? unitNames.unit].filter(Boolean).join(" · ")}</small>
-                      {product.usual_supplier && <small>{product.usual_supplier}</small>}
-                      <span className="products-status">{product.active ? "Activo" : "Inactivo"}</span>
-                    </span>
-                    <span className="products-tag-price">
-                      <strong>{product.unit_type === "variable" ? unitNames.variable
-                        : product.price_cents > 0 ? formatMoney(product.price_cents) : "Sin precio"}</strong>
-                      {product.unit_type !== "variable" && product.price_cents > 0
-                        && <small>{product.unit_type === "kg" ? "/kg" : "u."}</small>}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>}
-          {result && (offset > 0 || result.has_more) && <div className="web-manage-actions products-pages">
-            <button type="button" className="web-quiet" disabled={!offset || !!editor} onClick={() => loadPage(offset - pageSize)}>Anterior</button>
-            <button type="button" className="web-quiet" disabled={!result.has_more || !!editor} onClick={() => loadPage(offset + pageSize)}>Siguiente</button>
-          </div>}
-        </section>
-        {editor && <ProductEditor key={editor.id} client={client} product={editor}
-          categories={productCategoryOptions([editor, ...(result?.categories ?? []).map((category) => ({ category }))])}
-          suppliers={result?.suppliers ?? []}
-          onClose={() => setEditor(null)}
-          onSaved={(saved) => {
-            setEditor(null);
-            setNotice(`${saved.name} guardado.`);
-            loadPage(offset);
-          }} />}
-      </div>
-    </>
+      <section className="products-catalog" aria-label="Catálogo real">
+        {error ? <p className="web-error" role="alert">{error}</p>
+          : !result ? <p className="web-muted" role="status">Cargando…</p>
+          : !result.products.length ? <p className="web-muted">Sin resultados.</p>
+          : <ul>
+            {result.products.map((product) => (
+              <li key={product.id}>
+                <button type="button" className="products-item" data-inactive={product.active ? undefined : "true"}
+                  aria-current={editor?.id === product.id ? "true" : undefined} onClick={() => open(product)}>
+                  <span>{product.name}</span>
+                  <small>{productNote(product)}</small>
+                  <span className="products-item-price">{product.unit_type === "variable" ? unitNames.variable
+                    : product.price_cents > 0 && `${formatMoney(product.price_cents)}${product.unit_type === "kg" ? " /kg" : ""}`}</span>
+                </button>
+              </li>
+            ))}
+          </ul>}
+        {result && (offset > 0 || result.has_more) && <div className="web-manage-actions products-pages">
+          <button type="button" className="web-quiet" disabled={!offset} onClick={() => loadPage(offset - pageSize)}>Anterior</button>
+          <button type="button" className="web-quiet" disabled={!result.has_more} onClick={() => loadPage(offset + pageSize)}>Siguiente</button>
+        </div>}
+      </section>
+      {editor ? <ProductEditor key={editor.id} client={client} product={editor} blocked={blocked} onDirtyChange={setDirty}
+        onScan={(code) => { openFirst.current = true; setQuery(code); loadPage(0); }}
+        categories={productCategoryOptions([editor, ...(result?.categories ?? []).map((category) => ({ category }))])}
+        suppliers={result?.suppliers ?? []}
+        onClose={() => setEditor(null)}
+        onSaved={(saved) => {
+          setEditor(null);
+          setNotice(`${saved.name} guardado.`);
+          // The list stays in place: the saved row changes at once and the page is read again behind it.
+          setResult((page) => page && { ...page, products: page.products.map((product) => product.id === saved.id ? { ...product, ...saved } : product) });
+          setRefresh((previous) => previous + 1);
+        }} />
+        : <p className="products-idle" role="status">{notice || "Elegí un producto para editarlo."}</p>}
+    </div>
   );
 }

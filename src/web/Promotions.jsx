@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { X } from "@phosphor-icons/react";
 import { productCategoryOptions } from "./catalogModel.js";
 import { formatMoney, formatQuantity } from "./checkoutModel.js";
@@ -17,6 +17,7 @@ const messages = {
   P1701: "La promoción cambió en otra pantalla. Volvé a abrirla.",
 };
 
+const searchText = (text) => text.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 const shortDate = (day) => day.split("-").reverse().slice(0, 2).join("/");
 
 function validity(promotion) {
@@ -31,76 +32,115 @@ function validity(promotion) {
 // Quantities are in kg only when every chosen product is sold by weight.
 const quantityUnit = (products) => products.length && products.every((product) => product.unit_type === "kg") ? "kg" : "u.";
 
-// The big figure of the shelf sign: "−10 %", "3x2", "2ª al 50 %" or the special price.
-function offerFigure(promotion, products) {
+// What the row says first: "−10 %", "3x2", "2ª al 50 %" or the special price and its quantity.
+function offerText(promotion) {
   if (promotion.kind === "quantity_price") {
-    return { figure: formatMoney(promotion.special_price_cents), note: `desde ${formatQuantity(promotion.min_quantity_milli)} ${quantityUnit(products)}` };
+    return `${formatMoney(promotion.special_price_cents)} desde ${formatQuantity(promotion.min_quantity_milli)} ${quantityUnit(promotion.products)}`;
   }
   const summary = promotionSummary(promotion, formatMoney, formatQuantity);
-  return { figure: promotion.kind === "percent" ? `−${summary.replace(/ de descuento$/, "")}` : summary, note: "" };
+  return promotion.kind === "percent" ? `−${summary.replace(/ de descuento$/, "")}` : summary;
 }
 
-const kindGlyphs = { percent: "−%", bundle: "3x2", quantity_price: "$" };
-const statusClass = { Activa: "is-on", Programada: "is-soon", Pausada: "is-off", Vencida: "is-off" };
+// The name a promotion gets when none is typed; empty while its data is incomplete.
+function automaticName(draft) {
+  try {
+    return promotionPayload({ ...draft, name: "" }, { formatMoney, formatQuantity }).name;
+  } catch {
+    return "";
+  }
+}
 
-function ProductPicker({ client, chosen, onAdd }) {
+// The draft of the form. An automatic name is left empty, so it follows the changes.
+function editorDraft(promotion) {
+  const draft = promotionDraft(promotion);
+  return draft.name === automaticName(draft) ? { ...draft, name: "" } : draft;
+}
+
+const saveError = (failure) => serverRejected(failure) ? messages[failure.code] ?? "No se pudo guardar la promoción."
+  : "No se pudo confirmar el guardado. Volvé a intentar.";
+
+const noResults = { term: "", products: [] };
+
+function TargetPicker({ client, products, categories, chosenCategories, onProduct, onCategory, autoFocus }) {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState([]);
+  const [open, setOpen] = useState(false);
+  const [results, setResults] = useState(noResults);
+  // Enter pressed before the results arrived (a barcode reader does it): the first one is added when they do.
+  const enterTerm = useRef("");
   const listId = useId();
+  const term = query.trim();
+
+  function add(option) {
+    enterTerm.current = "";
+    if (option.product) onProduct(option.product);
+    else onCategory(option.category);
+    setQuery("");
+    setOpen(false);
+  }
+  // Without a search the list offers every category; with one, the matching categories and then the products.
+  const optionsFor = (page) => [
+    ...categories.filter((category) => !chosenCategories.includes(category) && searchText(category).startsWith(searchText(term)))
+      .map((category) => ({ key: `category:${category}`, category })),
+    ...page.products.filter((product) => !products.some((item) => item.id === product.id)).slice(0, 8)
+      .map((product) => ({ key: product.id, product })),
+  ];
 
   useEffect(() => {
-    if (!query.trim()) return undefined;
+    if (!term) return undefined;
     const controller = new AbortController();
     const timer = setTimeout(() => {
-      getRealProducts(client, query.trim(), 0, controller.signal).then((page) => {
-        if (!controller.signal.aborted) setResults(page.products.filter((product) => product.unit_type !== "variable"));
+      getRealProducts(client, term, 0, controller.signal).then((page) => {
+        if (controller.signal.aborted) return;
+        const found = { term, products: page.products.filter((product) => product.unit_type !== "variable")
+          .sort((left, right) => Number(right.active) - Number(left.active)) };
+        const [first] = optionsFor(found);
+        if (enterTerm.current === term && first) add(first);
+        else setResults(found);
       }, () => {});
     }, 180);
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [client, query]);
+  }, [client, term]);
 
-  const visible = query.trim() ? results.filter((product) => !chosen.some((item) => item.id === product.id)).slice(0, 8) : [];
-  return <div className="promotion-picker">
-    <label>Productos<input type="search" value={query} maxLength={150} placeholder="Buscar por nombre o código"
-      aria-controls={listId} onChange={(event) => setQuery(event.target.value)}
+  const options = open ? optionsFor(results.term === term ? results : noResults) : [];
+  return <div className="promotion-picker" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false); }}>
+    <label>Producto o rubro<input type="search" value={query} maxLength={150} placeholder="Nombre, código o rubro" autoFocus={autoFocus}
+      aria-controls={listId} autoComplete="off"
+      onClick={() => setOpen(true)} onChange={(event) => { enterTerm.current = ""; setQuery(event.target.value); setOpen(true); }}
       onKeyDown={(event) => {
-        if (event.key === "Enter") event.preventDefault();
-        if (event.key === "Enter" && visible[0]) { onAdd(visible[0]); setQuery(""); }
-        if (event.key === "Escape") setQuery("");
+        if (event.key === "Escape") { setQuery(""); setOpen(false); }
+        // With nothing typed, Enter goes on to the next field.
+        if (event.key !== "Enter" || !term) return;
+        event.preventDefault();
+        if (options[0]?.category || results.term === term) { if (options[0]) add(options[0]); }
+        else enterTerm.current = term;
       }} /></label>
-    {visible.length > 0 && <ul id={listId} className="web-products web-search-results">
-      {visible.map((product) => <li key={product.id}>
-        <button type="button" onClick={() => { onAdd(product); setQuery(""); }}>
-          <span><strong>{product.name}</strong><small>{product.category}</small></span>
-          <span className="web-product-price">{formatMoney(product.price_cents)}{product.unit_type === "kg" && <small>por kg</small>}</span>
+    {options.length > 0 && <ul id={listId} className="promotion-options">
+      {options.map((option) => <li key={option.key}>
+        <button type="button" onClick={() => add(option)}>
+          {option.product ? <><span>{option.product.name}{!option.product.active && <small>Inactivo</small>}</span>
+            <span>{formatMoney(option.product.price_cents)}{option.product.unit_type === "kg" && " / kg"}</span></>
+            : <><span>{option.category}</span><small>Rubro</small></>}
         </button>
       </li>)}
     </ul>}
   </div>;
 }
 
-function PromotionEditor({ client, promotion, categories, onClose, onSaved }) {
-  const [draft, setDraft] = useState(() => promotionDraft(promotion));
+function PromotionEditor({ client, promotion, categories, onClose, onLock, onSaved }) {
+  const [draft, setDraft] = useState(() => editorDraft(promotion));
   const [id] = useState(() => promotion?.id ?? crypto.randomUUID());
+  // Dates, days and name are the exception: they show from the start only when the promotion uses them.
+  const [detailed, setDetailed] = useState(() => Boolean(draft.startsOn || draft.endsOn || draft.weekdays.length || draft.name || !draft.active));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const headingId = useId();
-  const change = (values) => { setError(""); setDraft((current) => ({ ...current, ...values })); };
-  const toggle = (key, value) => change({ [key]: draft[key].includes(value) ? draft[key].filter((item) => item !== value) : [...draft[key], value] });
-  let automaticName = "";
-  try {
-    automaticName = promotionPayload({ ...draft, name: "" }, { formatMoney, formatQuantity }).name;
-  } catch {
-    // The name is suggested once the promotion is complete.
-  }
+  const fields = useRef(null);
+  // A new promotion starts at its product; an existing one, at its figures.
+  useEffect(() => { if (promotion) fields.current?.querySelector(".promotion-figures input")?.focus(); }, [promotion]);
+  const change = (values) => { onLock(); setError(""); setDraft((current) => ({ ...current, ...values })); };
+  const include = (key, value) => { change({}); setDraft((current) => ({ ...current, [key]: [...current[key], value] })); };
+  const without = (key, value) => change({ [key]: draft[key].filter((item) => item !== value) });
   const unit = quantityUnit(draft.products);
-  let preview = null;
-  try {
-    // The sign shows the offer as soon as its figures are valid, before choosing what it applies to.
-    preview = offerFigure(promotionPayload({ ...draft, name: "", categories: ["·"] }, { formatMoney, formatQuantity }), draft.products);
-  } catch {
-    // Incomplete figures: the sign shows only the kind.
-  }
 
   async function submit(event) {
     event.preventDefault();
@@ -112,44 +152,40 @@ function PromotionEditor({ client, promotion, categories, onClose, onSaved }) {
       setError(failure.message);
       return;
     }
+    onLock();
     setBusy(true);
     try {
       const { data, error: failure } = await savePromotion(client, { id, revision: promotion?.revision ?? null, form });
       if (failure) throw failure;
       onSaved(data);
     } catch (failure) {
-      setError(serverRejected(failure) ? messages[failure.code] ?? "No se pudo guardar la promoción."
-        : "No se pudo confirmar el guardado. Volvé a intentar.");
+      setError(saveError(failure));
       setBusy(false);
     }
   }
 
   return (
     <section className="web-card promotion-editor" aria-labelledby={headingId}>
-      <header className="promotion-editor-sign">
-        <h2 id={headingId}>{promotion ? promotion.name : "Nueva promoción"}</h2>
-        <p aria-hidden="true"><strong>{preview?.figure ?? kindGlyphs[draft.kind]}</strong>{preview?.note && <small>{preview.note}</small>}</p>
-      </header>
+      <h2 id={headingId}>{promotion ? promotion.name : "Nueva promoción"}</h2>
       <form className="web-manage-form promotion-form" onSubmit={submit} onKeyDown={focusNextFieldOnEnter}>
-        <fieldset className="promotion-fields" disabled={busy}>
+        <fieldset ref={fields} className="promotion-fields" disabled={busy}>
           <div className="promotion-kinds" role="radiogroup" aria-label="Tipo">
             {Object.entries(promotionKinds).map(([kind, label]) => <label key={kind} className="promotion-kind">
-              <input type="radio" name="promotion-kind" checked={draft.kind === kind} onChange={() => change({ kind })} />
-              <b aria-hidden="true">{kindGlyphs[kind]}</b>{label}
+              <input type="radio" name="promotion-kind" checked={draft.kind === kind} onChange={() => change({ kind })} />{label}
             </label>)}
           </div>
           {draft.kind === "percent" && <div className="promotion-figures">
             <label>Descuento (%)<input inputMode="decimal" value={draft.percent} onChange={(event) => change({ percent: event.target.value })} /></label>
           </div>}
           {draft.kind === "bundle" && <div className="promotion-figures">
-            <label>Cada (unidades)<input inputMode="numeric" value={draft.groupSize} onChange={(event) => change({ groupSize: event.target.value })} /></label>
-            <label>Descuento en la última (%)<input inputMode="decimal" value={draft.groupPercent}
-              onChange={(event) => change({ groupPercent: event.target.value })} /></label>
-            <div className="promotion-presets" role="group" aria-label="Atajos">
+            <div className="promotion-chips" role="group" aria-label="Atajos">
               {bundlePresets.map(([label, size, percent]) => <button key={label} type="button" className="promotion-chip"
                 aria-pressed={draft.groupSize === String(size) && draft.groupPercent === percent}
                 onClick={() => change({ groupSize: String(size), groupPercent: percent })}>{label}</button>)}
             </div>
+            <label>Cada (unidades)<input inputMode="numeric" value={draft.groupSize} onChange={(event) => change({ groupSize: event.target.value })} /></label>
+            <label>Descuento en la última (%)<input inputMode="decimal" value={draft.groupPercent}
+              onChange={(event) => change({ groupPercent: event.target.value })} /></label>
           </div>}
           {draft.kind === "quantity_price" && <div className="promotion-figures">
             <label>Desde ({unit})<input inputMode="decimal" value={draft.minQuantity} onChange={(event) => change({ minQuantity: event.target.value })} /></label>
@@ -157,57 +193,81 @@ function PromotionEditor({ client, promotion, categories, onClose, onSaved }) {
               onChange={(event) => change({ specialPrice: event.target.value })} /></label>
           </div>}
 
-          <div className="promotion-target">
-            <span className="promotion-label">Rubros</span>
-            <div className="promotion-chips" role="group" aria-label="Rubros">
-              {categories.map((category) => <button key={category} type="button" className="promotion-chip"
-                aria-pressed={draft.categories.includes(category)} onClick={() => toggle("categories", category)}>{category}</button>)}
-            </div>
-            <ProductPicker client={client} chosen={draft.products}
-              onAdd={(product) => change({ products: [...draft.products, product] })} />
-            {draft.products.length > 0 && <ul className="promotion-chosen" aria-label="Productos elegidos">
-              {draft.products.map((product) => <li key={product.id}>{product.name}
-                <button type="button" className="web-remove" aria-label={`Quitar ${product.name}`}
-                  onClick={() => change({ products: draft.products.filter((item) => item.id !== product.id) })}><X size={14} aria-hidden="true" /></button>
-              </li>)}
-            </ul>}
-          </div>
+          <TargetPicker client={client} products={draft.products} categories={categories} chosenCategories={draft.categories}
+            autoFocus={!promotion} onProduct={(product) => include("products", product)}
+            onCategory={(category) => include("categories", category)} />
+          {draft.categories.length + draft.products.length > 0 && <ul className="promotion-chosen" aria-label="Productos y rubros elegidos">
+            {draft.categories.map((category) => <li key={category}><span>{category} <small>Rubro</small></span>
+              <button type="button" className="web-remove" aria-label={`Quitar rubro ${category}`}
+                onClick={() => without("categories", category)}><X size={14} aria-hidden="true" /></button>
+            </li>)}
+            {draft.products.map((product) => <li key={product.id}><span>{product.name}</span>
+              <button type="button" className="web-remove" aria-label={`Quitar ${product.name}`}
+                onClick={() => without("products", product)}><X size={14} aria-hidden="true" /></button>
+            </li>)}
+          </ul>}
 
-          <div className="promotion-figures">
-            <label>Desde el<input type="date" value={draft.startsOn} onChange={(event) => change({ startsOn: event.target.value })} /></label>
-            <label>Hasta el<input type="date" value={draft.endsOn} onChange={(event) => change({ endsOn: event.target.value })} /></label>
-          </div>
-          <div className="promotion-target">
-            <span className="promotion-label">Días</span>
-            <div className="promotion-chips" role="group" aria-label="Días">
-              {weekdayNames.map((name, index) => <button key={name} type="button" className="promotion-chip"
-                aria-pressed={draft.weekdays.includes(index + 1)} onClick={() => toggle("weekdays", index + 1)}>{name}</button>)}
+          {!detailed ? <button type="button" className="promotion-more" onClick={() => setDetailed("opened")}>Fechas, días y nombre</button> : <>
+            <div className="promotion-figures">
+              <label>Desde el<input type="date" autoFocus={detailed === "opened"} value={draft.startsOn} onChange={(event) => change({ startsOn: event.target.value })} /></label>
+              <label>Hasta el<input type="date" value={draft.endsOn} onChange={(event) => change({ endsOn: event.target.value })} /></label>
             </div>
-          </div>
-          <div className="promotion-figures">
-            <label>Nombre<input value={draft.name} maxLength={60} placeholder={automaticName}
-              onChange={(event) => change({ name: event.target.value })} /></label>
-            <label className="web-check promotion-active">
-              <input type="checkbox" checked={draft.active} onChange={(event) => change({ active: event.target.checked })} />Activa
-            </label>
-          </div>
+            <div className="promotion-days" role="group" aria-label="Días">
+              <span aria-hidden="true">Días</span>
+              {weekdayNames.map((name, index) => <button key={name} type="button" className="promotion-chip"
+                aria-pressed={draft.weekdays.includes(index + 1)}
+                onClick={() => draft.weekdays.includes(index + 1) ? without("weekdays", index + 1)
+                  : include("weekdays", index + 1)}>{name}</button>)}
+            </div>
+            <div className="promotion-figures">
+              <label>Nombre<input value={draft.name} maxLength={60} placeholder={automaticName(draft)}
+                onChange={(event) => change({ name: event.target.value })} /></label>
+              <label className="web-check">
+                <input type="checkbox" checked={draft.active} onChange={(event) => change({ active: event.target.checked })} />Activa
+              </label>
+            </div>
+          </>}
         </fieldset>
-        {error && <p className="web-error" role="alert">{error}</p>}
         <div className="web-manage-actions">
+          {error && <p className="web-error" role="alert">{error}</p>}
           <button type="button" className="web-quiet" onClick={onClose} disabled={busy}>Cancelar</button>
-          <button className="web-primary promotion-save" disabled={busy}>{busy ? "Guardando…" : "Guardar promoción"}</button>
+          <button className="web-primary" disabled={busy}>{busy ? "Guardando…" : "Guardar promoción"}</button>
         </div>
       </form>
     </section>
   );
 }
 
+function PromotionRow({ promotion, current, locked, busy, error, onOpen, onToggle }) {
+  const status = promotionStatus(promotion);
+  const dates = validity(promotion);
+  const { name } = editorDraft(promotion);
+  const target = [...promotion.categories, ...promotion.products.map((product) => product.name)].join(", ");
+  return <li className="promotion-row" data-off={status === "Pausada" || status === "Vencida"}>
+    <button type="button" className="promotion-open" disabled={locked} aria-current={current ? "true" : undefined} onClick={onOpen}>
+      <strong>{offerText(promotion)}</strong>
+      <span className="promotion-target">{name && <b>{name} · </b>}{target}</span>
+      <span className="promotion-when">{status !== "Activa" && <b>{status}</b>}{status !== "Activa" && dates && " · "}{dates || (status === "Activa" && "Siempre")}</span>
+      <span className="promotion-sold">{promotion.sold_lines > 0
+        && `${promotion.sold_lines} ${promotion.sold_lines === 1 ? "venta" : "ventas"} · −${formatMoney(promotion.discount_cents)}`}</span>
+    </button>
+    {status !== "Vencida" && <button type="button" className="promotion-toggle" disabled={locked} aria-busy={busy}
+      aria-label={`${promotion.active ? "Pausar" : "Activar"} ${promotion.name}`} onClick={onToggle}>{promotion.active ? "Pausar" : "Activar"}</button>}
+    {error && <p className="web-error" role="alert">{error}</p>}
+  </li>;
+}
+
 export function Promotions({ client, visible }) {
   const [list, setList] = useState(null);
   const [categories, setCategories] = useState([]);
   const [error, setError] = useState("");
+  const [toggleError, setToggleError] = useState(null);
+  const [toggling, setToggling] = useState(null);
+  // `locked`: the open form has changes, so another promotion cannot replace it.
   const [editor, setEditor] = useState(null);
   const [refresh, setRefresh] = useState(0);
+  const newButton = useRef(null);
+  const inFlight = useRef(false);
 
   useEffect(() => {
     if (!visible) return undefined;
@@ -223,44 +283,60 @@ export function Promotions({ client, visible }) {
     return () => controller.abort();
   }, [client, visible, refresh]);
 
+  useEffect(() => { if (visible && !editor) newButton.current?.focus({ preventScroll: true }); }, [visible, editor]);
+
+  const open = (promotion) => { setToggleError(null); setEditor({ promotion, locked: false }); };
+  // A changed promotion stays in its place of the list; a new one comes with the list.
+  const replace = (saved) => setList((current) => current?.map((item) => item.id === saved.id ? saved : item));
+
+  async function toggleActive(promotion) {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setToggling(promotion.id);
+    setToggleError(null);
+    try {
+      const { data, error: failure } = await savePromotion(client, { id: promotion.id, revision: promotion.revision,
+        form: promotionPayload({ ...promotionDraft(promotion), active: !promotion.active }, { formatMoney, formatQuantity }) });
+      if (failure) throw failure;
+      replace(data);
+      // An unchanged form of the same promotion would keep the previous revision.
+      setEditor((current) => current?.promotion?.id === data.id ? null : current);
+    } catch (failure) {
+      setToggleError({ id: promotion.id, message: saveError(failure) });
+      // The change may have been saved, here or on another screen: show the promotion as it is.
+      setRefresh((count) => count + 1);
+    } finally {
+      inFlight.current = false;
+      setToggling(null);
+    }
+  }
+
   if (!visible) return null;
   return (
     <>
       <div className="web-page-heading"><h1>Promociones</h1>
-        <button type="button" className="web-primary promotion-new" disabled={!!editor} onClick={() => setEditor({ promotion: null })}>Nueva promoción</button>
+        <button ref={newButton} type="button" className="web-primary" disabled={!!editor} onClick={() => open(null)}>Nueva promoción</button>
       </div>
       <div className="web-manage product-layout" data-editing={Boolean(editor)}>
         <section className="product-catalog promotion-board" aria-label="Promociones">
           {error ? <p className="web-error" role="alert">{error}</p>
             : !list ? <p className="web-muted" role="status">Cargando…</p>
             : !list.length ? <p className="web-muted">Todavía no hay promociones.</p>
-            : <ul className="promotion-signs">
-              {list.map((promotion) => {
-                const status = promotionStatus(promotion);
-                const target = [...promotion.categories, ...promotion.products.map((product) => product.name)];
-                const { figure, note } = offerFigure(promotion, promotion.products);
-                return <li key={promotion.id}>
-                  <button type="button" className={`promotion-sign ${statusClass[status]}`} disabled={!!editor}
-                    aria-current={editor?.promotion?.id === promotion.id ? "true" : undefined} onClick={() => setEditor({ promotion })}>
-                    <span className="promotion-sign-offer"><strong>{figure}</strong>{note && <small>{note}</small>}</span>
-                    <span className="promotion-sign-body">
-                      <strong className="promotion-sign-name">{promotion.name}</strong>
-                      <span className="promotion-sign-target">{target.join(", ")}</span>
-                      <span className="promotion-sign-meta">
-                        <span className={`promotion-status ${statusClass[status]}`}>{status}</span>
-                        <span>{validity(promotion) || "Todos los días"}</span>
-                      </span>
-                      {promotion.sold_lines > 0 && <small className="promotion-sign-sold">
-                        {promotion.sold_lines} {promotion.sold_lines === 1 ? "venta" : "ventas"} · −{formatMoney(promotion.discount_cents)}</small>}
-                    </span>
-                  </button>
-                </li>;
-              })}
+            : <ul className="promotion-list">
+              {list.map((promotion) => <PromotionRow key={promotion.id} promotion={promotion} busy={toggling === promotion.id}
+                error={toggleError?.id === promotion.id ? toggleError.message : ""}
+                current={editor?.promotion?.id === promotion.id} locked={Boolean(editor?.locked)}
+                onOpen={() => open(promotion)} onToggle={() => toggleActive(promotion)} />)}
             </ul>}
         </section>
         {editor && <PromotionEditor key={editor.promotion?.id ?? "new"} client={client} promotion={editor.promotion}
           categories={categories} onClose={() => setEditor(null)}
-          onSaved={() => { setEditor(null); setRefresh((count) => count + 1); }} />}
+          onLock={() => setEditor((current) => current && !current.locked ? { ...current, locked: true } : current)}
+          onSaved={(saved) => {
+            if (editor.promotion) replace(saved);
+            else setRefresh((count) => count + 1);
+            setEditor(null);
+          }} />}
       </div>
     </>
   );

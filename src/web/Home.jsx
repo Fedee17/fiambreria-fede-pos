@@ -1,154 +1,138 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowRight, CashRegister, ClockCounterClockwise, Stack } from "@phosphor-icons/react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { ownerName } from "../data/cashierOwners.js";
-import { formatMoney } from "./checkoutModel.js";
+import { businessDateTime, formatMoney } from "./checkoutModel.js";
 import { saleNumber, saleTime } from "./openSales.js";
-import { SaleHistoryEntry } from "./SaleHistory.jsx";
+import { returnState } from "./returnModel.js";
 import { getRealRestock, getRealSaleHistory } from "./supabase.js";
 import { stockAmount } from "./stockModel.js";
 import "./home.css";
 
-const homeLimit = 5;
+const pageSize = 5;
+const saleStates = { void: "Anulada", partial: "Devolución parcial" };
 
-async function loadRecentSales(client, signal) {
-  return (await getRealSaleHistory(client, "", signal)).slice(0, homeLimit);
-}
-
-function useHomeList(client, load, enabled = true) {
-  const [attempt, retry] = useState(0);
+// The last answer stays on screen while another page loads, so the rows and the focus do not jump.
+function useQuery(load) {
+  const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState(null);
   useEffect(() => {
-    if (!enabled) return;
     const controller = new AbortController();
-    load(client, controller.signal).then(
-      (items) => { if (!controller.signal.aborted) setResult({ attempt, items }); },
-      () => { if (!controller.signal.aborted) setResult({ attempt, error: true }); },
+    load(controller.signal).then(
+      (data) => { if (!controller.signal.aborted) setResult({ data }); },
+      () => { if (!controller.signal.aborted) setResult({ error: true }); },
     );
     return () => controller.abort();
-  }, [client, load, enabled, attempt]);
-  return { result: result?.attempt === attempt ? result : null, retry: () => retry((value) => value + 1) };
+  }, [load, attempt]);
+  return { ...result, retry: () => { setResult(null); setAttempt((value) => value + 1); } };
 }
 
-function HomeList({ result, retry, emptyMessage, errorMessage, children }) {
-  if (!result) return <p className="web-muted" role="status">Cargando…</p>;
-  if (result.error) return <>
-    <p className="web-error" role="alert">{errorMessage}</p>
+function LoadError({ message, retry }) {
+  return <div className="web-home-error">
+    <p className="web-error" role="alert">{message}</p>
     <button className="web-quiet" type="button" onClick={retry}>Reintentar</button>
-  </>;
-  if (!result.items.length) return <p className="web-muted">{emptyMessage}</p>;
-  return <ul className="web-history">{children(result.items)}</ul>;
+  </div>;
 }
 
-function RestockPanel({ client, onOpenStock }) {
+function OpenSales({ drafts, activeId, totalFor, salesError, checkoutPending, onResume, onOpenCashier }) {
+  if (salesError) return <p className="web-error" role="alert">No se pudieron recuperar los borradores en este navegador.</p>;
+  return <>
+    {checkoutPending && <button className="web-warning web-home-pending" type="button" onClick={onOpenCashier}>
+      Hay un cobro pendiente de verificar en Caja.</button>}
+    {drafts.length > 0 && <section aria-labelledby="home-drafts-title">
+      <h2 id="home-drafts-title">Ventas abiertas <span className="web-home-count">{drafts.length}</span></h2>
+      <ul className="web-home-list">{drafts.map((draft) => {
+        const total = totalFor(draft);
+        return <li key={draft.id}>
+          <button className="web-home-row" type="button" onClick={() => onResume(draft.id)}>
+            <span><strong>{saleNumber(draft)}</strong>{" "}
+              <small>{ownerName(draft.ownerSlot)}{saleTime(draft) && ` · ${saleTime(draft)}`}
+                {draft.id === activeId && " · Actual"}</small></span>
+            <strong className="web-home-amount">{total == null ? "—" : formatMoney(total)}</strong>
+          </button>
+        </li>;
+      })}</ul>
+    </section>}
+  </>;
+}
+
+function Restock({ client, onOpenStock }) {
   const [offset, setOffset] = useState(0);
-  const [attempt, setAttempt] = useState(0);
-  const [response, setResponse] = useState(null);
+  const load = useCallback((signal) => getRealRestock(client, offset, signal), [client, offset]);
+  const { data, error, retry } = useQuery(load);
 
-  useEffect(() => {
-    const controller = new AbortController();
-    getRealRestock(client, offset, controller.signal).then(
-      (data) => { if (!controller.signal.aborted) setResponse({ offset, attempt, data }); },
-      () => { if (!controller.signal.aborted) setResponse({ offset, attempt, error: true }); },
-    );
-    return () => controller.abort();
-  }, [client, offset, attempt]);
+  if (error) return <LoadError message="No se pudo consultar la reposición." retry={retry} />;
+  if (!data) return <p className="web-muted" role="status">Consultando existencias…</p>;
+  const withoutStock = data.without_stock > 0
+    && (data.without_stock === 1 ? "1 sin existencia cargada." : `${data.without_stock} sin existencia cargada.`);
+  if (!data.count) return <p className="web-muted">
+    {data.with_minimum === 0 ? "Sin mínimos configurados." : "Nada por debajo del mínimo."} {withoutStock}</p>;
 
-  const current = response?.offset === offset && response.attempt === attempt ? response : null;
-  const data = current?.data;
-  return <section className="web-card web-home-panel" aria-labelledby="home-restock-title">
-    <h2 id="home-restock-title">Productos a reponer
-      {data?.count > 0 && <span className="web-home-count web-home-count-alert">{data.count}</span>}</h2>
-    {!current ? <p className="web-muted" role="status">Consultando existencias…</p>
-      : current.error ? <>
-        <p className="web-error" role="alert">No se pudo consultar la reposición.</p>
-        <button type="button" className="web-quiet" onClick={() => setAttempt((value) => value + 1)}>Reintentar</button>
-      </> : <>
-        {data.products.length ? <ul className="web-home-list">{data.products.map((product) => (
-          <li key={product.id}>
-            <button className="web-home-row" type="button" onClick={() => onOpenStock(product.id)}>
-              <span><strong>{product.name}</strong>
-                <small>Mínimo {stockAmount(product.stock_min_milli, product.unit_type)}</small></span>
-              <span className="web-home-shortage">
-                {product.stock_milli <= 0 ? "Sin stock" : stockAmount(product.stock_milli, product.unit_type)}
-              </span>
-            </button>
-          </li>
-        ))}</ul> : <p className="web-muted">{offset ? "Sin más productos."
-          : data.with_minimum === 0 ? "Sin mínimos configurados."
-          : "Nada por debajo del mínimo."}</p>}
-        {data.without_stock > 0 && <p className="web-muted">
-          {data.without_stock === 1 ? "1 sin existencia cargada." : `${data.without_stock} sin existencia cargada.`}
-        </p>}
-        {(offset > 0 || data.count > homeLimit) && <div className="web-home-pager">
-          <button type="button" className="web-quiet" disabled={!offset} onClick={() => setOffset(offset - homeLimit)}>Anterior</button>
-          <button type="button" className="web-quiet" disabled={offset + homeLimit >= data.count}
-            onClick={() => setOffset(offset + homeLimit)}>Siguiente</button>
-        </div>}
-      </>}
+  return <section aria-labelledby="home-restock-title">
+    <h2 id="home-restock-title">Productos a reponer <span className="web-home-count">{data.count}</span></h2>
+    {data.products.length ? <ul className="web-home-list">{data.products.map((product) => <li key={product.id}>
+      <button className="web-home-row" type="button" onClick={() => onOpenStock(product.id)}>
+        <span>{product.name}</span>
+        <span className="web-home-shortage">
+          <strong>{product.stock_milli <= 0 ? "Sin stock" : stockAmount(product.stock_milli, product.unit_type)}</strong>{" "}
+          <small>Mínimo {stockAmount(product.stock_min_milli, product.unit_type)}</small>
+        </span>
+      </button>
+    </li>)}</ul> : <p className="web-muted">Sin más productos.</p>}
+    <div className="web-home-foot">
+      {withoutStock && <p className="web-muted">{withoutStock}</p>}
+      {(offset > 0 || data.count > pageSize) && <div className="web-home-pager">
+        <button type="button" className="web-quiet" disabled={!offset} onClick={() => setOffset(offset - pageSize)}>Anterior</button>
+        <button type="button" className="web-quiet" disabled={offset + pageSize >= data.count}
+          onClick={() => setOffset(offset + pageSize)}>Siguiente</button>
+      </div>}
+    </div>
+  </section>;
+}
+
+function RecentSales({ client, onOpenHistory }) {
+  const load = useCallback((signal) => getRealSaleHistory(client, "", signal), [client]);
+  const { data, error, retry } = useQuery(load);
+
+  return <section aria-labelledby="home-recent-title">
+    <header>
+      <h2 id="home-recent-title">Ventas recientes</h2>
+      <button className="web-home-link" type="button" onClick={() => onOpenHistory()}>Historial de ventas</button>
+    </header>
+    {error ? <LoadError message="No se pudieron consultar las ventas recientes." retry={retry} />
+      : !data ? <p className="web-muted" role="status">Cargando…</p>
+      : !data.length ? <p className="web-muted">Todavía no hay ventas registradas.</p>
+      : <ul className="web-home-list">{data.slice(0, pageSize).map((sale) => {
+        const state = returnState(sale);
+        return <li key={sale.id}>
+          <button className="web-home-row web-home-sale" type="button" data-state={state} onClick={() => onOpenHistory(sale.id)}>
+            <span>
+              <span className="web-home-items">{sale.items.map((item) => item.name).join(", ")}</span>
+              <small>{saleNumber({ number: sale.sale_number })} · {businessDateTime.format(new Date(sale.created_at))} · {ownerName(sale.owner_slot) || "—"}
+                {state && ` · ${saleStates[state]}`}</small>
+            </span>
+            <strong className="web-home-amount">{formatMoney(sale.total_cents)}</strong>
+          </button>
+        </li>;
+      })}</ul>}
   </section>;
 }
 
 export function Home({
   client, drafts, activeId, totalFor, salesError, checkoutPending, canManage,
-  onResume, onOpenCashier, onOpenHistory, onOpenStock,
+  salesVersion, onResume, onOpenCashier, onOpenHistory, onOpenStock,
 }) {
   const heading = useRef(null);
-  const recentSales = useHomeList(client, loadRecentSales);
+  // Not on a row: a barcode scan ends in Enter and would open it.
   useEffect(() => { heading.current?.focus(); }, []);
 
   return (
     <div className="web-home">
       <h1 ref={heading} tabIndex={-1}>Inicio</h1>
-      <nav className="web-home-shortcuts" aria-label="Accesos rápidos">
-        <button className="web-home-shortcut web-home-shortcut-main" type="button" onClick={onOpenCashier}>
-          <CashRegister size={34} aria-hidden="true" /><strong>Ir a Caja</strong><ArrowRight size={26} aria-hidden="true" />
-        </button>
-        <button className="web-home-shortcut" type="button" onClick={onOpenHistory}>
-          <ClockCounterClockwise size={28} aria-hidden="true" /><strong>Historial de ventas</strong>
-        </button>
-        {canManage && <button className="web-home-shortcut" type="button" onClick={() => onOpenStock()}>
-          <Stack size={28} aria-hidden="true" /><strong>Stock</strong>
-        </button>}
-      </nav>
-      <div className="web-home-grid">
-        <section className="web-card web-home-panel" aria-labelledby="home-drafts-title">
-          <h2 id="home-drafts-title">Ventas abiertas
-            {!salesError && drafts.length > 0 && <span className="web-home-count">{drafts.length}</span>}</h2>
-          {salesError ? <p className="web-error" role="alert">No se pudieron recuperar los borradores en este navegador.</p>
-            : <>
-              {checkoutPending && <p className="web-warning">Hay un cobro pendiente de verificar en Caja.</p>}
-              {!drafts.length && <p className="web-muted">Sin ventas abiertas.</p>}
-              <ul className="web-home-tags">
-                {drafts.map((draft) => {
-                  const total = totalFor(draft);
-                  return (
-                    <li key={draft.id}>
-                      <button type="button" className="web-home-tag"
-                        aria-label={`Retomar venta ${saleNumber(draft)}`} onClick={() => onResume(draft.id)}>
-                        <span className="web-home-tag-body">
-                          <strong>{saleNumber(draft)}{draft.id === activeId && <span className="web-home-current">Actual</span>}</strong>
-                          <small>{ownerName(draft.ownerSlot)}{saleTime(draft) && ` · ${saleTime(draft)}`}</small>
-                        </span>
-                        <span className="web-home-tag-price">
-                          {total == null ? "—" : formatMoney(total)}
-                          <ArrowRight size={18} aria-hidden="true" />
-                        </span>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            </>}
-        </section>
-        {canManage && <RestockPanel client={client} onOpenStock={onOpenStock} />}
-        <section className="web-card web-home-panel web-home-recent" aria-labelledby="home-recent-title">
-          <h2 id="home-recent-title">Ventas recientes</h2>
-          <HomeList {...recentSales} emptyMessage="Todavía no hay ventas registradas."
-            errorMessage="No se pudieron consultar las ventas recientes.">
-            {(sales) => sales.map((sale) => <li key={sale.id}><SaleHistoryEntry sale={sale} /></li>)}
-          </HomeList>
-        </section>
-      </div>
+      {(salesError || checkoutPending || drafts.length > 0 || canManage) && <div className="web-home-column">
+        <OpenSales drafts={drafts} activeId={activeId} totalFor={totalFor} salesError={salesError}
+          checkoutPending={checkoutPending} onResume={onResume} onOpenCashier={onOpenCashier} />
+        {canManage && <Restock client={client} onOpenStock={onOpenStock} />}
+      </div>}
+      <div className="web-home-column"><RecentSales key={salesVersion} client={client} onOpenHistory={onOpenHistory} /></div>
     </div>
   );
 }

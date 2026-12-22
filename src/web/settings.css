@@ -1,74 +1,21 @@
-/* Configuración y Respaldos «Góndola»: cada opción es una tarjeta de elección;
-   la elegida queda en tinta con la marca dorada. */
-.settings-card {
-  max-width: 66rem;
-  padding: clamp(1rem, 2.2vw, 1.5rem);
-  border: 1.5px solid var(--line);
-  border-radius: 1.125rem;
-  background: var(--paper);
-}
-.settings-card > h2 { margin-bottom: 1rem; font-size: 1.375rem; font-weight: 900; letter-spacing: -.03em; }
-.settings-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 1.125rem 1.5rem; min-width: 0; margin: 0 0 1rem; padding: 0; border: 0; }
-.settings-group { min-width: 0; margin: 0; padding: 0; border: 0; }
-.settings-group legend { margin-bottom: .5rem; padding: 0; font-size: .9375rem; }
-.settings-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr)); gap: .5rem; }
+/* Configuración y Respaldos: una fila por ajuste, nombre a la izquierda y control a la derecha. */
+.settings-card { max-width: 56rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.settings-fields { min-width: 0; margin: .5rem 0 0; padding: 0; border: 0; }
+.settings-row { display: grid; grid-template-columns: 12rem minmax(0, 1fr); align-items: center; gap: 0 1.5rem; padding-block: .125rem; border-top: 1px solid var(--line); font-size: .9375rem; }
+.settings-row > span { font-weight: 600; }
+.settings-options { display: flex; flex-wrap: wrap; column-gap: 1.75rem; }
+.settings-option { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; font-size: inherit; font-weight: 400; cursor: pointer; }
+.settings-option input:is([type="radio"], [type="checkbox"]) { flex: none; width: 1.125rem; height: 1.125rem; min-height: 0; margin: 0; padding: 0; accent-color: var(--ink); }
+.settings-option input:focus-visible { outline-color: var(--focus); outline-offset: 2px; }
+.settings-card .web-error { margin: .75rem 0 0; }
+.settings-saved { margin-top: .75rem; color: var(--success-ink); font-size: .875rem; font-weight: 600; }
+.settings-card form > .web-primary { margin-top: .75rem; }
 
-.settings-option { position: relative; display: block; font-size: .9375rem; }
-.settings-option input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.settings-option span {
-  display: flex;
-  align-items: center;
-  gap: .5rem;
-  height: 100%;
-  min-height: 3.25rem;
-  padding: .5rem .75rem;
-  border: 1.5px solid var(--line);
-  border-radius: .875rem;
-  background: var(--paper);
-  font-weight: 700;
-  line-height: 1.25;
-}
-/* Marca: círculo para una sola elección, cuadrado para varias. */
-.settings-option span::before {
-  content: "";
-  flex: none;
-  width: 1.125rem;
-  height: 1.125rem;
-  border: 2px solid var(--field-border);
-  border-radius: 999px;
-  background: var(--paper);
-}
-.settings-option[data-kind="check"] span::before { border-radius: .3rem; }
-.settings-option:hover span { border-color: var(--accent); }
-.settings-option input:checked + span { border-color: var(--rail); color: var(--on-accent); background: var(--rail); }
-.settings-option input:checked + span::before { border-color: var(--gold); background: var(--gold); box-shadow: inset 0 0 0 .1875rem var(--rail); }
-.settings-option[data-kind="check"] input:checked + span::before { box-shadow: none; background: var(--gold) center / .75rem no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M2 6.5 5 9l5-6' fill='none' stroke='%2326170e' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
-.settings-option input:focus-visible + span { outline: 3px solid var(--gold); outline-offset: 2px; }
-.settings-option input:disabled + span { opacity: .64; }
-.settings-wide { padding-top: 1.125rem; border-top: 1.5px dashed var(--line); }
-.settings-card .web-error, .settings-card .web-success { margin: 0 0 1rem; }
-.settings-card .web-success { border-radius: .875rem; font-weight: 700; }
-.settings-actions { display: flex; justify-content: flex-end; }
-.settings-actions .web-primary, .backups-actions .web-primary { min-height: 3.25rem; padding-inline: 2rem; border-radius: .875rem; font-weight: 900; }
+.backups-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; }
+.backups-card p { margin-top: .25rem; color: var(--muted); font-size: .875rem; }
+.backups-card .backups-error { color: var(--danger); }
+.backups-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 
-/* Respaldos: la conexión de Drive como etiqueta con la franja de estado. */
-.backups-page { display: grid; gap: 1rem; max-width: 46rem; }
-.backups-page[hidden] { display: none; }
-.backups-page .web-page-heading { margin: 0; }
-.backups-tag { overflow: hidden; border: 1.5px solid var(--line); border-radius: 1.125rem; background: var(--paper); }
-.backups-tag-body { display: flex; align-items: center; gap: 1rem; padding: 1.125rem 1.25rem; }
-.backups-tag-body svg { flex: none; color: var(--accent); }
-.backups-tag-body h2 { font-size: 1.375rem; font-weight: 900; letter-spacing: -.03em; }
-.backups-tag-body .web-muted { margin: .25rem 0 0; }
-.backups-tag-strip { display: grid; gap: .25rem; min-height: 3rem; align-content: center; padding: .625rem 1.25rem; color: var(--muted); background: var(--canvas); font-weight: 800; }
-.backups-tag[data-state="ready"] .backups-tag-strip { color: var(--on-accent); background: var(--success-ink); }
-.backups-tag[data-state="pending_folder"] .backups-tag-strip { color: var(--rail); background: var(--gold); }
-.backups-tag[data-state="disconnected"] .backups-tag-strip { color: var(--rail); background: var(--gold-soft); }
-.backups-tag[data-state="error"] .backups-tag-strip { color: var(--on-accent); background: var(--accent); }
-.backups-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; }
-.backups-actions .web-quiet { min-height: 3.25rem; border-radius: .875rem; }
-.settings-full, .settings-wide { grid-column: 1 / -1; }
-.settings-full .settings-options { grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); }
 @media (max-width: 36rem) {
-  .settings-full .settings-options { grid-template-columns: repeat(auto-fill, minmax(min(100%, 7.5rem), 1fr)); }
+  .settings-row { grid-template-columns: minmax(0, 1fr); padding-block: .5rem; }
 }
