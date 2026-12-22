@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, CalendarCheck, HourglassMedium, Snowflake, Tag } from "@phosphor-icons/react";
+import { ArrowDown, ArrowUp } from "@phosphor-icons/react";
 import { ownerName } from "../data/cashierOwners.js";
 import { PAYMENT_METHOD_LABELS } from "../data/paymentLogic.js";
 import { formatQuantity } from "./checkoutModel.js";
@@ -85,51 +85,53 @@ function SalesChart({ points, comparison }) {
   </div>;
 }
 
-// Etiqueta de góndola: el nombre arriba y la cifra en la franja dorada.
 function Figure({ label, value, note, children }) {
-  return <div className="dash-tag">
-    <div className="dash-tag-name">
-      <span>{label}</span>
-      {note && <small>{note}</small>}
-    </div>
-    <p className="dash-tag-price"><strong>{value}</strong>{children}</p>
+  return <div>
+    <dt>{label}</dt>
+    <dd><strong>{value}</strong>{children}{note && <small>{note}</small>}</dd>
   </div>;
 }
 
-function Decision({ Icon, title, figure, empty, count, products, describe, onOpenStock }) {
-  return <section className="dash-decision" data-alert={count > 0 || undefined}>
-    <h3><Icon size={20} aria-hidden="true" />{title}</h3>
-    {count ? <>
-      <strong className="dash-decision-figure">{figure}</strong>
-      <ul>{products.map((product) => <li key={product.id}>
-        <button type="button" onClick={() => onOpenStock(product.id)}>
-          <span>{product.name}</span><small>{describe(product)}</small>
-        </button>
-      </li>)}</ul>
-      {count > products.length && <small className="dash-decision-more">Se muestran {products.length} de {count}.</small>}
-    </> : <p className="dash-decision-empty">{empty}</p>}
+// Lo que pide una decisión: cada producto abre su ficha de Stock.
+function Decision({ title, figure, empty, count, products, limit, describe, onOpenStock }) {
+  const [open, setOpen] = useState(false);
+  if (!count) return <p className="dash-decision-empty">{empty}</p>;
+  return <section className="dash-decision">
+    <div className="dash-heading">
+      <h2>{title} <strong>{figure}</strong></h2>
+      {products.length > limit && <More open={open} onToggle={setOpen} subject={title} />}
+    </div>
+    <ul data-open={open || undefined}>{(open ? products : products.slice(0, limit)).map((product) => <li key={product.id}>
+      <button type="button" onClick={() => onOpenStock(product.id)}>
+        <span>{product.name}</span><small>{describe(product)}</small>
+      </button>
+    </li>)}</ul>
+    {open && count > products.length && <small className="dash-decision-more">Se muestran {products.length} de {count}.</small>}
   </section>;
 }
 
-// Filas de góndola: puesto, nombre con su barra de un solo color (el largo compara)
-// e importe en la franja dorada.
-function Ranking({ rows, limit = 8 }) {
+function More({ open, onToggle, subject }) {
+  return <button type="button" className="dash-more" aria-expanded={open} onClick={() => onToggle(!open)}>
+    {open ? "Ver menos" : "Ver más"}<span className="dash-sr"> de {subject}</span>
+  </button>;
+}
+
+function Ranking({ title, rows, limit = 5, children }) {
   const [open, setOpen] = useState(false);
-  const max = Math.max(...rows.map((row) => row.value));
-  return <>
+  return <section>
+    <div className="dash-heading">
+      <h2>{title}</h2>
+      {children}
+      {rows.length > limit && <More open={open} onToggle={setOpen} subject={title} />}
+    </div>
     <ol className="dash-ranking">
-      {(open ? rows.slice(0, 50) : rows.slice(0, limit)).map((row, index) => <li key={row.id}>
-        <span className="dash-rank" aria-hidden="true">{index + 1}</span>
-        <div className="dash-row-name">
-          <span>{row.name}</span>
-          {row.detail && <small>{row.detail}</small>}
-          <div className="dash-bar"><i style={{ width: `${max > 0 ? Math.max(0, row.value) / max * 100 : 0}%` }} /></div>
-        </div>
-        <div className="dash-row-price"><strong>{wholeMoney(row.value)}</strong><Delta current={row.value} previous={row.previous ?? 0} /></div>
+      {rows.slice(0, open ? 50 : limit).map((row) => <li key={row.id}>
+        <span className="dash-row-name">{row.name}{row.detail && <small>{row.detail}</small>}</span>
+        <strong>{wholeMoney(row.value)}</strong>
+        <Delta current={row.value} previous={row.previous ?? 0} />
       </li>)}
     </ol>
-    {rows.length > limit && <button type="button" className="dash-more" onClick={() => setOpen(!open)}>{open ? "Ver menos" : "Ver más"}</button>}
-  </>;
+  </section>;
 }
 
 function WeekMap({ map }) {
@@ -161,109 +163,97 @@ function Report({ data, range, onOpenStock }) {
   const { current, previous } = data;
   const average = current.sales ? current.revenue_cents / current.sales : 0;
   const margin = marginOf(current);
-  const share = (value) => `${percent(value / current.revenue_cents)} de lo vendido`;
+  const share = (value) => percent(value / current.revenue_cents);
   const products = ranking === "sold"
     ? data.products.map((product) => ({ id: product.product_id, name: product.name, value: product.revenue_cents, previous: product.previous_cents,
       detail: product.unit_type === "variable" ? "" : measure(product.quantity_milli, product.unit_type) }))
     : data.products.filter((product) => product.profit_cents !== null).sort((a, b) => b.profit_cents - a.profit_cents)
       .map((product) => ({ id: product.product_id, name: product.name, value: product.profit_cents,
         detail: `Margen ${marginOf(product) < 0 ? "−" : ""}${percent(marginOf(product) ?? 0)}` }));
+  // Three rows for each of three decisions fit beside the figures; fewer decisions share that room.
+  const pending = [data.running_out, data.below_cost, data.idle].filter((decision) => decision?.count > 0).length;
+  const limit = Math.floor(9 / (pending || 1));
 
   return <>
-    <section className="dash-hero" aria-label="Vendido">
-      <div className="dash-hero-figure">
-        <span className="dash-hero-label">Vendido</span>
-        <strong>{wholeMoney(current.revenue_cents)}</strong>
-        {previous.revenue_cents > 0 && <p><Delta current={current.revenue_cents} previous={previous.revenue_cents} /> contra {range.comparison}</p>}
-        {previous.revenue_cents > 0 && <p>Antes: {wholeMoney(previous.revenue_cents)}</p>}
-      </div>
-      {current.sales || previous.sales ? <SalesChart points={points} comparison={range.comparison} />
-        : <p className="dash-hero-empty">Sin ventas en este período.</p>}
-    </section>
+    <div className="dash-top">
+      <section className="web-card dash-summary" aria-label="Vendido">
+        <div className="dash-sold">
+          <span>Vendido</span>
+          <strong>{wholeMoney(current.revenue_cents)}</strong>
+          {previous.revenue_cents > 0
+            ? <p><Delta current={current.revenue_cents} previous={previous.revenue_cents} /> contra {range.comparison} ({wholeMoney(previous.revenue_cents)})</p>
+            : !current.sales && <p>Sin ventas en este período.</p>}
+        </div>
+        <dl className="dash-figures">
+          {current.sales > 0 && <>
+            <Figure label="Ventas" value={current.sales.toLocaleString("es-AR")}><Delta current={current.sales} previous={previous.sales} /></Figure>
+            <Figure label="Promedio por venta" value={wholeMoney(average)}>
+              <Delta current={average} previous={previous.sales ? previous.revenue_cents / previous.sales : 0} />
+            </Figure>
+            <Figure label="Ganancia estimada" value={margin === null ? "Sin costos" : wholeMoney(current.profit_cents)}
+              note={margin !== null && (current.costed_cents < current.revenue_cents
+                ? `sobre el ${percent(current.costed_cents / current.revenue_cents)} con costo`
+                : `${percent(margin)} de lo vendido`)}>
+              {margin !== null && <Delta current={current.profit_cents} previous={previous.profit_cents ?? 0} />}
+            </Figure>
+          </>}
+          <Figure label="Mercadería en stock" value={wholeMoney(data.stock_value_cents)} note="a precio de costo" />
+        </dl>
+        {(current.sales > 0 || previous.sales > 0) && <SalesChart points={points} comparison={range.comparison} />}
+      </section>
 
-    <div className="dash-figures">
-      <Figure label="Ventas" value={current.sales.toLocaleString("es-AR")}><Delta current={current.sales} previous={previous.sales} /></Figure>
-      <Figure label="Promedio por venta" value={wholeMoney(average)}>
-        <Delta current={average} previous={previous.sales ? previous.revenue_cents / previous.sales : 0} />
-      </Figure>
-      <Figure label="Ganancia estimada" value={margin === null ? "Sin costos" : wholeMoney(current.profit_cents)}
-        note={margin !== null && (current.costed_cents < current.revenue_cents
-          ? `Sobre el ${percent(current.costed_cents / current.revenue_cents)} de lo vendido, que tiene costo`
-          : `${percent(margin)} de lo vendido`)}>
-        {margin !== null && <Delta current={current.profit_cents} previous={previous.profit_cents ?? 0} />}
-      </Figure>
-      <Figure label="Mercadería en stock" value={wholeMoney(data.stock_value_cents)} note="A precio de costo" />
+      <section className="web-card dash-decisions" aria-label="Para decidir hoy">
+        <Decision title="Se acaban esta semana" onOpenStock={onOpenStock} limit={limit}
+          count={data.running_out.count} products={data.running_out.products} figure={data.running_out.count}
+          empty="Nada por reponer según lo que se vende."
+          describe={(product) => `${product.stock_milli <= 0 ? "Sin stock" : `Quedan ${measure(product.stock_milli, product.unit_type)
+            } · ${product.days_left < 1 ? "menos de un día" : `${product.days_left} ${product.days_left === 1 ? "día" : "días"}`}`
+            }${product.usual_supplier ? ` · ${product.usual_supplier}` : ""}`} />
+        <Decision title="Precio por debajo del costo" onOpenStock={onOpenStock} limit={limit}
+          count={data.below_cost.count} products={data.below_cost.products} figure={data.below_cost.count}
+          empty="Ningún producto activo se vende a pérdida."
+          describe={(product) => `Precio ${wholeMoney(product.price_cents)} · costo ${wholeMoney(product.cost_cents)}`} />
+        {data.idle && <Decision title="Sin ventas hace 30 días" onOpenStock={onOpenStock} limit={limit}
+          count={data.idle.count} products={data.idle.products} figure={`${data.idle.count} · ${wholeMoney(data.idle.value_cents)}`}
+          empty="Todo lo que hay en stock se está vendiendo."
+          describe={(product) => `${measure(product.stock_milli, product.unit_type)} · ${wholeMoney(product.value_cents)} a costo`} />}
+      </section>
     </div>
 
-    <h2 className="dash-heading">Para decidir hoy</h2>
-    <div className="dash-decisions">
-      <Decision Icon={HourglassMedium} title="Se acaban esta semana" onOpenStock={onOpenStock}
-        count={data.running_out.count} products={data.running_out.products}
-        figure={`${data.running_out.count} ${data.running_out.count === 1 ? "producto" : "productos"}`}
-        empty="Nada por reponer según lo que se vende."
-        describe={(product) => `${product.stock_milli <= 0 ? "Sin stock" : `Quedan ${measure(product.stock_milli, product.unit_type)}`
-          } · ${product.days_left < 1 ? "menos de un día" : `${product.days_left} ${product.days_left === 1 ? "día" : "días"}`
-          }${product.usual_supplier ? ` · ${product.usual_supplier}` : ""}`} />
-      <Decision Icon={Tag} title="Precio por debajo del costo" onOpenStock={onOpenStock}
-        count={data.below_cost.count} products={data.below_cost.products}
-        figure={`${data.below_cost.count} ${data.below_cost.count === 1 ? "producto" : "productos"}`}
-        empty="Ningún producto activo se vende a pérdida."
-        describe={(product) => `Precio ${wholeMoney(product.price_cents)} · costo ${wholeMoney(product.cost_cents)}`} />
-      {data.idle && <Decision Icon={Snowflake} title="Sin ventas hace 30 días" onOpenStock={onOpenStock}
-        count={data.idle.count} products={data.idle.products} figure={`${wholeMoney(data.idle.value_cents)} parados`}
-        empty="Todo lo que hay en stock se está vendiendo."
-        describe={(product) => `${measure(product.stock_milli, product.unit_type)} · ${wholeMoney(product.value_cents)} a costo`} />}
-    </div>
-
-    <div className="dash-grid-cards">
-      {map && <section className="web-card dash-wide dash-week">
-        <div className="dash-shelf-heading"><h2>Cuándo se vende más</h2></div>
-        <p className="dash-insight"><CalendarCheck size={20} aria-hidden="true" />
-          <span>El mejor día es el <strong>{map.bestDay.name.toLowerCase()}</strong>, con {wholeMoney(map.bestDay.average)} en promedio.
-            {map.quietDay && <> El más flojo, el <strong>{map.quietDay.name.toLowerCase()}</strong>, con {wholeMoney(map.quietDay.average)}.</>}</span></p>
-        <WeekMap map={map} />
-      </section>}
+    {(current.sales > 0 || data.suppliers.length > 0 || data.returns.count > 0) && <div className="web-card dash-details">
       <div className="dash-column">
-        {current.sales > 0 && <section className="dash-shelf">
-          <div className="dash-shelf-heading">
-            <h2>Productos</h2>
-            <div className="dash-switch" role="group" aria-label="Ordenar productos">
-              <button type="button" aria-pressed={ranking === "sold"} onClick={() => setRanking("sold")}>Más vendidos</button>
-              <button type="button" aria-pressed={ranking === "profit"} onClick={() => setRanking("profit")}>Más ganancia</button>
-            </div>
+        {current.sales > 0 && <Ranking key={ranking} title="Productos" rows={products}>
+          <div className="dash-switch" role="group" aria-label="Ordenar productos">
+            <button type="button" aria-pressed={ranking === "sold"} onClick={() => setRanking("sold")}>Más vendidos</button>
+            <button type="button" aria-pressed={ranking === "profit"} onClick={() => setRanking("profit")}>Más ganancia</button>
           </div>
-          {products.length ? <Ranking key={ranking} rows={products} /> : <p className="web-muted">Lo vendido no tiene costo cargado.</p>}
-        </section>}
-        {data.suppliers.length > 0 && <section className="dash-shelf">
-          <div className="dash-shelf-heading"><h2>Compras por proveedor</h2></div>
-          <Ranking rows={data.suppliers.map((supplier) => ({ id: supplier.name, name: supplier.name, value: supplier.amount_cents,
-            detail: `${supplier.receipts} ${supplier.receipts === 1 ? "compra" : "compras"}` }))} />
+          {!products.length && <p className="dash-decision-empty">Lo vendido no tiene costo cargado.</p>}
+        </Ranking>}
+        {map && <section>
+          <div className="dash-heading"><h2>Cuándo se vende más</h2></div>
+          <p className="dash-insight">El mejor día es el <strong>{map.bestDay.name.toLowerCase()}</strong>, con {wholeMoney(map.bestDay.average)} en promedio.
+            {map.quietDay && <> El más flojo, el <strong>{map.quietDay.name.toLowerCase()}</strong>, con {wholeMoney(map.quietDay.average)}.</>}</p>
+          <WeekMap map={map} />
         </section>}
       </div>
       <div className="dash-column">
         {current.sales > 0 && <>
-          <section className="dash-shelf">
-            <div className="dash-shelf-heading"><h2>Rubros</h2></div>
-            <Ranking rows={data.categories.map((category) => ({ id: category.category, name: category.category, value: category.revenue_cents,
-              previous: category.previous_cents, detail: share(category.revenue_cents)
-                + (marginOf(category) === null ? "" : ` · margen ${marginOf(category) < 0 ? "−" : ""}${percent(marginOf(category))}`) }))} />
-          </section>
-          <section className="dash-shelf">
-            <div className="dash-shelf-heading"><h2>Medios de pago</h2></div>
-            <Ranking rows={data.payments.map((pay) => ({ id: pay.method, name: PAYMENT_METHOD_LABELS[pay.method], value: pay.revenue_cents,
-              previous: pay.previous_cents, detail: share(pay.revenue_cents) }))} />
-          </section>
-          <section className="dash-shelf">
-            <div className="dash-shelf-heading"><h2>Dueños</h2></div>
-            <Ranking rows={data.owners.map((owner) => ({ id: owner.owner_slot ?? 0, name: ownerName(owner.owner_slot) || "Sin dueño",
-              value: owner.revenue_cents, previous: owner.previous_cents,
-              detail: `${owner.sales} ${owner.sales === 1 ? "venta" : "ventas"} · promedio ${wholeMoney(owner.revenue_cents / owner.sales)}` }))} />
-          </section>
+          <Ranking title="Rubros" rows={data.categories.map((category) => ({ id: category.category, name: category.category, value: category.revenue_cents,
+            previous: category.previous_cents, detail: share(category.revenue_cents)
+              + (marginOf(category) === null ? "" : ` · margen ${marginOf(category) < 0 ? "−" : ""}${percent(marginOf(category))}`) }))} />
+          <Ranking title="Medios de pago" rows={data.payments.map((pay) => ({ id: pay.method, name: PAYMENT_METHOD_LABELS[pay.method],
+            value: pay.revenue_cents, previous: pay.previous_cents, detail: share(pay.revenue_cents) }))} />
+          <Ranking title="Dueños" rows={data.owners.map((owner) => ({ id: owner.owner_slot ?? 0, name: ownerName(owner.owner_slot) || "Sin dueño",
+            value: owner.revenue_cents, previous: owner.previous_cents,
+            detail: `${owner.sales} ${owner.sales === 1 ? "venta" : "ventas"} · promedio ${wholeMoney(owner.revenue_cents / owner.sales)}` }))} />
         </>}
-        {data.returns.count > 0 && <Figure label="Anulaciones y devoluciones" value={wholeMoney(data.returns.refund_cents)}
-          note={`${data.returns.count} en el período`} />}
+        {data.suppliers.length > 0 && <Ranking title="Compras por proveedor" rows={data.suppliers.map((supplier) => ({ id: supplier.name,
+          name: supplier.name, value: supplier.amount_cents, detail: `${supplier.receipts} ${supplier.receipts === 1 ? "compra" : "compras"}` }))} />}
+        {data.returns.count > 0 && <dl className="dash-figures">
+          <Figure label="Anulaciones y devoluciones" value={wholeMoney(data.returns.refund_cents)} note={`${data.returns.count} en el período`} />
+        </dl>}
       </div>
-    </div>
+    </div>}
   </>;
 }
 
