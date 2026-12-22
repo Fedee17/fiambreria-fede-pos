@@ -121,10 +121,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-pending { display: grid; gap: .75rem; margin-top: 1rem; }
 .web-amount-preview { display: grid; align-content: space-between; font-size: .875rem; }
 .web-amount-preview output { padding-block: .625rem; }
-.web-summary { display: grid; gap: .375rem; font-size: .875rem; }
-.web-summary > div, .web-charge { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
-.web-summary dd { font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.web-charge { padding-top: .75rem; border-top: 1px solid var(--line); flex-wrap: wrap; }
+.web-charge { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding-top: .75rem; border-top: 1px solid var(--line); flex-wrap: wrap; }
 .web-sale-total { display: grid; gap: .25rem; }
 .web-sale-total span { color: var(--muted); font-size: .875rem; }
 .web-sale-total strong, .web-charge strong { display: block; font-size: 1.5rem; letter-spacing: -.035em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
@@ -192,15 +189,6 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-manage { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 .web-new-product { max-width: 46rem; }
 .web-new-product .web-success + .web-manage-actions { margin-top: 1rem; }
-.web-stock-lookup { max-width: 46rem; }
-.web-stock-lookup form { align-items: end; margin-bottom: 0; }
-.web-stock-lookup form label { flex: 1; }
-.web-stock-receipt-actions { justify-content: flex-start; margin-top: 1rem; }
-.web-stock-product { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: 1rem; }
-.web-stock-product p { color: var(--muted); font-size: .875rem; margin: .375rem 0 .75rem; }
-.web-stock-adjust { display: grid; grid-template-columns: minmax(12rem, 16rem) minmax(8rem, 10rem) auto; gap: .75rem; align-items: end; margin-top: 1rem; }
-.web-stock-adjust .web-error { grid-column: 1 / -1; margin: 0; }
-@media (max-width: 640px) { .web-stock-adjust { grid-template-columns: 1fr; } }
 .web-manage .web-card-heading { align-items: end; }
 .web-manage .web-card-heading label { flex: 1; }
 .web-manage-form { display: grid; gap: 1rem; margin-top: 1rem; }
@@ -222,7 +210,7 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 @container (max-width: 54.99rem) {
   .product-layout[data-editing="true"] .product-catalog { display: none; }
 }
-.web-purchases, .web-stock { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
+.web-purchases { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 .web-purchase-line { border-top: 1px solid var(--line); padding-top: .5rem; }
 .web-purchase-line .web-card-heading { align-items: end; margin-bottom: .5rem; }
 .web-purchases legend { padding-bottom: .375rem; }
@@ -238,11 +226,6 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-history details li + li { margin-top: .375rem; }
 .web-receipt-void { display: flex; flex-wrap: wrap; gap: .5rem; padding-bottom: .75rem; }
 .web-receipt-void .web-error { flex-basis: 100%; margin: 0; }
-.web-stock-select, .web-stock-values { margin-top: 1rem; }
-.web-movements li { display: flex; justify-content: space-between; align-items: start; gap: .75rem; padding-block: .625rem; }
-.web-movements li div { min-width: 0; overflow-wrap: anywhere; }
-.web-stock-values + .web-warning { margin-top: .75rem; }
-.web-movements li div:last-child { flex: 0 1 41%; min-width: 0; text-align: right; font-variant-numeric: tabular-nums; }
 
 .web-home-grid { display: grid; gap: 1rem; align-items: start; }
 .web-home-card-heading, .web-home-sale {
@@ -270,7 +253,6 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 @container (min-width: 55rem) {
   .web-manage:has(.web-manage-form) { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
   .web-purchases { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
-  .web-stock { grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); }
   .web-home-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .web-home-grid:not(:has(#home-restock-title)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

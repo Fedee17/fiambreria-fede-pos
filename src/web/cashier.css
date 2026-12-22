@@ -474,9 +474,6 @@
 .cash-closings summary { cursor: pointer; font-weight: 600; min-height: 2.75rem; display: flex; align-items: center; }
 .cash-closings li { padding-block: .5rem; }
 
-/* Configuración */
-.cash-settings { max-width: 40rem; }
-.cash-settings h2 { margin: 0 0 1rem; }
-.cash-settings-fields { display: grid; gap: .75rem; border: 0; margin: 0 0 1rem; padding: 0; }
+/* Elección en línea (Promociones) */
 .cash-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
 .cash-choice > span { flex-basis: 100%; font-weight: 600; }
