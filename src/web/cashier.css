@@ -5,7 +5,7 @@
 }
 .web-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .cashier-workspace kbd { color: var(--muted); font: 600 .75rem var(--font); }
-.cashier-price { flex: none; font-weight: 600; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cashier-price { flex: none; font-weight: 600; text-align: end; white-space: nowrap; }
 .cashier-price small { display: inline; color: var(--muted); font-weight: 400; }
 .cashier-link {
   padding: 0;
@@ -124,7 +124,7 @@
 .cashier-line-name strong { font-weight: 600; }
 .cashier-line-name small { display: block; margin-top: .125rem; color: var(--success-ink); }
 .cashier-line-name .cashier-line-alert { color: var(--danger); }
-.cashier-line-amount { grid-area: amount; line-height: 1.2; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cashier-line-amount { grid-area: amount; line-height: 1.2; text-align: end; white-space: nowrap; }
 .cashier-line-amount s { display: block; color: var(--muted); font-size: .8125rem; }
 .cashier-line-remove {
   display: grid;

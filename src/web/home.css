@@ -49,7 +49,7 @@
 .web-home-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .web-home-row small { color: var(--muted); }
 .web-home-row strong { font-weight: 700; }
-.web-home-amount { flex: none; font-variant-numeric: tabular-nums; }
+.web-home-amount { flex: none; }
 
 .web-home-shortage { display: flex; flex: none; align-items: baseline; gap: .75rem; text-align: end; }
 .web-home-shortage strong { color: var(--accent); }

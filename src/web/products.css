@@ -50,7 +50,7 @@
 .products-item:focus-visible { outline-offset: -3px; outline-color: var(--focus); }
 .products-item[aria-current="true"] { background: var(--gold-soft); }
 .products-item small { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
-.products-item-price { font-weight: 600; font-variant-numeric: tabular-nums; text-align: end; }
+.products-item-price { font-weight: 600; text-align: end; }
 .products-item[data-inactive] { color: var(--muted); }
 .products-item[aria-current="true"] :is(span, small) { color: var(--ink); }
 .products-pages { padding: .5rem 1rem; border-top: 1px solid var(--line); }

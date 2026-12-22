@@ -56,7 +56,7 @@
 .sale-entry > summary:hover, .sale-entry[open] > summary { background: var(--canvas); }
 .sale-entry > summary:focus-visible { outline-offset: -3px; }
 .sale-entry small { margin: 0; color: var(--muted); overflow-wrap: anywhere; }
-.sale-entry-total, .ticket-rows strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sale-entry-total, .ticket-rows strong { white-space: nowrap; }
 .sale-entry-void > summary strong { color: var(--muted); font-weight: 400; }
 .sale-entry-void .sale-entry-total { text-decoration: line-through; }
 
@@ -107,7 +107,7 @@
 .cash-ledger > .web-muted { margin: 0 0 .25rem; }
 .cash-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2rem; }
 .cash-row dt { color: var(--muted); }
-.cash-row dd { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+.cash-row dd { font-weight: 600; text-align: right; }
 .cash-row-total { min-height: 2.75rem; border-top: 1px solid var(--line); }
 .cash-row-total dt { color: var(--ink); font-weight: 600; }
 .cash-row-total dd { font-size: 1.25rem; font-weight: 700; font-variant-numeric: normal; }
@@ -153,7 +153,7 @@
 .cash-movements li { display: flex; align-items: center; gap: .75rem; min-height: 2.75rem; border-top: 1px solid var(--line); font-size: .9375rem; }
 .cash-movements span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .cash-movements small { margin-left: .5rem; color: var(--muted); }
-.cash-movements strong { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cash-movements strong { font-weight: 600; white-space: nowrap; }
 .cash-voided { color: var(--muted); }
 .cash-voided strong { text-decoration: line-through; }
 
