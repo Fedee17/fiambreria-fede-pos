@@ -85,16 +85,19 @@ function SalesChart({ points, comparison }) {
   </div>;
 }
 
+// Etiqueta de góndola: el nombre arriba y la cifra en la franja dorada.
 function Figure({ label, value, note, children }) {
-  return <div className="web-card dash-figure">
-    <span className="dash-label">{label}</span>
-    <strong>{value}</strong>
-    {(children || note) && <small>{children}{note && <span>{note}</span>}</small>}
+  return <div className="dash-tag">
+    <div className="dash-tag-name">
+      <span>{label}</span>
+      {note && <small>{note}</small>}
+    </div>
+    <p className="dash-tag-price"><strong>{value}</strong>{children}</p>
   </div>;
 }
 
 function Decision({ Icon, title, figure, empty, count, products, describe, onOpenStock }) {
-  return <section className="web-card dash-decision" data-alert={count > 0 || undefined}>
+  return <section className="dash-decision" data-alert={count > 0 || undefined}>
     <h3><Icon size={20} aria-hidden="true" />{title}</h3>
     {count ? <>
       <strong className="dash-decision-figure">{figure}</strong>
@@ -103,24 +106,29 @@ function Decision({ Icon, title, figure, empty, count, products, describe, onOpe
           <span>{product.name}</span><small>{describe(product)}</small>
         </button>
       </li>)}</ul>
-      {count > products.length && <small className="web-muted">Se muestran {products.length} de {count}.</small>}
-    </> : <p className="web-muted">{empty}</p>}
+      {count > products.length && <small className="dash-decision-more">Se muestran {products.length} de {count}.</small>}
+    </> : <p className="dash-decision-empty">{empty}</p>}
   </section>;
 }
 
-// Ranked bars in one colour: the length compares, the text says the value.
+// Filas de góndola: puesto, nombre con su barra de un solo color (el largo compara)
+// e importe en la franja dorada.
 function Ranking({ rows, limit = 8 }) {
   const [open, setOpen] = useState(false);
   const max = Math.max(...rows.map((row) => row.value));
   return <>
     <ol className="dash-ranking">
-      {(open ? rows.slice(0, 50) : rows.slice(0, limit)).map((row) => <li key={row.id}>
-        <div><span>{row.name}</span><strong>{wholeMoney(row.value)}</strong></div>
-        <div className="dash-bar"><i style={{ width: `${max > 0 ? Math.max(0, row.value) / max * 100 : 0}%` }} /></div>
-        <div><small>{row.detail}</small><Delta current={row.value} previous={row.previous ?? 0} /></div>
+      {(open ? rows.slice(0, 50) : rows.slice(0, limit)).map((row, index) => <li key={row.id}>
+        <span className="dash-rank" aria-hidden="true">{index + 1}</span>
+        <div className="dash-row-name">
+          <span>{row.name}</span>
+          {row.detail && <small>{row.detail}</small>}
+          <div className="dash-bar"><i style={{ width: `${max > 0 ? Math.max(0, row.value) / max * 100 : 0}%` }} /></div>
+        </div>
+        <div className="dash-row-price"><strong>{wholeMoney(row.value)}</strong><Delta current={row.value} previous={row.previous ?? 0} /></div>
       </li>)}
     </ol>
-    {rows.length > limit && <button type="button" className="web-quiet" onClick={() => setOpen(!open)}>{open ? "Ver menos" : "Ver más"}</button>}
+    {rows.length > limit && <button type="button" className="dash-more" onClick={() => setOpen(!open)}>{open ? "Ver menos" : "Ver más"}</button>}
   </>;
 }
 
@@ -164,7 +172,7 @@ function Report({ data, range, onOpenStock }) {
   return <>
     <section className="dash-hero" aria-label="Vendido">
       <div className="dash-hero-figure">
-        <span className="dash-label">Vendido</span>
+        <span className="dash-hero-label">Vendido</span>
         <strong>{wholeMoney(current.revenue_cents)}</strong>
         {previous.revenue_cents > 0 && <p><Delta current={current.revenue_cents} previous={previous.revenue_cents} /> contra {range.comparison}</p>}
         {previous.revenue_cents > 0 && <p>Antes: {wholeMoney(previous.revenue_cents)}</p>}
@@ -208,16 +216,16 @@ function Report({ data, range, onOpenStock }) {
     </div>
 
     <div className="dash-grid-cards">
-      {map && <section className="web-card dash-wide">
-        <div className="web-card-heading"><h2>Cuándo se vende más</h2></div>
+      {map && <section className="web-card dash-wide dash-week">
+        <div className="dash-shelf-heading"><h2>Cuándo se vende más</h2></div>
         <p className="dash-insight"><CalendarCheck size={20} aria-hidden="true" />
           <span>El mejor día es el <strong>{map.bestDay.name.toLowerCase()}</strong>, con {wholeMoney(map.bestDay.average)} en promedio.
             {map.quietDay && <> El más flojo, el <strong>{map.quietDay.name.toLowerCase()}</strong>, con {wholeMoney(map.quietDay.average)}.</>}</span></p>
         <WeekMap map={map} />
       </section>}
       <div className="dash-column">
-        {current.sales > 0 && <section className="web-card">
-          <div className="web-card-heading">
+        {current.sales > 0 && <section className="dash-shelf">
+          <div className="dash-shelf-heading">
             <h2>Productos</h2>
             <div className="dash-switch" role="group" aria-label="Ordenar productos">
               <button type="button" aria-pressed={ranking === "sold"} onClick={() => setRanking("sold")}>Más vendidos</button>
@@ -226,27 +234,27 @@ function Report({ data, range, onOpenStock }) {
           </div>
           {products.length ? <Ranking key={ranking} rows={products} /> : <p className="web-muted">Lo vendido no tiene costo cargado.</p>}
         </section>}
-        {data.suppliers.length > 0 && <section className="web-card">
-          <div className="web-card-heading"><h2>Compras por proveedor</h2></div>
+        {data.suppliers.length > 0 && <section className="dash-shelf">
+          <div className="dash-shelf-heading"><h2>Compras por proveedor</h2></div>
           <Ranking rows={data.suppliers.map((supplier) => ({ id: supplier.name, name: supplier.name, value: supplier.amount_cents,
             detail: `${supplier.receipts} ${supplier.receipts === 1 ? "compra" : "compras"}` }))} />
         </section>}
       </div>
       <div className="dash-column">
         {current.sales > 0 && <>
-          <section className="web-card">
-            <div className="web-card-heading"><h2>Rubros</h2></div>
+          <section className="dash-shelf">
+            <div className="dash-shelf-heading"><h2>Rubros</h2></div>
             <Ranking rows={data.categories.map((category) => ({ id: category.category, name: category.category, value: category.revenue_cents,
               previous: category.previous_cents, detail: share(category.revenue_cents)
                 + (marginOf(category) === null ? "" : ` · margen ${marginOf(category) < 0 ? "−" : ""}${percent(marginOf(category))}`) }))} />
           </section>
-          <section className="web-card">
-            <div className="web-card-heading"><h2>Medios de pago</h2></div>
+          <section className="dash-shelf">
+            <div className="dash-shelf-heading"><h2>Medios de pago</h2></div>
             <Ranking rows={data.payments.map((pay) => ({ id: pay.method, name: PAYMENT_METHOD_LABELS[pay.method], value: pay.revenue_cents,
               previous: pay.previous_cents, detail: share(pay.revenue_cents) }))} />
           </section>
-          <section className="web-card">
-            <div className="web-card-heading"><h2>Dueños</h2></div>
+          <section className="dash-shelf">
+            <div className="dash-shelf-heading"><h2>Dueños</h2></div>
             <Ranking rows={data.owners.map((owner) => ({ id: owner.owner_slot ?? 0, name: ownerName(owner.owner_slot) || "Sin dueño",
               value: owner.revenue_cents, previous: owner.previous_cents,
               detail: `${owner.sales} ${owner.sales === 1 ? "venta" : "ventas"} · promedio ${wholeMoney(owner.revenue_cents / owner.sales)}` }))} />
