@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { OwnerSwitch } from "../OwnerSwitch.jsx";
 import { cashierOwners } from "../data/cashierOwners.js";
-import { Catalog } from "./Catalog.jsx";
+import { Catalog, focusSearch } from "./Catalog.jsx";
 import { FiscalPaymentDialog } from "./FiscalPaymentDialog.jsx";
 import { Home } from "./Home.jsx";
 import { OpenSales } from "./OpenSales.jsx";
@@ -226,7 +226,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     if (focusOnReturn.current || previousDraft.current !== sales.active.id) {
       focusOnReturn.current = false;
       previousDraft.current = sales.active.id;
-      searchRef.current?.focus();
+      focusSearch(searchRef);
     }
   }, [sales.active.id, ownerSlot, visible, locked, checkoutDialogOpen, catalog.loading]);
 
@@ -285,7 +285,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
 
   function saveAndStart() {
     if (!hasContent(sales.active)) {
-      searchRef.current?.focus();
+      focusSearch(searchRef);
       return;
     }
     switchSale((state) => startNextSale(state, createDraft(undefined, state.nextNumber, state.active.ownerSlot)));
@@ -443,7 +443,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       </div>
       <aside className="cashier-sale" aria-label="Venta y cobro">
         <SaleTicket sale={sales.active} lines={lines} quantityFocus={quantityFocus} disabled={locked || sales.error} storageError={sales.error}
-          update={setQuantity} onQuantityDone={() => searchRef.current?.focus()} onPark={saveAndStart}
+          update={setQuantity} onQuantityDone={() => focusSearch(searchRef)} onPark={saveAndStart}
           remove={(id) => { setQuantityFocus(null); editTicket(rows.filter((row) => row.id !== id)); }} />
         <section className="cashier-totals" aria-label="Cobro" ref={checkoutSection} tabIndex={-1}>
           {(checkout.storageError || offlineSales.error) && <p className="web-error" role="alert">
@@ -470,7 +470,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
             {totalError && <p className="web-error" role="alert">{totalError}</p>}
             {heavyLines.length > 0 && <HeavyWarning lines={heavyLines} onUse={(id, quantity) => {
               setQuantity(id, quantity);
-              searchRef.current?.focus();
+              focusSearch(searchRef);
             }} />}
             {/* Stock policy: warn and keep selling. The server still checks the stock shown did not change. */}
             {shortages > 0 && <p className="web-warning">Stock insuficiente en {shortages} {shortages === 1 ? "producto" : "productos"}</p>}
@@ -489,7 +489,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       <footer className="cashier-bottom">
         <OpenSales drafts={openDrafts} activeId={sales.active.id} totalFor={draftTotal} pendingId={pendingId} disabled={sales.error}
           headingRef={openSalesHeading} onDiscard={discardDraft}
-          onResume={(id) => id === sales.active.id ? searchRef.current?.focus() : switchSale((state) => resumeSale(state, id))} />
+          onResume={(id) => id === sales.active.id ? focusSearch(searchRef) : switchSale((state) => resumeSale(state, id))} />
         <div className="cashier-links">
           <button type="button" className="cashier-link" onClick={() => setHistoryOpen(true)}>Historial de ventas</button>
           <button type="button" className="cashier-link" onClick={() => setCashOpen(true)}>Cierre de caja</button>
@@ -519,7 +519,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
       onReturned={() => { refresh(); setSalesVersion((value) => value + 1); }} onClose={() => setHistoryOpen(false)} />}
     {ticketToPrint && <ReceiptPrintDialog client={client} receipt={ticketToPrint} onClose={() => {
       setTicketToPrint(null);
-      searchRef.current?.focus();
+      focusSearch(searchRef);
     }} />}
     </>
   );

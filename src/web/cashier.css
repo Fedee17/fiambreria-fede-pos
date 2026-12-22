@@ -49,10 +49,26 @@
 .cashier-owner-row .owner-switch svg, .cashier-owner-row .owner-count:empty { display: none; }
 .cashier-owner-row .owner-count { font-size: .8125rem; font-weight: 400; }
 
-/* Buscador. */
+/* Buscador; el desplegable se apoya sobre la lista de productos. */
 .cashier-search { min-width: 0; padding: .75rem var(--cashier-gutter) 0; }
+.cashier-search-control { position: relative; }
 .cashier-scan-form input:not([type="checkbox"]) { min-height: 3rem; border-radius: var(--radius); font-size: 1.0625rem; }
 .cashier-scan-form input::placeholder { color: var(--muted); }
+.cashier-results {
+  position: absolute;
+  inset: calc(100% + .25rem) 0 auto;
+  z-index: 3;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  background: var(--paper);
+}
+.cashier-results > p { padding: .375rem .875rem; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .8125rem; }
+.cashier-results .web-search-results { max-height: min(33rem, 65dvh); margin: 0; padding: 0; }
+.cashier-results button[role="option"] { min-height: 2.75rem; padding: .25rem .875rem; font-size: .9375rem; }
+.cashier-results button[role="option"] strong { font-weight: 600; }
+.cashier-results button[role="option"] > span:first-child small { display: inline; margin-inline-start: .5rem; }
+.cashier-results button[aria-selected="true"] { background: var(--gold-soft); }
 .cashier-search-error { display: flex; align-items: center; gap: .625rem; }
 .cashier-search > .web-muted, .cashier-search > .web-error { margin-block: .5rem 0; }
 .cashier-scale-label { display: grid; gap: .5rem; margin-top: .5rem; padding: .75rem; }
@@ -60,13 +76,21 @@
 .cashier-scale-fields { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
 .cashier-scale-fields label { flex: 1 1 9rem; }
 
-/* Productos: una sola lista, que el buscador filtra en el lugar. */
-.cashier-shelf { min-width: 0; margin: 0; padding: .5rem var(--cashier-gutter); list-style: none; }
+/* Productos a mano: una fila por producto, en las columnas que entren. */
+.cashier-shelf { min-width: 0; padding: .75rem var(--cashier-gutter); }
+.cashier-shelf ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  column-gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
 .cashier-shelf li { display: grid; border-bottom: 1px solid var(--line); }
 .cashier-shelf button {
   display: flex;
   align-items: center;
-  gap: .75rem;
+  gap: .625rem;
   min-width: 0;
   padding: .25rem .5rem;
   border: 0;
@@ -76,11 +100,9 @@
   text-align: start;
 }
 .cashier-shelf button:hover:not(:disabled) { background: var(--paper); }
-.cashier-shelf button[aria-selected="true"] { background: var(--gold-soft); }
+.cashier-shelf button:focus-visible { outline-color: var(--accent); outline-offset: -3px; }
 .cashier-shelf-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.cashier-shelf small { flex: none; color: var(--muted); }
 .cashier-shelf em { flex: none; color: var(--accent); font-size: .8125rem; font-style: normal; font-weight: 700; }
-.cashier-shelf .cashier-price { min-width: 7.5rem; text-align: end; }
 
 /* El ticket. */
 .cashier-sale { display: flex; flex-direction: column; min-width: 0; background: var(--paper); }
@@ -200,7 +222,6 @@
 .cashier-main { display: contents; }
 .cashier-sale { order: 1; margin-top: .75rem; }
 .cashier-shelf { order: 2; }
-.cashier-shelf[data-filtering] { order: 0; }
 .cashier-bottom { order: 3; margin-top: auto; }
 
 @media (max-width: 47.99rem) {
@@ -214,7 +235,7 @@
 
 @container cashier-view (max-width: 44.99rem) {
   .cashier-lines { overflow: visible; }
-  .cashier-shelf:not([data-filtering]) li:nth-child(n + 9) { display: none; }
+  .cashier-shelf li:nth-child(n + 9) { display: none; }
 }
 
 @container cashier-view (min-width: 45rem) {

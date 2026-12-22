@@ -95,8 +95,10 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-error { color: var(--danger); }
 .web-products { list-style: none; padding: 0; margin: .75rem 0 0; }
 .web-products li + li { border-top: 1px solid var(--line); }
+.web-search-results { max-height: 15rem; overflow: auto; padding-inline: .25rem; }
 .web-products button { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: .75rem; background: var(--paper); border: 0; padding: .625rem .25rem; min-height: 3.5rem; text-align: left; overflow-wrap: anywhere; }
 .web-products button:hover:not(:disabled) { background: var(--accent-soft); }
+.web-search-results [aria-selected="true"] { background: var(--accent-soft); }
 .web-products small { display: block; color: var(--muted); margin-top: .125rem; font-size: .8125rem; }
 
 .web-warning, .web-success { padding: .75rem; border: 1px solid; border-radius: .375rem; font-size: .875rem; }
