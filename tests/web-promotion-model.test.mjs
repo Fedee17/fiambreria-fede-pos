@@ -3,7 +3,7 @@ import test from "node:test";
 import { checkoutRequest, formatMoney, formatQuantity, ticketItem } from "../src/web/checkoutModel.js";
 import { buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
 import {
-  attachPromotions, businessDay, promotedItem, promotionDraft, promotionPayload, promotionStatus, promotionSummary,
+  attachPromotions, businessDay, promotedItem, promotionDraft, promotionPayload, promotionStatus, promotionSummary, shelfOffers,
 } from "../src/web/promotionModel.js";
 
 const monday = new Date("2026-12-21T15:00:00Z");
@@ -36,6 +36,14 @@ test("each line takes the promotion that saves the most, with the same figures a
   assert.deepEqual([line({ ...bread, price_cents: 2 }, "1", [{ ...tenOff, percent_bp: 9999 }]).subtotal], [1]);
   const plain = { ...cheese, promotions: [] };
   assert.deepEqual(promotedItem(ticketItem(plain, "2"), monday), { ...ticketItem(plain, "2"), gross: 20000, discount: 0, promotion: null });
+});
+
+test("the Caja shelf shows today's offers by name, without variable amounts", () => {
+  const products = [{ ...ham, promotions: [{ ...tenOff, weekdays: [2] }, bulk] }, { ...cheese, promotions: [tenOff] },
+    { ...bread }, { id: "TEST-V", name: "TEST-Varios", unit_type: "variable", promotions: [tenOff] }];
+  assert.deepEqual(shelfOffers(products, monday).map(({ product, promotion }) => [product.id, promotion.id]),
+    [["TEST-J", "p4"], ["TEST-C", "p1"]]);
+  assert.equal(shelfOffers(products, monday, 1).length, 1);
 });
 
 test("dates and weekdays decide whether a promotion applies", () => {
