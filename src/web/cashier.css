@@ -1,5 +1,5 @@
-/* Caja: a la izquierda se busca y se elige; a la derecha está el ticket, sobre papel. El único bloque
-   fuerte es el total con Cobrar, siempre en el mismo lugar. Las ventas abiertas quedan al pie. */
+/* Caja: la venta en curso ocupa el centro, debajo del buscador; a la derecha, el total con Cobrar, el
+   único bloque fuerte. Las ventas abiertas quedan al pie. */
 .cashier-workspace {
   --cashier-gutter: clamp(.875rem, 1.6cqi, 1.5rem);
 }
@@ -49,7 +49,7 @@
 .cashier-owner-row .owner-switch svg, .cashier-owner-row .owner-count:empty { display: none; }
 .cashier-owner-row .owner-count { font-size: .8125rem; font-weight: 400; }
 
-/* Buscador; el desplegable se apoya sobre la lista de productos. */
+/* Buscador; el desplegable se apoya sobre la venta. */
 .cashier-search { min-width: 0; padding: .75rem var(--cashier-gutter) 0; }
 .cashier-search-control { position: relative; }
 .cashier-scan-form input:not([type="checkbox"]) { min-height: 3rem; border-radius: var(--radius); font-size: 1.0625rem; }
@@ -76,41 +76,23 @@
 .cashier-scale-fields { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
 .cashier-scale-fields label { flex: 1 1 9rem; }
 
-/* Productos a mano: una fila por producto, en las columnas que entren. */
-.cashier-shelf { min-width: 0; padding: .75rem var(--cashier-gutter); }
-.cashier-shelf ul {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
-  column-gap: 1.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.cashier-shelf li { display: grid; border-bottom: 1px solid var(--line); }
-.cashier-shelf button {
-  display: flex;
-  align-items: center;
-  gap: .625rem;
-  min-width: 0;
-  padding: .25rem .5rem;
-  border: 0;
-  background: transparent;
-  font-size: .9375rem;
-  line-height: 1.2;
-  text-align: start;
-}
-.cashier-shelf button:hover:not(:disabled) { background: var(--paper); }
-.cashier-shelf button:focus-visible { outline-color: var(--accent); outline-offset: -3px; }
-.cashier-shelf-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
-.cashier-shelf em { flex: none; color: var(--accent); font-size: .8125rem; font-style: normal; font-weight: 700; }
-
 /* El ticket. */
-.cashier-sale { display: flex; flex-direction: column; min-width: 0; background: var(--paper); }
-.cashier-sale :focus-visible { outline-color: var(--accent); outline-offset: 1px; }
-.cashier-ticket { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding-inline: var(--cashier-gutter); }
+.cashier-ticket {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: .75rem var(--cashier-gutter);
+  padding-inline: 1rem;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  container: cashier-ticket / inline-size;
+}
+.cashier-ticket :focus-visible { outline-color: var(--accent); outline-offset: 1px; }
 .cashier-ticket-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.25rem; }
 .cashier-ticket-header h2 { white-space: nowrap; }
-.cashier-empty { color: var(--muted); }
+.cashier-empty { margin: auto; padding-block: 1rem 2.5rem; color: var(--muted); }
 .cashier-lines { min-height: 0; margin: 0; padding: 0; border-top: 1px solid var(--line); overflow: auto; list-style: none; scrollbar-width: thin; }
 .cashier-lines li {
   display: grid;
@@ -154,28 +136,26 @@
 .cashier-quantity span { color: var(--muted); font-size: .8125rem; }
 
 /* Avisos y cobro. */
-.cashier-totals { display: grid; gap: .5rem; margin-top: auto; padding: .5rem var(--cashier-gutter) .75rem; }
+.cashier-sale { display: flex; flex-direction: column; min-width: 0; }
+.cashier-totals { display: grid; gap: .5rem; padding: 0 var(--cashier-gutter) .75rem; }
 .cashier-totals > .web-error, .cashier-totals > .web-success, .cashier-totals > .web-pending { margin: 0; }
 .cashier-totals .web-warning, .cashier-totals .web-success { padding: .5rem .75rem; border: 0; }
 .cashier-totals .web-warning { margin: 0; line-height: 1.4; list-style: none; }
 .cashier-totals .web-warning button { min-height: 1.75rem; margin-inline-start: .5rem; color: inherit; }
 .cashier-charge {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+  display: grid;
   gap: .75rem;
-  padding: .75rem .75rem .75rem 1.25rem;
+  padding: 1rem;
   border-radius: var(--radius);
   color: var(--on-accent);
   background: var(--accent);
 }
 .cashier-total { min-width: 0; }
-.cashier-total h2 { font-size: .875rem; font-weight: 400; }
+.cashier-total h2 { display: flex; justify-content: space-between; gap: .75rem; font-size: .875rem; font-weight: 400; }
 .cashier-total strong { display: block; font-size: 2rem; font-weight: 900; letter-spacing: -.04em; line-height: 1.1; white-space: nowrap; }
 .cashier-total strong small { font-size: .55em; letter-spacing: -.02em; }
 .cashier-total p { color: var(--gold); font-size: .875rem; }
 .cashier-charge button {
-  flex: none;
   min-height: 4rem;
   padding: .5rem 1.5rem;
   border: 0;
@@ -188,7 +168,7 @@
 .cashier-charge button:hover:not(:disabled) { background: var(--gold-soft); }
 .cashier-charge button:focus-visible { outline-color: var(--on-accent); }
 .cashier-charge button kbd { margin-inline-start: .25rem; color: inherit; }
-.cashier-charge-empty { color: var(--muted); background: var(--canvas); }
+.cashier-charge-empty { color: var(--muted); background: rgb(48 32 21 / 6%); }
 .cashier-charge button:disabled { opacity: 1; color: var(--on-accent); background: rgb(255 247 232 / 14%); }
 .cashier-charge-empty button:disabled { color: var(--muted); background: transparent; }
 
@@ -215,14 +195,12 @@
 .cashier-links { display: flex; flex-wrap: wrap; gap: 0 1.125rem; margin-inline-start: auto; }
 
 /* Caja ocupa toda la ventana y el pie queda al fondo en cualquier ancho. En pantallas angostas todo se
-   apila: buscador, ticket, productos y pie. */
+   apila: buscador, venta, cobro y pie. */
 .web-layout:has(> .web-main-cashier) { min-height: 100dvh; }
 .web-main-cashier { display: flex; flex-direction: column; container-name: cashier-view; }
 .cashier-workspace:not([hidden]) { display: flex; flex: 1; flex-direction: column; }
 .cashier-main { display: contents; }
-.cashier-sale { order: 1; margin-top: .75rem; }
-.cashier-shelf { order: 2; }
-.cashier-bottom { order: 3; margin-top: auto; }
+.cashier-bottom { margin-top: auto; }
 
 @media (max-width: 47.99rem) {
   .web-layout:has(> .web-main-cashier) { display: flex; flex-direction: column; }
@@ -235,30 +213,25 @@
 
 @container cashier-view (max-width: 44.99rem) {
   .cashier-lines { overflow: visible; }
-  .cashier-shelf li:nth-child(n + 9) { display: none; }
 }
 
 @container cashier-view (min-width: 45rem) {
   .cashier-workspace:not([hidden]) {
     display: grid;
-    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) clamp(21rem, 44cqi, 40rem);
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) clamp(17rem, 28cqi, 25rem);
     flex: none;
     height: 100dvh;
   }
   .cashier-main { display: flex; flex-direction: column; grid-area: 1 / 1; min-width: 0; min-height: 0; }
-  .cashier-shelf { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; }
-  .cashier-sale { container: cashier-sale / inline-size; grid-area: 1 / 2; min-height: 0; margin-top: 0; border-inline-start: 1px solid var(--line); overflow: auto; }
-  .cashier-ticket { flex: 0 1 auto; }
-  .cashier-totals { flex: none; }
+  .cashier-ticket { flex: 1; }
+  .cashier-sale { container: cashier-sale / inline-size; grid-area: 1 / 2; min-height: 0; padding-top: .75rem; overflow: auto; }
+  .cashier-totals { margin-top: auto; padding-inline-start: 0; }
   .cashier-bottom { grid-area: 2 / 1 / auto / -1; margin-top: 0; }
   /* Muchas ventas abiertas se desplazan en una sola fila para no quitarle lugar al ticket. */
   .cashier-sale-list { flex-wrap: nowrap; padding: 4px; margin: -4px; overflow-x: auto; scrollbar-width: thin; }
   .cashier-sale-list li { flex: none; }
   /* El importe se achica para que un total largo siga en una línea. */
-  .cashier-total strong > span { font-size: min(3rem, calc((100cqi - 12rem) / (.6 * var(--chars)))); }
-  .cashier-charge { padding-inline-start: .875rem; }
-  .cashier-charge button { padding-inline: 1rem; font-size: 1.25rem; }
-  .cashier-charge kbd { display: none; }
+  .cashier-total strong > span { font-size: min(3.25rem, calc((100cqi - 4rem) / (.6 * var(--chars)))); }
 }
 
 @container cashier-view (min-width: 45rem) and (max-width: 59.99rem) {
@@ -274,17 +247,13 @@
 /* Dueños y buscador en la misma fila cuando entran. */
 @container cashier-view (min-width: 68rem) {
   .cashier-main { display: grid; grid-template: auto auto minmax(0, 1fr) / auto minmax(0, 1fr); }
-  .cashier-notices, .cashier-shelf { grid-column: 1 / -1; }
+  .cashier-notices, .cashier-ticket { grid-column: 1 / -1; }
   .cashier-owner-row { grid-row: 2; align-self: start; padding-inline-end: 0; }
   .cashier-search { grid-row: 2; padding-inline-start: .75rem; }
-  .cashier-shelf { grid-row: 3; }
+  .cashier-ticket { grid-row: 3; }
 }
 
-@container cashier-sale (min-width: 32rem) {
-  .cashier-total strong > span { font-size: min(3rem, calc((100cqi - 17rem) / (.6 * var(--chars)))); }
-  .cashier-charge { padding-inline-start: 1.25rem; }
-  .cashier-charge button { padding-inline: 1.5rem; font-size: 1.375rem; }
-  .cashier-charge kbd { display: inline; }
+@container cashier-ticket (min-width: 30rem) {
   .cashier-lines li { grid-template: "name quantity amount remove" auto / minmax(0, 1fr) auto minmax(7rem, auto) 2.25rem; }
 }
 
@@ -294,6 +263,8 @@
     position: fixed;
     inset: auto 0 0;
     z-index: 4;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
     padding: .5rem var(--cashier-gutter) calc(.5rem + env(safe-area-inset-bottom));
     border-radius: 0;
   }

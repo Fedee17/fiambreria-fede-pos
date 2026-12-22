@@ -22,7 +22,6 @@ import { serverRejected } from "./usePendingOperation.js";
 import { createDraft, finishSale, hasContent, resumeSale, saleNumber, startNextSale, switchSaleOwner } from "./openSales.js";
 import { useOpenSales } from "./useOpenSales.js";
 import { promotedItem } from "./promotionModel.js";
-import { recentlySold, rememberSold } from "./shelfModel.js";
 
 function describeItem(row, products) {
   const product = products.get(row.productId ?? row.id);
@@ -99,9 +98,6 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const refreshing = useRef(false);
   const previousDraft = useRef(sales.active.id);
   const focusOnReturn = useRef(true);
-  const soldKey = `${keys.catalog}:sold`;
-  // Read once: the shelf keeps its order while Caja is open.
-  const [sold] = useState(() => recentlySold(soldKey));
 
   const offlineSales = useOfflineSales(client, {
     key: keys.offlineSales,
@@ -183,12 +179,10 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
         return false;
       }
       setOffline(!serverRejected(failure));
-      rememberSold(soldKey, request.p_items);
       if (sale) showReceipt({ total_cents: sale.total_cents, change_cents: sale.change_cents, real_sale: true, sale }, printTicket);
       return true;
     },
     onSuccess: (result, request) => {
-      rememberSold(soldKey, request.p_items);
       showReceipt(result, request.printTicket);
       // In the background, so the search stays ready for the next customer.
       void refresh({ background: true });
@@ -439,12 +433,12 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
         </div>
         <Catalog key={`${sales.active.id}:${realCatalog}`} {...catalog} products={searchProducts} realCatalog={realCatalog}
           disabled={locked || sales.error} readerActive={visible && !checkoutDialogOpen && !historyOpen && !cashOpen}
-          onAdd={add} onAddScale={addScale} onAddVariable={addVariable} onRestoreQuantity={setQuantity} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} sold={sold} />
-      </div>
-      <aside className="cashier-sale" aria-label="Venta y cobro">
+          onAdd={add} onAddScale={addScale} onAddVariable={addVariable} onRestoreQuantity={setQuantity} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} />
         <SaleTicket sale={sales.active} lines={lines} quantityFocus={quantityFocus} disabled={locked || sales.error} storageError={sales.error}
           update={setQuantity} onQuantityDone={() => focusSearch(searchRef)} onPark={saveAndStart}
           remove={(id) => { setQuantityFocus(null); editTicket(rows.filter((row) => row.id !== id)); }} />
+      </div>
+      <aside className="cashier-sale" aria-label="Total y cobro">
         <section className="cashier-totals" aria-label="Cobro" ref={checkoutSection} tabIndex={-1}>
           {(checkout.storageError || offlineSales.error) && <p className="web-error" role="alert">
             No se puede recuperar el estado de Caja en este navegador. Verificá la sesión antes de cobrar.
@@ -476,7 +470,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
             {shortages > 0 && <p className="web-warning">Stock insuficiente en {shortages} {shortages === 1 ? "producto" : "productos"}</p>}
             <div className={rows.length ? "cashier-charge" : "cashier-charge cashier-charge-empty"}>
               <div className="cashier-total">
-                <h2>Total</h2>
+                <h2>Total{rows.length > 0 && <small>{rows.length === 1 ? "1 producto" : `${rows.length} productos`}</small>}</h2>
                 <strong>{rows.length && subtotal == null ? "—" : <TotalAmount cents={subtotal ?? 0} />}</strong>
                 {savings > 0 && <p>Ahorró {formatMoney(savings)}</p>}
               </div>
