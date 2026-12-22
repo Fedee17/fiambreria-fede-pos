@@ -442,15 +442,15 @@ export function RealReceipts({ client, userId, visible }) {
             Es otro proveedor que usa la misma numeración de comprobante.
           </label>}
           <div className="purchase-strong">
-            <p className="purchase-total">
-              <span>Total de la compra{lines.length > 0 && <small>{lines.length === 1 ? "1 producto" : `${lines.length} productos`}</small>}</span>
-              <strong>{formatMoney(linesTotal)}</strong>
-            </p>
             {priceAlerts.length > 0 && <div className="web-warning" role="status">
               <strong>Revisá el costo</strong>
               <ul>{priceAlerts.map(({ id, name, alert }) => <li key={id}>{name} · {alert}</li>)}</ul>
             </div>}
             {errorNotice}
+            <p className="purchase-total">
+              <span>Total de la compra{lines.length > 0 && <small>{lines.length === 1 ? "1 producto" : `${lines.length} productos`}</small>}</span>
+              <strong>{formatMoney(linesTotal)}</strong>
+            </p>
             <div className="purchase-actions">
               <button className="purchase-submit" disabled={operation.storageError || operation.busy}>
                 {operation.busy ? "Registrando…" : "Registrar recepción"}</button>
