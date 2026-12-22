@@ -1,424 +1,226 @@
-/* Caja «Góndola»: buscador y etiquetas de góndola sobre crema; la venta y el cobro en un cartel
-   bordó a la derecha, a toda la altura, con el total grande como un precio. */
+/* Caja: a la izquierda se busca y se elige; a la derecha está el ticket, sobre papel. El único bloque
+   fuerte es el total con Cobrar, siempre en el mismo lugar. Las ventas abiertas quedan al pie. */
 .cashier-workspace {
-  --cashier-gutter: clamp(1rem, 2.1vw, 1.75rem);
-  --tag-radius: 1.125rem;
-  --sign-ink: #fff7e8;
-  --sign-muted: #ecccc6;
-  --sign-line: rgb(255 247 232 / 16%);
-  --sign-field: rgb(255 247 232 / 12%);
-  --sign-border: rgb(255 247 232 / 40%);
+  --cashier-gutter: clamp(.875rem, 1.6cqi, 1.5rem);
 }
-
-/* Encabezado: título y dueños en una fila. */
-.cashier-toolbar {
-  display: flex;
-  align-items: center;
-  gap: .625rem clamp(.75rem, 1.6vw, 1.5rem);
-  padding: clamp(.875rem, 2.2vh, 1.375rem) var(--cashier-gutter) 0;
-}
-.cashier-toolbar h1 { color: var(--ink); font-size: clamp(1.625rem, 2.6vw, 2.125rem); font-weight: 900; letter-spacing: -.04em; }
-.cashier-toolbar > button { margin-inline-start: auto; }
-.cashier-toolbar > .web-quiet {
-  min-height: 2.75rem;
-  padding-inline: .25rem;
+.web-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cashier-workspace kbd { color: var(--muted); font: 600 .75rem var(--font); }
+.cashier-price { flex: none; font-weight: 600; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cashier-price small { display: inline; color: var(--muted); font-weight: 400; }
+.cashier-link {
+  padding: 0;
   border: 0;
-  color: var(--muted);
+  color: var(--ink);
   background: transparent;
+  font-size: .875rem;
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: .2em;
   white-space: nowrap;
 }
-.cashier-toolbar > .web-quiet:hover:not(:disabled) { color: var(--accent-strong); background: transparent; }
-.cashier-owner-row { display: flex; flex-wrap: wrap; gap: .5rem; }
+.cashier-link:hover:not(:disabled) { color: var(--accent-strong); }
+.cashier-link kbd { display: inline-block; margin-inline-start: .25rem; }
+
+.cashier-notices { display: grid; gap: .5rem; padding: .75rem var(--cashier-gutter) 0; }
+.cashier-notices:empty { display: none; }
+.cashier-notices > * { margin: 0; }
+.cashier-offline ul { margin: .375rem 0; padding-left: 1.125rem; }
+
+/* Dueños: un solo control de tres partes, con el activo en dorado. */
+.cashier-owner-row { display: flex; padding: .75rem var(--cashier-gutter) 0; }
 .cashier-owner-row .owner-switch {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
-  gap: .5rem;
-  min-height: 2.75rem;
-  padding: .25rem .375rem .25rem .875rem;
-  border: 1.5px solid var(--line);
-  border-radius: 999px;
-  color: var(--ink);
+  justify-content: center;
+  gap: .375rem;
+  min-height: 3rem;
+  padding: .25rem .875rem;
+  border: 1px solid var(--line);
   background: var(--paper);
-  font-weight: 700;
-}
-.cashier-owner-row .owner-switch:hover:not(:disabled) { border-color: var(--accent); }
-.cashier-owner-row .owner-switch.selected { border-color: var(--rail); color: var(--on-accent); background: var(--rail); }
-.cashier-owner-row .owner-switch svg { display: none; }
-.cashier-owner-row .owner-count {
-  display: grid;
-  place-items: center;
-  min-width: 1.875rem;
-  min-height: 1.875rem;
-  margin-inline-start: .25rem;
-  border-radius: 100%;
-  color: var(--accent-strong);
-  background: var(--accent-soft);
-  font-size: .875rem;
-}
-.cashier-owner-row .selected .owner-count { color: var(--rail); background: var(--gold); }
-
-/* Buscador grande con borde bordó; el desplegable se apoya sobre las etiquetas. */
-.cashier-search { min-width: 0; padding: clamp(.75rem, 2vh, 1.125rem) var(--cashier-gutter) 0; }
-.cashier-search-control { position: relative; }
-.cashier-scan-form {
-  display: flex;
-  align-items: center;
-  gap: clamp(.625rem, 1.2vw, 1rem);
-  min-height: clamp(3.5rem, 8.5vh, 4.25rem);
-  padding: .375rem clamp(.875rem, 1.6vw, 1.25rem);
-  border: 2.5px solid var(--accent);
-  border-radius: var(--tag-radius);
-  color: var(--accent);
-  background: var(--paper);
-}
-.cashier-scan-form:focus-within { outline: 3px solid var(--gold); outline-offset: 2px; }
-.cashier-search-control:has(.cashier-results) .cashier-scan-form { border-end-start-radius: 0; border-end-end-radius: 0; }
-.cashier-scan-form svg { flex: none; width: 1.875rem; height: 1.875rem; }
-.cashier-scan-form input:not([type="checkbox"]) {
-  min-width: 0;
-  padding: .25rem 0;
-  border: 0;
-  outline: 0;
-  color: var(--ink);
-  background: transparent;
-  font-size: clamp(1.0625rem, 1.7vw, 1.3125rem);
   font-weight: 600;
 }
-.cashier-scan-form input::placeholder { color: var(--muted); font-weight: 400; }
+.cashier-owner-row .owner-switch + .owner-switch { border-inline-start: 0; }
+.cashier-owner-row .owner-switch:first-child { border-radius: var(--radius) 0 0 var(--radius); }
+.cashier-owner-row .owner-switch:last-child { border-radius: 0 var(--radius) var(--radius) 0; }
+.cashier-owner-row .owner-switch:hover:not(:disabled) { background: var(--accent-soft); }
+.cashier-owner-row .owner-switch.selected { color: var(--rail); background: var(--gold); font-weight: 700; }
+.cashier-owner-row .owner-switch:focus-visible { z-index: 1; outline-color: var(--accent); outline-offset: 1px; }
+.cashier-owner-row .owner-switch svg, .cashier-owner-row .owner-count:empty { display: none; }
+.cashier-owner-row .owner-count { font-size: .8125rem; font-weight: 400; }
+
+/* Buscador; el desplegable se apoya sobre la lista de productos. */
+.cashier-search { min-width: 0; padding: .75rem var(--cashier-gutter) 0; }
+.cashier-search-control { position: relative; }
+.cashier-scan-form input:not([type="checkbox"]) { min-height: 3rem; border-radius: var(--radius); font-size: 1.0625rem; }
+.cashier-scan-form input::placeholder { color: var(--muted); }
 .cashier-results {
   position: absolute;
-  inset: 100% 0 auto;
+  inset: calc(100% + .25rem) 0 auto;
   z-index: 3;
-  border: 2.5px solid var(--accent);
-  border-top: 0;
-  border-radius: 0 0 var(--tag-radius) var(--tag-radius);
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
   overflow: hidden;
   background: var(--paper);
-  box-shadow: 0 1rem 1.5rem -.5rem rgb(38 23 14 / 22%);
 }
-.cashier-results-heading {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: .5rem;
-  padding: .375rem 1rem;
-  border-top: 1px solid var(--line);
-  border-bottom: 1px solid var(--line);
-  color: var(--muted);
-  font-size: .8125rem;
-}
-.cashier-results-heading strong { color: var(--ink); }
-.cashier-results .web-search-results { max-height: min(18rem, 45vh); margin: 0; padding-inline: 0; }
-.cashier-results button[role="option"] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto auto;
-  gap: .75rem;
-  min-height: 3.25rem;
-  padding: .375rem 1rem .375rem .75rem;
-  border-inline-start: .3rem solid transparent;
-  font-size: .9375rem;
-}
-.cashier-results button[role="option"] > span > strong { font-weight: 700; }
-.cashier-results .web-product-price strong { font-weight: 900; }
-.cashier-results button[aria-selected="true"] { border-inline-start-color: var(--gold); background: var(--canvas); }
-.cashier-results button[role="option"] svg { color: var(--accent); }
+.cashier-results > p { padding: .375rem .875rem; border-bottom: 1px solid var(--line); color: var(--muted); font-size: .8125rem; }
+.cashier-results .web-search-results { max-height: min(33rem, 65dvh); margin: 0; padding: 0; }
+.cashier-results button[role="option"] { min-height: 2.75rem; padding: .25rem .875rem; font-size: .9375rem; }
+.cashier-results button[role="option"] strong { font-weight: 600; }
+.cashier-results button[role="option"] > span:first-child small { display: inline; margin-inline-start: .5rem; }
+.cashier-results button[aria-selected="true"] { background: var(--gold-soft); }
 .cashier-search-error { display: flex; align-items: center; gap: .625rem; }
-.cashier-scale-label { display: grid; gap: .75rem; margin-top: .625rem; border-color: var(--gold); }
-.cashier-scale-label p { margin: 0; }
-.cashier-scale-label label { width: min(100%, 14rem); }
-.cashier-scale-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
 .cashier-search > .web-muted, .cashier-search > .web-error { margin-block: .5rem 0; }
+.cashier-scale-label { display: grid; gap: .5rem; margin-top: .5rem; padding: .75rem; }
+.cashier-scale-label p { margin: 0; }
+.cashier-scale-fields { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
+.cashier-scale-fields label { flex: 1 1 9rem; }
 
-/* Etiquetas de góndola: papel arriba, franja de precio dorada abajo; en promoción, franja bordó. */
-.cashier-shelf { min-width: 0; padding: clamp(.75rem, 2vh, 1.125rem) var(--cashier-gutter); }
+/* Productos a mano: una fila por producto, en las columnas que entren. */
+.cashier-shelf { min-width: 0; padding: .75rem var(--cashier-gutter); }
 .cashier-shelf ul {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr));
-  gap: clamp(.625rem, 1.2vw, .875rem);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  column-gap: 1.5rem;
   margin: 0;
   padding: 0;
   list-style: none;
 }
-.cashier-tag {
-  display: grid;
-  grid-template-rows: 1fr auto;
-  width: 100%;
-  height: 100%;
-  padding: 0;
-  overflow: hidden;
-  border: 1.5px solid var(--line);
-  border-radius: 1rem;
-  color: var(--ink);
-  background: var(--paper);
-  text-align: left;
-}
-.cashier-tag:hover:not(:disabled) { border-color: var(--accent); }
-.cashier-tag:disabled { opacity: .55; }
-.cashier-tag:focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
-.cashier-tag-name {
-  padding: .75rem .9375rem .625rem;
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.25;
-  overflow-wrap: anywhere;
-}
-.cashier-tag-name small { display: block; margin-top: .125rem; color: var(--muted); font-size: .8125rem; font-weight: 500; }
-.cashier-tag-price {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: .25rem .5rem;
-  padding: .4375rem .9375rem .5rem;
-  color: var(--rail);
-  background: var(--gold);
-}
-.cashier-tag-price strong { font-size: 1.3125rem; font-weight: 900; letter-spacing: -.02em; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cashier-tag-price small { font-size: .8125rem; font-weight: 700; }
-.cashier-tag-promo .cashier-tag-price { color: var(--on-accent); background: var(--accent); }
-.cashier-tag-price em {
-  padding: .0625rem .5rem;
-  border-radius: 999px;
-  color: var(--rail);
-  background: var(--gold);
-  font-size: .8125rem;
-  font-style: normal;
-  font-weight: 800;
-  white-space: nowrap;
-}
-
-/* El cartel bordó: la venta arriba, el total y el cobro abajo. */
-.cashier-sign {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  min-width: 0;
-  padding: clamp(1rem, 2.6vh, 1.5rem) clamp(1rem, 1.9vw, 1.625rem);
-  color: var(--sign-ink);
-  background: var(--accent);
-}
-.cashier-sign :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-.cashier-ticket { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.cashier-ticket-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
-.cashier-ticket-header h2 { font-size: 1.125rem; font-weight: 800; letter-spacing: -.01em; }
-.cashier-ticket-header h2 strong { margin-inline-start: .375rem; color: var(--gold); font-weight: 800; font-variant-numeric: tabular-nums; }
-.cashier-saved { display: flex; align-items: center; gap: .375rem; color: var(--sign-muted); font-size: .875rem; }
-.cashier-saved svg { flex: none; color: var(--gold); }
-.cashier-empty { margin: 1rem 0 0; color: var(--sign-muted); }
-.cashier-lines { min-height: 0; margin: .5rem 0 0; padding: 0; overflow: auto; list-style: none; }
-.cashier-lines li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: .375rem .75rem;
-  padding: .75rem 0;
-  border-bottom: 1px solid var(--sign-line);
-}
-.cashier-line-name { font-weight: 700; overflow-wrap: anywhere; }
-.cashier-line-amount { justify-self: end; font-weight: 800; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.cashier-line-edit { display: flex; align-items: center; gap: .25rem; min-width: 0; }
-.cashier-line-gross { justify-self: end; color: #d9aca5; font-size: .8125rem; white-space: nowrap; }
-.cashier-promotion, .cashier-line-error { grid-column: 1 / -1; font-size: .8125rem; font-weight: 700; overflow-wrap: anywhere; }
-.cashier-promotion { color: var(--gold); }
-.cashier-line-error { padding: .25rem .5rem; border-radius: .5rem; color: var(--danger); background: var(--paper); }
-.cashier-workspace .web-ticket-quantity { display: flex; align-items: center; gap: .25rem; }
-.cashier-sign .web-ticket-quantity button, .cashier-line-remove {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0;
-  border: 1.5px solid var(--sign-border);
-  border-radius: .625rem;
-  color: var(--sign-ink);
-  background: transparent;
-}
-.cashier-sign .web-ticket-quantity button:hover:not(:disabled), .cashier-line-remove:hover:not(:disabled) { border-color: var(--gold); background: var(--sign-field); }
-.cashier-sign .web-ticket-quantity button:disabled, .cashier-line-remove:disabled { opacity: .45; }
-.cashier-sign .web-ticket-quantity input {
-  width: 5.25rem;
-  height: 2.25rem;
-  padding: .25rem .5rem;
-  border: 1.5px solid var(--sign-border);
-  border-radius: .625rem;
-  color: var(--sign-ink);
-  background: var(--sign-field);
-  font-weight: 700;
-  text-align: center;
-  font-variant-numeric: tabular-nums;
-}
-.cashier-sign .web-ticket-quantity input:focus-visible { border-color: var(--gold); outline: 3px solid var(--gold); outline-offset: 1px; }
-.cashier-sign .web-ticket-quantity input[aria-invalid="true"] { border-color: var(--gold-soft); border-style: dashed; }
-.cashier-line-unit { min-width: 1.5rem; color: var(--sign-muted); font-size: .8125rem; }
-.cashier-line-remove { margin-inline-start: auto; border-color: transparent; color: var(--sign-muted); }
-
-.cashier-totals { display: flex; flex-direction: column; gap: .75rem; }
-.cashier-totals .web-error, .cashier-totals .web-success, .cashier-totals .web-pending {
-  margin: 0;
-  padding: .75rem;
-  border: 0;
-  border-radius: .75rem;
-  color: var(--ink);
-  background: var(--paper);
-}
-.cashier-totals .web-error { color: var(--danger); }
-.cashier-totals .web-success { color: var(--success-ink); }
-.cashier-totals .web-warning {
-  margin: 0;
-  padding: .5rem .75rem;
-  border: 0;
-  border-radius: .625rem;
-  color: #f6dca4;
-  background: rgb(227 179 79 / 18%);
-  font-size: .875rem;
-}
-.cashier-totals .web-warning ul { margin: .25rem 0 0; }
-.cashier-totals .web-warning button {
-  margin-inline-start: .5rem;
-  padding: .125rem .625rem;
-  border: 1.5px solid var(--gold);
-  border-radius: 999px;
-  color: var(--sign-ink);
-  background: transparent;
-  font-size: .8125rem;
-}
-.cashier-total-heading { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; padding-top: .25rem; }
-.cashier-total-heading h2 { color: var(--sign-muted); font-size: 1rem; font-weight: 600; }
-.cashier-savings { color: var(--gold); font-size: .9375rem; font-weight: 700; }
-.cashier-totals .web-checkout { gap: .75rem; margin: 0; }
-.cashier-charge-actions { display: grid; gap: .875rem; }
-.cashier-compact-total-label { display: none; }
-.cashier-totals .web-sale-total strong {
-  color: var(--sign-ink);
-  font-size: clamp(2.5rem, 5vw, 4.5rem);
-  font-weight: 900;
-  font-variant-numeric: normal;
-  letter-spacing: -.045em;
-  line-height: 1;
-  white-space: nowrap;
-}
-.cashier-totals .web-sale-total small { font-size: .5em; letter-spacing: -.02em; }
-.cashier-totals .web-sale-total .cashier-total-amount { color: inherit; font-size: inherit; }
-.cashier-charge-button, .web-park-sale {
+.cashier-shelf li { display: grid; border-bottom: 1px solid var(--line); }
+.cashier-shelf button {
   display: flex;
   align-items: center;
-  justify-content: center;
   gap: .625rem;
-  width: 100%;
-  padding: .5rem .75rem;
-}
-.cashier-charge-button {
-  min-height: clamp(3.75rem, 10vh, 4.75rem);
+  min-width: 0;
+  padding: .25rem .5rem;
   border: 0;
-  border-radius: var(--tag-radius);
-  color: var(--rail);
-  background: var(--gold);
-  font-size: clamp(1.375rem, 2vw, 1.625rem);
-  font-weight: 900;
-  letter-spacing: -.02em;
-}
-.cashier-charge-button:hover:not(:disabled) { background: #edc366; }
-.cashier-charge-button:disabled { color: rgb(255 247 232 / 62%); background: rgb(255 247 232 / 12%); }
-.cashier-charge-button kbd {
-  padding: .2em .45em;
-  border-radius: .4rem;
-  color: inherit;
-  background: rgb(38 23 14 / 14%);
-  font: 800 .8125rem var(--font);
-}
-.cashier-charge-button:disabled kbd { background: rgb(255 247 232 / 12%); }
-.web-park-sale {
-  min-height: 3.125rem;
-  border: 1.5px solid var(--sign-border);
-  border-radius: .875rem;
-  color: var(--sign-ink);
   background: transparent;
   font-size: .9375rem;
+  line-height: 1.2;
+  text-align: start;
+}
+.cashier-shelf button:hover:not(:disabled) { background: var(--paper); }
+.cashier-shelf button:focus-visible { outline-color: var(--accent); outline-offset: -3px; }
+.cashier-shelf-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cashier-shelf em { flex: none; color: var(--accent); font-size: .8125rem; font-style: normal; font-weight: 700; }
+
+/* El ticket. */
+.cashier-sale { display: flex; flex-direction: column; min-width: 0; background: var(--paper); }
+.cashier-sale :focus-visible { outline-color: var(--accent); outline-offset: 1px; }
+.cashier-ticket { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding-inline: var(--cashier-gutter); }
+.cashier-ticket-header { display: flex; flex: none; align-items: center; justify-content: space-between; gap: .75rem; min-height: 3.25rem; }
+.cashier-ticket-header h2 { white-space: nowrap; }
+.cashier-empty { color: var(--muted); }
+.cashier-lines { min-height: 0; margin: 0; padding: 0; border-top: 1px solid var(--line); overflow: auto; list-style: none; scrollbar-width: thin; }
+.cashier-lines li {
+  display: grid;
+  grid-template: "name amount remove" auto "quantity quantity quantity" auto / minmax(0, 1fr) auto 2.25rem;
+  align-items: center;
+  gap: .25rem .5rem;
+  padding-block: .375rem;
+  border-bottom: 1px solid var(--line);
+}
+.cashier-line-name { grid-area: name; line-height: 1.2; overflow-wrap: anywhere; }
+.cashier-line-name strong { font-weight: 600; }
+.cashier-line-name small { display: block; margin-top: .125rem; color: var(--success-ink); }
+.cashier-line-name .cashier-line-alert { color: var(--danger); }
+.cashier-line-amount { grid-area: amount; line-height: 1.2; text-align: end; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.cashier-line-amount s { display: block; color: var(--muted); font-size: .8125rem; }
+.cashier-line-remove {
+  display: grid;
+  grid-area: remove;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: .5rem;
+  color: var(--muted);
+  background: transparent;
+}
+.cashier-line-remove:hover:not(:disabled) { color: var(--accent-strong); background: var(--accent-soft); }
+/* Un solo recuadro para restar, escribir y sumar. */
+.cashier-quantity {
+  display: grid;
+  grid-area: quantity;
+  grid-template-columns: 2.25rem 5rem 1.25rem 2.25rem;
+  align-items: center;
+  justify-self: start;
+  border: 1px solid var(--field-border);
+  border-radius: .625rem;
+}
+.cashier-quantity:has(input[aria-invalid="true"]) { border-color: var(--danger); }
+.cashier-quantity button { display: grid; place-items: center; height: 100%; padding: 0; border: 0; border-radius: .5rem; background: transparent; }
+.cashier-quantity button:hover:not(:disabled) { background: var(--accent-soft); }
+.cashier-quantity input:not([type="checkbox"]) { padding: .25rem; border: 0; background: transparent; font-weight: 600; text-align: end; }
+.cashier-quantity span { color: var(--muted); font-size: .8125rem; }
+
+/* Avisos y cobro. */
+.cashier-totals { display: grid; gap: .5rem; margin-top: auto; padding: .5rem var(--cashier-gutter) .75rem; }
+.cashier-totals > .web-error, .cashier-totals > .web-success, .cashier-totals > .web-pending { margin: 0; }
+.cashier-totals .web-warning, .cashier-totals .web-success { padding: .5rem .75rem; border: 0; }
+.cashier-totals .web-warning { margin: 0; line-height: 1.4; list-style: none; }
+.cashier-totals .web-warning button { min-height: 1.75rem; margin-inline-start: .5rem; color: inherit; }
+.cashier-charge {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  padding: .75rem .75rem .75rem 1.25rem;
+  border-radius: var(--radius);
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.cashier-total { min-width: 0; }
+.cashier-total h2 { font-size: .875rem; font-weight: 400; }
+.cashier-total strong { display: block; font-size: 2rem; font-weight: 900; letter-spacing: -.04em; line-height: 1.1; white-space: nowrap; }
+.cashier-total strong small { font-size: .55em; letter-spacing: -.02em; }
+.cashier-total p { color: var(--gold); font-size: .875rem; }
+.cashier-charge button {
+  flex: none;
+  min-height: 4rem;
+  padding: .5rem 1.5rem;
+  border: 0;
+  border-radius: .625rem;
+  color: var(--rail);
+  background: var(--gold);
+  font-size: 1.375rem;
   font-weight: 700;
 }
-.web-park-sale:hover:not(:disabled) { border-color: var(--sign-ink); background: var(--sign-field); }
+.cashier-charge button:hover:not(:disabled) { background: var(--gold-soft); }
+.cashier-charge button:focus-visible { outline-color: var(--on-accent); }
+.cashier-charge button kbd { margin-inline-start: .25rem; color: inherit; }
+.cashier-charge-empty { color: var(--muted); background: var(--canvas); }
+.cashier-charge button:disabled { opacity: 1; color: var(--on-accent); background: rgb(255 247 232 / 14%); }
+.cashier-charge-empty button:disabled { color: var(--muted); background: transparent; }
 
-/* Al pie: las ventas abiertas como píldoras y los enlaces de uso poco frecuente. */
+/* Al pie: ventas abiertas y lo de uso poco frecuente. */
 .cashier-bottom {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: .5rem 1.25rem;
-  padding: .75rem var(--cashier-gutter) .875rem;
-  border-top: 1.5px solid var(--line);
+  gap: .25rem 1.5rem;
+  padding: .375rem var(--cashier-gutter);
+  border-top: 1px solid var(--line);
 }
 .cashier-open-sales { display: flex; flex: 1 1 auto; align-items: center; gap: .5rem .75rem; min-width: 0; }
-.cashier-open-sales h2 { flex: none; font-size: .9375rem; font-weight: 800; }
+.cashier-open-sales h2 { flex: none; font-size: .875rem; }
 .cashier-open-sales > p { color: var(--muted); font-size: .875rem; }
-.cashier-sale-pills { display: flex; flex-wrap: wrap; gap: .5rem; min-width: 0; margin: 0; padding: 0; list-style: none; }
-.cashier-sale-pills li {
-  display: flex;
-  align-items: center;
-  min-width: 0;
-  border: 1.5px solid var(--line);
-  border-radius: 999px;
-  color: var(--muted);
-  background: var(--paper);
-}
-.cashier-sale-select {
-  min-height: 2.5rem;
-  padding: .25rem .125rem .25rem .875rem;
-  border: 0;
-  border-radius: 999px;
-  color: inherit;
-  background: transparent;
-  font-size: .875rem;
-  font-weight: 600;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.cashier-sale-select strong { margin-inline-end: .25rem; color: var(--ink); font-weight: 800; }
-.cashier-sale-discard {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 2rem;
-  height: 2rem;
-  margin-inline: .125rem .25rem;
-  padding: 0;
-  border: 0;
-  border-radius: 999px;
-  color: inherit;
-  background: transparent;
-}
-.cashier-sale-discard:hover:not(:disabled) { color: var(--accent-strong); background: var(--accent-soft); }
-.cashier-sale-pills li:hover { border-color: var(--accent); }
-.cashier-sale-pills .cashier-sale-current { border-color: var(--rail); color: #e2d0b8; background: var(--rail); }
-.cashier-sale-pills .cashier-sale-current strong { color: var(--gold); }
-.cashier-sale-pills .cashier-sale-current .cashier-sale-discard:hover:not(:disabled) { color: var(--rail); background: var(--gold); }
-.cashier-sale-pills :focus-visible, .cashier-links :focus-visible { outline: 3px solid var(--accent-strong); outline-offset: 2px; }
-.cashier-links { display: flex; flex-wrap: wrap; gap: .25rem 1.125rem; margin-inline-start: auto; }
-.cashier-links button {
-  min-height: 2.5rem;
-  padding: 0;
-  border: 0;
-  color: var(--ink);
-  background: transparent;
-  font-size: .875rem;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: .2em;
-  white-space: nowrap;
-}
-.cashier-links button:hover:not(:disabled) { color: var(--accent-strong); }
-.web-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.cashier-sale-list { display: flex; flex-wrap: wrap; gap: .375rem; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.cashier-sale-list li { display: flex; align-items: center; min-width: 0; border: 1px solid var(--line); border-radius: .625rem; background: var(--paper); }
+.cashier-sale-list li:hover { border-color: var(--field-border); }
+.cashier-sale-list .cashier-sale-current { border-color: var(--gold); background: var(--gold); }
+.cashier-sale-select { padding: .25rem 0 .25rem .75rem; border: 0; border-radius: .625rem; background: transparent; font-size: .875rem; white-space: nowrap; }
+.cashier-sale-discard { display: grid; place-items: center; flex: none; width: 2.25rem; padding: 0; border: 0; border-radius: .625rem; background: transparent; }
+.cashier-sale-discard:hover:not(:disabled) { color: var(--accent-strong); }
+.cashier-bottom :focus-visible { outline-color: var(--accent); outline-offset: 1px; }
+.cashier-links { display: flex; flex-wrap: wrap; gap: 0 1.125rem; margin-inline-start: auto; }
 
-/* Caja ocupa toda la ventana; Ventas abiertas queda al fondo en cualquier ancho. En pantallas
-   angostas todo se apila: buscador, cartel, etiquetas y el pie. */
+/* Caja ocupa toda la ventana y el pie queda al fondo en cualquier ancho. En pantallas angostas todo se
+   apila: buscador, ticket, productos y pie. */
 .web-layout:has(> .web-main-cashier) { min-height: 100dvh; }
 .web-main-cashier { display: flex; flex-direction: column; container-name: cashier-view; }
 .cashier-workspace:not([hidden]) { display: flex; flex: 1; flex-direction: column; }
 .cashier-main { display: contents; }
-.cashier-sign { order: 1; }
+.cashier-sale { order: 1; margin-top: .75rem; }
 .cashier-shelf { order: 2; }
 .cashier-bottom { order: 3; margin-top: auto; }
 
@@ -432,64 +234,73 @@
 }
 
 @container cashier-view (max-width: 44.99rem) {
-  .cashier-search { padding-bottom: 1rem; }
   .cashier-lines { overflow: visible; }
+  .cashier-shelf li:nth-child(n + 9) { display: none; }
 }
 
 @container cashier-view (min-width: 45rem) {
   .cashier-workspace:not([hidden]) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(18rem, 31cqi, 27rem);
-    align-items: start;
+    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) clamp(21rem, 44cqi, 40rem);
+    flex: none;
+    height: 100dvh;
   }
-  /* La columna de la venta ocupa la ventana: las etiquetas se desplazan y el pie queda al fondo. */
-  .cashier-main { display: flex; flex-direction: column; min-width: 0; height: 100dvh; }
-  .cashier-shelf { flex: 1; min-height: 0; overflow: auto; }
-  .cashier-sign { position: sticky; top: 0; grid-column: 2; grid-row: 1; height: 100dvh; overflow: auto; }
-  .cashier-ticket { flex: 1; }
-  .cashier-totals { margin-top: auto; }
-  /* Muchas ventas abiertas se desplazan en una sola fila para no quitarle lugar a las etiquetas. */
-  .cashier-sale-pills { flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin: -4px; scrollbar-width: thin; }
-  .cashier-sale-pills li { flex: none; }
-  .cashier-sign { container-type: inline-size; }
-  .cashier-totals .web-sale-total strong { font-size: 4.75rem; }
-  .cashier-totals .web-sale-total .cashier-total-amount { font-size: min(1em, calc(100cqi / (.62 * var(--chars) - .9))); }
+  .cashier-main { display: flex; flex-direction: column; grid-area: 1 / 1; min-width: 0; min-height: 0; }
+  .cashier-shelf { flex: 1; min-height: 0; overflow: auto; scrollbar-width: thin; }
+  .cashier-sale { container: cashier-sale / inline-size; grid-area: 1 / 2; min-height: 0; margin-top: 0; border-inline-start: 1px solid var(--line); overflow: auto; }
+  .cashier-ticket { flex: 0 1 auto; }
+  .cashier-totals { flex: none; }
+  .cashier-bottom { grid-area: 2 / 1 / auto / -1; margin-top: 0; }
+  /* Muchas ventas abiertas se desplazan en una sola fila para no quitarle lugar al ticket. */
+  .cashier-sale-list { flex-wrap: nowrap; padding: 4px; margin: -4px; overflow-x: auto; scrollbar-width: thin; }
+  .cashier-sale-list li { flex: none; }
+  /* El importe se achica para que un total largo siga en una línea. */
+  .cashier-total strong > span { font-size: min(3rem, calc((100cqi - 12rem) / (.6 * var(--chars)))); }
+  .cashier-charge { padding-inline-start: .875rem; }
+  .cashier-charge button { padding-inline: 1rem; font-size: 1.25rem; }
+  .cashier-charge kbd { display: none; }
+}
+
+@container cashier-view (min-width: 45rem) and (max-width: 59.99rem) {
+  .cashier-open-sales { flex-basis: 100%; }
+  .cashier-links button { min-height: 2rem; }
+}
+
+@container cashier-view (min-width: 60rem) {
+  .cashier-bottom, .cashier-links { flex-wrap: nowrap; }
+  .cashier-open-sales { flex-basis: 0; }
+}
+
+/* Dueños y buscador en la misma fila cuando entran. */
+@container cashier-view (min-width: 68rem) {
+  .cashier-main { display: grid; grid-template: auto auto minmax(0, 1fr) / auto minmax(0, 1fr); }
+  .cashier-notices, .cashier-shelf { grid-column: 1 / -1; }
+  .cashier-owner-row { grid-row: 2; align-self: start; padding-inline-end: 0; }
+  .cashier-search { grid-row: 2; padding-inline-start: .75rem; }
+  .cashier-shelf { grid-row: 3; }
+}
+
+@container cashier-sale (min-width: 32rem) {
+  .cashier-total strong > span { font-size: min(3rem, calc((100cqi - 17rem) / (.6 * var(--chars)))); }
+  .cashier-charge { padding-inline-start: 1.25rem; }
+  .cashier-charge button { padding-inline: 1.5rem; font-size: 1.375rem; }
+  .cashier-charge kbd { display: inline; }
+  .cashier-lines li { grid-template: "name quantity amount remove" auto / minmax(0, 1fr) auto minmax(7rem, auto) 2.25rem; }
 }
 
 @container cashier-view (max-width: 36rem) {
-  .cashier-workspace:has(.cashier-charge-actions) { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
-  .cashier-charge-actions {
+  .cashier-workspace { padding-bottom: calc(4.5rem + env(safe-area-inset-bottom)); }
+  .cashier-charge {
     position: fixed;
     inset: auto 0 0;
     z-index: 4;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: .75rem;
     padding: .5rem var(--cashier-gutter) calc(.5rem + env(safe-area-inset-bottom));
-    background: var(--accent);
-    box-shadow: 0 -.25rem 0 var(--gold);
+    border-radius: 0;
   }
-  .cashier-totals .web-sale-total .cashier-compact-total-label { display: block; color: var(--gold); font-size: .75rem; }
-  .cashier-totals .web-sale-total strong { font-size: clamp(1.5rem, 7.5vw, 2rem); }
-  .cashier-charge-button { width: auto; min-height: 3rem; padding-inline: 1.25rem; font-size: 1.25rem; }
-  .cashier-charge-button kbd { display: none; }
-  .cashier-total-heading:not(:has(.cashier-savings)) { display: none; }
-  .cashier-total-heading h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .cashier-totals .web-checkout:not(:has(> :not(.cashier-charge-actions))) { display: contents; }
-  .cashier-toolbar { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; }
-  .cashier-toolbar > button { grid-column: 2; grid-row: 1; }
-  .cashier-owner-row { grid-column: 1 / -1; gap: .375rem; }
-  .cashier-owner-row .owner-switch { flex: 1 1 auto; justify-content: center; min-width: 0; padding-inline: .5rem .25rem; gap: .375rem; font-size: .875rem; }
-  .cashier-scan-form svg { width: 1.5rem; height: 1.5rem; }
-  .cashier-shelf ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cashier-tag-name { padding: .625rem .75rem .5rem; font-size: .9375rem; }
-  .cashier-tag-price { padding-inline: .75rem; }
-  .cashier-tag-price strong { font-size: 1.125rem; }
+  .cashier-charge-empty { border-top: 1px solid var(--line); }
+  .cashier-total strong { font-size: clamp(1.5rem, 7.5vw, 2rem); }
+  .cashier-charge button { min-height: 3rem; font-size: 1.25rem; }
+  .cashier-charge kbd, .cashier-link kbd { display: none; }
   .cashier-open-sales { flex-wrap: wrap; }
   .cashier-links { margin-inline-start: 0; }
 }
-
-.cashier-offline { margin: .75rem var(--cashier-gutter); }
-.cashier-offline ul { margin: .375rem 0; padding-left: 1.125rem; }
-

@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { Barcode, CaretRight } from "@phosphor-icons/react";
 import { exactScanProduct, formatMoney, formatQuantity, inferScaleQuantity, matchProducts, parseVariableAmount, scanProduct } from "./checkoutModel.js";
 import { readScaleLabel, scaleProduct } from "./scaleLabel.js";
 import { ProductShelf } from "./ProductShelf.jsx";
@@ -27,10 +26,7 @@ function SearchResults({ matches, activeId, listRef, disabled, onSelect }) {
 
   return (
     <div className="cashier-results">
-      <div className="cashier-results-heading">
-        <strong>Resultados</strong>
-        <span role="status">{count > resultLimit ? `${visibleProducts.length} de ${label}` : label}</span>
-      </div>
+      <p role="status">{count > resultLimit ? `${visibleProducts.length} de ${label}` : label}</p>
       <ul className="web-products web-search-results" id="cashier-search-results" ref={listRef}
         role="listbox" aria-label="Resultados de búsqueda">
         {visibleProducts.map((product) => (
@@ -41,11 +37,9 @@ function SearchResults({ matches, activeId, listRef, disabled, onSelect }) {
                 <strong>{product.name}</strong>
                 {product.stock_milli != null && <small>Stock {formatQuantity(product.stock_milli)}</small>}
               </span>
-              {product.unit_type === "variable" ? <span className="web-product-price">Importe variable</span> : <span className="web-product-price">
-                <strong>{formatMoney(product.price_cents)}</strong>
-                <small>por {product.unit_type === "kg" ? "kg" : "unidad"}</small>
-              </span>}
-              <CaretRight size={16} aria-hidden="true" />
+              <span className="cashier-price">{product.unit_type === "variable" ? "Importe variable" : <>
+                {formatMoney(product.price_cents)}{product.unit_type === "kg" && <small> /kg</small>}
+              </>}</span>
             </button>
           </li>
         ))}
@@ -54,7 +48,7 @@ function SearchResults({ matches, activeId, listRef, disabled, onSelect }) {
   );
 }
 
-export function Catalog({ products, loading, updating, error, updateError, disabled, readerActive, onAdd, onAddScale, onAddVariable, onRestoreQuantity, draftId, onRefresh, searchRef, realCatalog }) {
+export function Catalog({ products, loading, updating, error, updateError, disabled, readerActive, onAdd, onAddScale, onAddVariable, onRestoreQuantity, draftId, onRefresh, searchRef, realCatalog, sold }) {
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [rechecked, setRechecked] = useState(false);
@@ -211,7 +205,6 @@ export function Catalog({ products, loading, updating, error, updateError, disab
     }}>
       <div className="cashier-search-control">
         <form className="cashier-scan-form" onSubmit={submit}>
-          <Barcode size={34} aria-hidden="true" />
           <input ref={searchRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={expanded}
             aria-label="Nombre o código de barras"
             aria-controls={expanded ? "cashier-search-results" : undefined}
@@ -269,7 +262,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
           ? "No hay productos activos con precio de venta."
           : "No hay productos de prueba disponibles para esta cuenta."}</p>}
     </section>
-    {!loading && !error && <ProductShelf products={products} disabled={!canSearch} onAdd={add} />}
+    {!loading && !error && <ProductShelf products={products} sold={sold} disabled={!canSearch} onAdd={add} />}
     </>
   );
 }
