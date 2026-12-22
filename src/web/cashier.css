@@ -1,5 +1,5 @@
-/* Caja: a la izquierda, el buscador y debajo el detalle de la venta; a la derecha, un cartel bordó a toda
-   la altura con el total y Cobrar. Las ventas abiertas quedan al pie. */
+/* Caja: a la izquierda, el buscador y debajo el carrito; a la derecha, un cartel bordó a toda la altura
+   con el detalle de la venta, el total y Cobrar. Las ventas abiertas quedan al pie. */
 .cashier-workspace {
   --cashier-gutter: clamp(1rem, 2.1vw, 1.75rem);
   --tag-radius: 1.125rem;
@@ -68,7 +68,7 @@
 }
 .cashier-owner-row .selected .owner-count { color: var(--rail); background: var(--gold); }
 
-/* Buscador grande con borde bordó; el desplegable se apoya sobre el detalle. */
+/* Buscador grande con borde bordó; el desplegable se apoya sobre el carrito. */
 .cashier-search { min-width: 0; padding: clamp(.75rem, 2vh, 1.125rem) var(--cashier-gutter) 0; }
 .cashier-search-control { position: relative; }
 .cashier-scan-form {
@@ -119,7 +119,7 @@
 .cashier-scale-fields { display: flex; flex-wrap: wrap; align-items: end; gap: .5rem; }
 .cashier-scale-fields label { flex: 1 1 9rem; }
 
-/* Detalle de la venta: una fila por producto. */
+/* Carrito: una fila por producto. */
 .cashier-ticket {
   display: flex;
   flex-direction: column;
@@ -195,6 +195,15 @@
 .cashier-sign-header h2 strong { margin-inline-start: .375rem; color: var(--gold); }
 .cashier-sign-header span { display: flex; align-items: center; gap: .375rem; color: var(--sign-muted); font-size: .875rem; }
 .cashier-sign-header svg { flex: none; color: var(--gold); }
+.cashier-detail { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.cashier-detail h3 { margin: 0; padding-bottom: .5rem; border-bottom: 1px solid var(--sign-line); color: var(--sign-muted); font-size: .875rem; font-weight: 600; }
+.cashier-detail > p { margin: auto; color: var(--sign-muted); font-size: .875rem; }
+.cashier-detail ul { min-height: 0; margin: 0; padding: 0; overflow: auto; list-style: none; scrollbar-width: thin; scrollbar-color: var(--sign-border) transparent; }
+.cashier-detail li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 .75rem; padding-block: .4375rem; border-bottom: 1px solid var(--sign-line); font-size: .875rem; line-height: 1.3; }
+.cashier-detail li span { overflow-wrap: anywhere; }
+.cashier-detail li strong { font-weight: 700; white-space: nowrap; }
+.cashier-detail small { color: var(--sign-muted); }
+.cashier-detail .cashier-detail-discount { color: var(--gold); text-align: end; }
 .cashier-totals { display: flex; flex-direction: column; gap: .75rem; }
 .cashier-totals .web-error, .cashier-totals .web-success, .cashier-totals .web-pending {
   margin: 0;
@@ -327,7 +336,7 @@
 .cashier-links { display: flex; flex-wrap: wrap; gap: .25rem 1.125rem; margin-inline-start: auto; }
 
 /* Caja ocupa toda la ventana y el pie queda al fondo en cualquier ancho. En pantallas angostas todo se
-   apila: buscador, detalle, cartel y pie. */
+   apila: buscador, carrito, cartel y pie. */
 .web-layout:has(> .web-main-cashier) { min-height: 100dvh; }
 .web-main-cashier { display: flex; flex-direction: column; container-name: cashier-view; }
 .cashier-workspace:not([hidden]) { display: flex; flex: 1; flex-direction: column; }
@@ -346,6 +355,8 @@
 
 @container cashier-view (max-width: 44.99rem) {
   .cashier-lines { overflow: visible; }
+  /* Apilado, el carrito ya está a la vista justo arriba. */
+  .cashier-detail { display: none; }
 }
 
 @container cashier-view (min-width: 45rem) {
@@ -362,12 +373,12 @@
   /* El importe se achica para que un total largo siga en una línea. */
   .cashier-total strong { font-size: 4.75rem; }
   .cashier-total strong > span { font-size: min(1em, calc(100cqi / (.62 * var(--chars) - .9))); }
-  /* Muchas ventas abiertas se desplazan en una sola fila para no quitarle lugar al detalle. */
+  /* Muchas ventas abiertas se desplazan en una sola fila para no quitarle lugar al carrito. */
   .cashier-sale-pills { flex-wrap: nowrap; overflow-x: auto; padding: 4px; margin: -4px; scrollbar-width: thin; }
   .cashier-sale-pills li { flex: none; }
 }
 
-/* Con zoom, el encabezado y el pie se achican para dejarle lugar al detalle. */
+/* Con zoom, el encabezado y el pie se achican para dejarle lugar al carrito. */
 @container cashier-view (min-width: 45rem) and (max-width: 59.99rem) {
   .cashier-toolbar { padding-top: .625rem; }
   .cashier-toolbar h1 { font-size: 1.25rem; }

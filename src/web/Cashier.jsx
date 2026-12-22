@@ -9,7 +9,7 @@ import { OpenSales } from "./OpenSales.jsx";
 import { CashClosing } from "./CashClosing.jsx";
 import { SaleHistory } from "./SaleHistory.jsx";
 import { ReceiptPrintDialog } from "./ReceiptPrintDialog.jsx";
-import { SaleTicket } from "./SaleTicket.jsx";
+import { SaleDetail, SaleTicket } from "./SaleTicket.jsx";
 import { defaultPaymentDraft, PaymentModal } from "../PaymentModal.jsx";
 import {
   businessDateTime, checkoutRequest, formatMoney, formatQuantity, heavyWeight, missingWeight, nextWeighingText, scaleTicketQuantity, ticketItem, ticketSubtotal,
@@ -459,6 +459,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
           <h2>Venta <strong>{saleNumber(sales.active)}</strong></h2>
           {!sales.error && <span><CheckCircle size={16} weight="fill" aria-hidden="true" /> Guardado</span>}
         </header>
+        <SaleDetail lines={lines} />
         <section className="cashier-totals" aria-label="Cobro" ref={checkoutSection} tabIndex={-1}>
           {(checkout.storageError || offlineSales.error) && <p className="web-error" role="alert">
             No se puede recuperar el estado de Caja en este navegador. Verificá la sesión antes de cobrar.

@@ -31,7 +31,7 @@ function TicketQuantity({ line, update, remove, focus, onDone, disabled }) {
   );
 }
 
-// The detail of the sale: one row per line, with whatever needs attention under its name.
+// The cart: one row per line, to change it, with whatever needs attention under its name.
 export function SaleTicket({ sale, lines, update, remove, quantityFocus, onQuantityDone, disabled, storageError }) {
   const list = useRef(null);
   const shown = useRef({ sale: sale.id, count: lines.length });
@@ -47,7 +47,7 @@ export function SaleTicket({ sale, lines, update, remove, quantityFocus, onQuant
   return (
     <section className="cashier-ticket" aria-labelledby="ticket-title">
       <header className="cashier-ticket-header">
-        <h2 id="ticket-title">Detalle de la venta</h2>
+        <h2 id="ticket-title">Carrito</h2>
         {lines.length > 0 && <span>{lines.length === 1 ? "1 producto" : `${lines.length} productos`}</span>}
       </header>
       {storageError && <p className="web-error" role="alert">No se pueden guardar ventas abiertas en esta pestaña.</p>}
@@ -73,6 +73,27 @@ export function SaleTicket({ sale, lines, update, remove, quantityFocus, onQuant
           ))}
         </ul>
       ) : <p className="cashier-empty">La venta está vacía</p>}
+    </section>
+  );
+}
+
+// The detail of the sale beside the total, as the customer will be charged. Only to read: the cart is where it changes.
+export function SaleDetail({ lines }) {
+  const list = useRef(null);
+  useLayoutEffect(() => { list.current?.scrollTo(0, list.current.scrollHeight); }, [lines.length]);
+  return (
+    <section className="cashier-detail" aria-labelledby="sale-detail-title">
+      <h3 id="sale-detail-title">Detalle de la venta</h3>
+      {lines.length ? <ul ref={list}>
+        {lines.map(({ id, name, unitType, item }) => (
+          <li key={id}>
+            <span>{name}</span>
+            <strong>{item ? formatMoney(item.subtotal) : "—"}</strong>
+            {item && unitType !== "variable" && <small>{formatQuantity(item.milli)} {unitType === "kg" ? "kg" : "u."} × {formatMoney(item.product.price_cents)}</small>}
+            {item?.discount > 0 && <small className="cashier-detail-discount">−{formatMoney(item.discount)}</small>}
+          </li>
+        ))}
+      </ul> : <p>Todavía no cargaste productos</p>}
     </section>
   );
 }
