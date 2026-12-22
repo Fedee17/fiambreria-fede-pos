@@ -19,7 +19,8 @@ function SignIn({ client }) {
 
   async function signIn(event) {
     event.preventDefault();
-    const fields = new FormData(event.currentTarget);
+    const form = event.currentTarget;
+    const fields = new FormData(form);
     setBusy(true);
     setError("");
     try {
@@ -27,7 +28,10 @@ function SignIn({ client }) {
         email: String(fields.get("email")).trim(),
         password: String(fields.get("password")),
       });
-      if (authError) setError("No se pudo iniciar sesión. Revisá tu correo y contraseña.");
+      if (authError) {
+        setError("No se pudo iniciar sesión. Revisá tu correo y contraseña.");
+        form.elements.password.select();
+      }
     } catch {
       setError("No se pudo conectar. Volvé a intentar.");
     } finally {
@@ -36,19 +40,12 @@ function SignIn({ client }) {
   }
 
   return (
-    <section className="web-signin" aria-labelledby="signin-title">
-      <form onSubmit={signIn}>
-        <div className="web-signin-fields">
-          <h1 id="signin-title">Iniciar sesión</h1>
-          <label>Correo electrónico<input name="email" type="email" autoComplete="username" required /></label>
-          <label>Contraseña<input name="password" type="password" autoComplete="current-password" required /></label>
-          {error && <p className="web-error" role="alert">{error}</p>}
-        </div>
-        <div className="web-signin-strip">
-          <button className="web-primary" disabled={busy}>{busy ? "Ingresando…" : "Ingresar"}</button>
-        </div>
-      </form>
-    </section>
+    <form className="web-signin" aria-label="Iniciar sesión" onSubmit={signIn}>
+      <label>Correo electrónico<input name="email" type="email" autoComplete="username" required autoFocus /></label>
+      <label>Contraseña<input name="password" type="password" autoComplete="current-password" required /></label>
+      {error && <p className="web-error" role="alert">{error}</p>}
+      <button className="web-primary" disabled={busy}>{busy ? "Ingresando…" : "Ingresar"}</button>
+    </form>
   );
 }
 
