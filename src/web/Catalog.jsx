@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from "react";
+import { Barcode } from "@phosphor-icons/react";
 import { exactScanProduct, formatMoney, formatQuantity, inferScaleQuantity, matchProducts, parseVariableAmount, scanProduct } from "./checkoutModel.js";
 import { readScaleLabel, scaleProduct } from "./scaleLabel.js";
-import { ProductShelf } from "./ProductShelf.jsx";
 import { TicketInputForm } from "./TicketInputForm.jsx";
 import { useBarcodeReader } from "./useBarcodeReader.js";
 
 const resultLimit = 12;
 const retailBarcode = /^(?:\d{8}|\d{12,14})$/;
 
-// Caja puts the cursor back in the search after a sale without covering the shelf with the list;
+// Caja puts the cursor back in the search after a sale without covering the ticket with the list;
 // a click, Tab or typing still opens it.
 export function focusSearch(searchRef) {
   searchRef.quiet = true;
@@ -48,7 +48,7 @@ function SearchResults({ matches, activeId, listRef, disabled, onSelect }) {
   );
 }
 
-export function Catalog({ products, loading, updating, error, updateError, disabled, readerActive, onAdd, onAddScale, onAddVariable, onRestoreQuantity, draftId, onRefresh, searchRef, realCatalog, sold }) {
+export function Catalog({ products, loading, updating, error, updateError, disabled, readerActive, onAdd, onAddScale, onAddVariable, onRestoreQuantity, draftId, onRefresh, searchRef, realCatalog }) {
   const [query, setQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [rechecked, setRechecked] = useState(false);
@@ -205,6 +205,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
     }}>
       <div className="cashier-search-control">
         <form className="cashier-scan-form" onSubmit={submit}>
+          <Barcode size={34} aria-hidden="true" />
           <input ref={searchRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={expanded}
             aria-label="Nombre o código de barras"
             aria-controls={expanded ? "cashier-search-results" : undefined}
@@ -262,7 +263,6 @@ export function Catalog({ products, loading, updating, error, updateError, disab
           ? "No hay productos activos con precio de venta."
           : "No hay productos de prueba disponibles para esta cuenta."}</p>}
     </section>
-    {!loading && !error && <ProductShelf products={products} sold={sold} disabled={!canSearch} onAdd={add} />}
     </>
   );
 }

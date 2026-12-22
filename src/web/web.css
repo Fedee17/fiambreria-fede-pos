@@ -42,6 +42,7 @@ h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -.025em; line-height: 
 h2, legend { font-size: 1rem; font-weight: 700; letter-spacing: -.01em; }
 small { font-size: .8125rem; }
 [role="alert"] { overflow-wrap: anywhere; }
+.web-visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .web-header { background: var(--paper); border-bottom: 1px solid var(--line); }
 .web-header-inner, .web-main { width: min(100% - 2rem, 74rem); margin-inline: auto; }

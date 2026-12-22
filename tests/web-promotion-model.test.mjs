@@ -3,7 +3,7 @@ import test from "node:test";
 import { checkoutRequest, formatMoney, formatQuantity, ticketItem } from "../src/web/checkoutModel.js";
 import { buildSinglePaymentPlan } from "../src/data/paymentLogic.js";
 import {
-  attachPromotions, businessDay, promotedItem, promotionDraft, promotionPayload, promotionStatus, promotionSummary, shelfOffers,
+  attachPromotions, businessDay, promotedItem, promotionDraft, promotionPayload, promotionStatus, promotionSummary,
 } from "../src/web/promotionModel.js";
 
 const monday = new Date("2026-12-21T15:00:00Z");
@@ -38,16 +38,6 @@ test("each line takes the promotion that saves the most, with the same figures a
   assert.deepEqual(promotedItem(ticketItem(plain, "2"), monday), { ...ticketItem(plain, "2"), gross: 20000, discount: 0, promotion: null });
 });
 
-test("the Caja shelf shows today's offers first, then the rest by name, without variable amounts", () => {
-  const anchovy = { id: "TEST-A", name: "TEST-Anchoas", unit_type: "unit", price_cents: 90000, promotions: [{ ...tenOff, ends_on: "2026-12-20" }] };
-  const products = [{ ...ham, promotions: [{ ...tenOff, weekdays: [2] }, bulk] }, { ...cheese, promotions: [tenOff] },
-    { ...bread }, anchovy, { id: "TEST-V", name: "TEST-Varios", unit_type: "variable", promotions: [tenOff] }];
-  assert.deepEqual(shelfOffers(products, monday).map(({ product, promotion }) => [product.id, promotion?.id ?? null]),
-    [["TEST-J", "p4"], ["TEST-C", "p1"], ["TEST-A", null], ["TEST-P", null]]);
-  assert.deepEqual(shelfOffers(products, monday, 3).map(({ product }) => product.id), ["TEST-J", "TEST-C", "TEST-A"]);
-  assert.equal(shelfOffers(products, monday, 1).length, 1);
-  assert.equal(shelfOffers([], monday).length, 0);
-});
 
 test("dates and weekdays decide whether a promotion applies", () => {
   assert.equal(line(cheese, "1", [{ ...tenOff, weekdays: [2, 3] }]).discount, 0);

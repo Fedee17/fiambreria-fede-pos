@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { Minus, Plus, Trash } from "@phosphor-icons/react";
 import { formatMoney, formatQuantity, stepTicketQuantity } from "./checkoutModel.js";
-import { saleNumber } from "./openSales.js";
 
 function TicketQuantity({ line, update, remove, focus, onDone, disabled }) {
   const { id, name, unitType, quantity, item, error } = line;
@@ -14,26 +13,28 @@ function TicketQuantity({ line, update, remove, focus, onDone, disabled }) {
           if (next === null) remove(id);
           else update(id, next);
         }}><Minus size={14} weight="bold" aria-hidden="true" /></button>
-      <input id={`quantity-${id}`} inputMode={unitType === "kg" ? "decimal" : "numeric"} value={quantity}
-        data-quantity-id={id} disabled={disabled} ref={focus ? (element) => {
-          element?.focus();
-          element?.setSelectionRange(element.value.length, element.value.length);
-        } : undefined}
-        aria-label={`${description} · ${name}`} aria-invalid={!!error}
-        aria-describedby={error ? `error-${id}` : undefined} onChange={(event) => update(id, event.target.value)}
-        onKeyDown={(event) => {
-          // The reader also ends with Enter: a code it took is already prevented.
-          if (event.key === "Enter" && !event.defaultPrevented && item) onDone();
-        }} />
-      <span aria-hidden="true">{unitType === "kg" ? "kg" : "u."}</span>
+      <label>
+        <input id={`quantity-${id}`} inputMode={unitType === "kg" ? "decimal" : "numeric"} value={quantity}
+          data-quantity-id={id} disabled={disabled} ref={focus ? (element) => {
+            element?.focus();
+            element?.setSelectionRange(element.value.length, element.value.length);
+          } : undefined}
+          aria-label={`${description} · ${name}`} aria-invalid={!!error}
+          aria-describedby={error ? `error-${id}` : undefined} onChange={(event) => update(id, event.target.value)}
+          onKeyDown={(event) => {
+            // The reader also ends with Enter: a code it took is already prevented.
+            if (event.key === "Enter" && !event.defaultPrevented && item) onDone();
+          }} />
+        <span aria-hidden="true">{unitType === "kg" ? "kg" : "u."}</span>
+      </label>
       <button type="button" aria-label={`Aumentar ${name}`} disabled={disabled || (!item && quantity !== "")}
         onClick={() => update(id, stepTicketQuantity(item?.milli ?? 0, unitType, 1))}><Plus size={14} weight="bold" aria-hidden="true" /></button>
     </div>
   );
 }
 
-// The ticket: one row per line, with whatever needs attention under its name.
-export function SaleTicket({ sale, lines, update, remove, quantityFocus, onQuantityDone, onPark, disabled, storageError }) {
+// The cart: one row per line, to change it, with whatever needs attention under its name.
+export function SaleTicket({ sale, lines, update, remove, quantityFocus, onQuantityDone, disabled, storageError }) {
   const list = useRef(null);
   const shown = useRef({ sale: sale.id, count: lines.length });
 
@@ -48,9 +49,8 @@ export function SaleTicket({ sale, lines, update, remove, quantityFocus, onQuant
   return (
     <section className="cashier-ticket" aria-labelledby="ticket-title">
       <header className="cashier-ticket-header">
-        <h2 id="ticket-title">Venta {saleNumber(sale)}</h2>
-        {lines.length > 0 && <button className="cashier-link" type="button" onClick={onPark} aria-keyshortcuts="F2"
-          disabled={storageError}>Guardar y abrir otra venta <kbd>F2</kbd></button>}
+        <h2 id="ticket-title">Carrito</h2>
+        {lines.length > 0 && <span>{lines.length === 1 ? "1 producto" : `${lines.length} productos`}</span>}
       </header>
       {storageError && <p className="web-error" role="alert">No se pueden guardar ventas abiertas en esta pestaña.</p>}
       {lines.length ? (
@@ -75,6 +75,27 @@ export function SaleTicket({ sale, lines, update, remove, quantityFocus, onQuant
           ))}
         </ul>
       ) : <p className="cashier-empty">La venta está vacía</p>}
+    </section>
+  );
+}
+
+// The detail of the sale beside the total, as the customer will be charged. Only to read: the cart is where it changes.
+export function SaleDetail({ lines }) {
+  const list = useRef(null);
+  useLayoutEffect(() => { list.current?.scrollTo(0, list.current.scrollHeight); }, [lines.length]);
+  return (
+    <section className="cashier-detail" aria-labelledby="sale-detail-title">
+      <h3 id="sale-detail-title">Detalle de la venta</h3>
+      {lines.length ? <ul ref={list}>
+        {lines.map(({ id, name, unitType, item }) => (
+          <li key={id}>
+            <span>{name}</span>
+            <strong>{item ? formatMoney(item.subtotal) : "—"}</strong>
+            {item && unitType !== "variable" && <small>{formatQuantity(item.milli)} {unitType === "kg" ? "kg" : "u."} × {formatMoney(item.product.price_cents)}</small>}
+            {item?.discount > 0 && <small className="cashier-detail-discount">−{formatMoney(item.discount)}</small>}
+          </li>
+        ))}
+      </ul> : <p>Todavía no cargaste productos</p>}
     </section>
   );
 }
