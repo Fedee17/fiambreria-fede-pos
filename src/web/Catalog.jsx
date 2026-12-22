@@ -1,56 +1,15 @@
-import { useEffect, useRef, useState } from "react";
-import { exactScanProduct, formatMoney, formatQuantity, inferScaleQuantity, matchProducts, parseVariableAmount, scanProduct } from "./checkoutModel.js";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { exactScanProduct, inferScaleQuantity, matchProducts, parseVariableAmount, scanProduct } from "./checkoutModel.js";
 import { readScaleLabel, scaleProduct } from "./scaleLabel.js";
 import { ProductShelf } from "./ProductShelf.jsx";
+import { shelfProducts } from "./shelfModel.js";
 import { TicketInputForm } from "./TicketInputForm.jsx";
 import { useBarcodeReader } from "./useBarcodeReader.js";
 
-const resultLimit = 12;
 const retailBarcode = /^(?:\d{8}|\d{12,14})$/;
-
-// Caja puts the cursor back in the search after a sale without covering the shelf with the list;
-// a click, Tab or typing still opens it.
-export function focusSearch(searchRef) {
-  searchRef.quiet = true;
-  try {
-    searchRef.current?.focus();
-  } finally {
-    searchRef.quiet = false;
-  }
-}
-
-function SearchResults({ matches, activeId, listRef, disabled, onSelect }) {
-  const visibleProducts = matches.slice(0, resultLimit);
-  const count = matches.length;
-  const label = count === 1 ? "1 coincidencia" : `${count} coincidencias`;
-
-  return (
-    <div className="cashier-results">
-      <p role="status">{count > resultLimit ? `${visibleProducts.length} de ${label}` : label}</p>
-      <ul className="web-products web-search-results" id="cashier-search-results" ref={listRef}
-        role="listbox" aria-label="Resultados de búsqueda">
-        {visibleProducts.map((product) => (
-          <li key={product.id} role="presentation">
-            <button type="button" role="option" id={`cashier-product-${product.id}`} aria-selected={product.id === activeId}
-              onMouseDown={(event) => event.preventDefault()} onClick={() => onSelect(product)} disabled={disabled} tabIndex={-1}>
-              <span>
-                <strong>{product.name}</strong>
-                {product.stock_milli != null && <small>Stock {formatQuantity(product.stock_milli)}</small>}
-              </span>
-              <span className="cashier-price">{product.unit_type === "variable" ? "Importe variable" : <>
-                {formatMoney(product.price_cents)}{product.unit_type === "kg" && <small> /kg</small>}
-              </>}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
 
 export function Catalog({ products, loading, updating, error, updateError, disabled, readerActive, onAdd, onAddScale, onAddVariable, onRestoreQuantity, draftId, onRefresh, searchRef, realCatalog, sold }) {
   const [query, setQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const [rechecked, setRechecked] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [manualSelection, setManualSelection] = useState(false);
@@ -62,12 +21,13 @@ export function Catalog({ products, loading, updating, error, updateError, disab
   const [scans, setScans] = useState([]);
   const label = scale?.draftId === draftId ? scale : null;
   const resultList = useRef(null);
-  const matches = matchProducts(products, query);
-  const selectedIndex = Math.min(activeIndex, resultLimit - 1, matches.length - 1);
+  const shelf = useMemo(() => shelfProducts(products, sold), [products, sold]);
+  // One list: the whole catalog, and only what matches as soon as something is typed.
+  const matches = matchProducts(shelf, query);
+  const selectedIndex = Math.min(activeIndex, matches.length - 1);
   const canRead = readerActive && !disabled && !error && !label && !variable;
   const canSearch = canRead && !loading;
-  const expanded = searchOpen && canSearch && matches.length > 0;
-  const activeResult = expanded ? matches[selectedIndex] : null;
+  const activeResult = canSearch ? matches[selectedIndex] : null;
   const missing = !!query.trim() && matches.length === 0 && !scanError;
   const shouldRecheck = missing && !rechecked && readerActive && !disabled && !loading && !updating && !error;
 
@@ -82,16 +42,10 @@ export function Catalog({ products, loading, updating, error, updateError, disab
 
   function clearSearch() {
     setQuery("");
-    setSearchOpen(false);
     setActiveIndex(-1);
     setManualSelection(false);
     setMissingScan("");
     setRechecked(false);
-  }
-
-  function focusWithSearchClosed() {
-    searchRef.current?.focus();
-    setSearchOpen(false);
   }
 
   function add(product) {
@@ -99,7 +53,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
     else onAdd(product);
     clearSearch();
     setScanError("");
-    if (product.unit_type !== "variable") focusWithSearchClosed();
+    if (product.unit_type !== "variable") searchRef.current?.focus();
   }
 
   function addCode(code) {
@@ -125,7 +79,6 @@ export function Catalog({ products, loading, updating, error, updateError, disab
       }
     } catch (failure) {
       setScanError(failure.message);
-      setSearchOpen(false);
       return true;
     }
     return false;
@@ -137,7 +90,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
     clearSearch();
     setMissingScan(code);
     setScanError(`Código ${code} no encontrado.`);
-    focusWithSearchClosed();
+    searchRef.current?.focus();
     return true;
   }
 
@@ -161,7 +114,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
 
   function submit(event) {
     event.preventDefault();
-    if (!canSearch || !searchOpen) return;
+    if (!canSearch) return;
     if (manualSelection && activeResult) {
       add(activeResult);
       return;
@@ -173,26 +126,23 @@ export function Catalog({ products, loading, updating, error, updateError, disab
 
   function closeLabel() {
     setScale(null);
-    focusWithSearchClosed();
+    searchRef.current?.focus();
   }
 
   function closeVariable() {
     setVariable(null);
-    focusWithSearchClosed();
+    searchRef.current?.focus();
   }
 
   function moveSelection(event) {
-    if (event.key === "Escape" && searchOpen) {
+    if (event.key === "Escape" && (query || activeResult)) {
       event.preventDefault();
-      setSearchOpen(false);
+      clearSearch();
       return;
     }
     if (!canSearch || !matches.length || !["ArrowDown", "ArrowUp"].includes(event.key)) return;
     event.preventDefault();
-    const next = expanded
-      ? Math.max(0, Math.min(selectedIndex + (event.key === "ArrowDown" ? 1 : -1), resultLimit - 1, matches.length - 1))
-      : 0;
-    setSearchOpen(true);
+    const next = Math.max(0, Math.min(selectedIndex + (event.key === "ArrowDown" ? 1 : -1), matches.length - 1));
     setActiveIndex(next);
     setManualSelection(true);
     resultList.current?.children[next]?.scrollIntoView({ block: "nearest" });
@@ -200,32 +150,25 @@ export function Catalog({ products, loading, updating, error, updateError, disab
 
   return (
     <>
-    <section className="cashier-search" aria-label="Buscar productos" onBlur={(event) => {
-      if (!event.currentTarget.contains(event.relatedTarget)) setSearchOpen(false);
-    }}>
-      <div className="cashier-search-control">
-        <form className="cashier-scan-form" onSubmit={submit}>
-          <input ref={searchRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={expanded}
-            aria-label="Nombre o código de barras"
-            aria-controls={expanded ? "cashier-search-results" : undefined}
-            aria-activedescendant={activeResult ? `cashier-product-${activeResult.id}` : undefined}
-            value={query} onFocus={() => { if (!searchRef.quiet) setSearchOpen(true); }} onClick={() => setSearchOpen(true)}
-            onKeyDown={moveSelection} onChange={(event) => {
-              setQuery(event.target.value);
-              setSearchOpen(true);
-              if (!event.target.value.trim() || matches.length) setRechecked(false);
-              setScale(null);
-              setVariable(null);
-              setScanError("");
-              setActiveIndex(event.target.value.trim() ? 0 : -1);
-              setManualSelection(false);
-              setMissingScan("");
-            }}
-            autoComplete="off" placeholder="Nombre o código de barras" disabled={loading || disabled || !!error} />
-        </form>
-        {expanded && <SearchResults matches={matches} activeId={activeResult?.id}
-          listRef={resultList} disabled={disabled} onSelect={add} />}
-      </div>
+    <section className="cashier-search" aria-label="Buscar productos">
+      <form className="cashier-scan-form" onSubmit={submit}>
+        <input ref={searchRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={canSearch && matches.length > 0}
+          aria-label="Nombre o código de barras"
+          aria-controls="cashier-search-results"
+          aria-activedescendant={activeResult ? `cashier-product-${activeResult.id}` : undefined}
+          value={query} onKeyDown={moveSelection} onChange={(event) => {
+            setQuery(event.target.value);
+            if (!event.target.value.trim() || matches.length) setRechecked(false);
+            setScale(null);
+            setVariable(null);
+            setScanError("");
+            setActiveIndex(event.target.value.trim() ? 0 : -1);
+            setManualSelection(false);
+            setMissingScan("");
+            resultList.current?.scrollTo(0, 0);
+          }}
+          autoComplete="off" placeholder="Nombre o código de barras" disabled={loading || disabled || !!error} />
+      </form>
       {scanError && <p className="web-error" role="alert">{scanError}</p>}
       {missingScan && <button type="button" className="web-quiet" disabled={!canSearch || updating} onClick={() => {
         setQuery(missingScan);
@@ -233,7 +176,6 @@ export function Catalog({ products, loading, updating, error, updateError, disab
         setScanError("");
         setRechecked(true);
         searchRef.current?.focus();
-        setSearchOpen(true);
         void onRefresh({ background: true });
       }}>Actualizar y buscar este código</button>}
       {variable && <TicketInputForm product={variable} label="Importe en pesos" title="Ingresar importe"
@@ -262,7 +204,8 @@ export function Catalog({ products, loading, updating, error, updateError, disab
           ? "No hay productos activos con precio de venta."
           : "No hay productos de prueba disponibles para esta cuenta."}</p>}
     </section>
-    {!loading && !error && <ProductShelf products={products} sold={sold} disabled={!canSearch} onAdd={add} />}
+    {!loading && !error && <ProductShelf products={matches} filtering={!!query.trim()} activeId={activeResult?.id} listRef={resultList}
+      disabled={!canSearch} onAdd={add} />}
     </>
   );
 }

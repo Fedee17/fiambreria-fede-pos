@@ -4,7 +4,7 @@ import { recentlySold, rememberSold, shelfProducts } from "../src/web/shelfModel
 
 const monday = new Date("2026-12-21T15:00:00Z");
 const product = (id, extra) => ({ id, name: id, unit_type: "unit", barcode: null, ...extra });
-const ids = (offers) => offers.map((offer) => offer.product.id);
+const ids = (products) => products.map((product) => product.id);
 
 function memory(initial) {
   const saved = new Map(initial);
@@ -19,9 +19,8 @@ test("the shelf starts with what the reader cannot find", () => {
     product("TEST-D", { barcode: "7790000000028", promotions: [{ id: "p1", kind: "percent", percent_bp: 1000 }] }),
     product("TEST-E", { unit_type: "variable" }),
   ];
-  assert.deepEqual(ids(shelfProducts(products, [], monday)), ["TEST-D", "TEST-C", "TEST-B", "TEST-A"]);
-  assert.deepEqual(ids(shelfProducts(products, ["TEST-A", "TEST-A", "TEST-B"], monday)), ["TEST-B", "TEST-D", "TEST-C", "TEST-A"]);
-  assert.deepEqual(ids(shelfProducts(products, [], monday, 2)), ["TEST-D", "TEST-C"]);
+  assert.deepEqual(ids(shelfProducts(products, [], monday)), ["TEST-D", "TEST-C", "TEST-B", "TEST-E", "TEST-A"]);
+  assert.deepEqual(ids(shelfProducts(products, ["TEST-A", "TEST-A", "TEST-B"], monday)), ["TEST-B", "TEST-D", "TEST-C", "TEST-E", "TEST-A"]);
 });
 
 test("the best sellers go by number of sales and ties keep the name order", () => {
