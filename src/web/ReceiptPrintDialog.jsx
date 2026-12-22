@@ -5,6 +5,7 @@ import { businessDateTime, formatMoney, formatQuantity } from "./checkoutModel.j
 import { saleNumber } from "./openSales.js";
 import { getRealSaleHistory, getTestSaleHistory } from "./supabase.js";
 import "./receiptPrint.css";
+import "./cashDialogs.css";
 
 
 function PrintedReceipt({ sale, realSale }) {
