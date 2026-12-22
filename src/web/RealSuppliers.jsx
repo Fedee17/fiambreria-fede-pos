@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { receiptDateText } from "./catalogModel.js";
 import { focusNextFieldOnEnter } from "./formNavigation.js";
 import { getRealSuppliers, saveRealSupplier } from "./supabase.js";
+import "./suppliers.css";
 
 const fields = [
   ["name", "Nombre", { required: true, maxLength: 150 }],
@@ -61,13 +62,15 @@ function SupplierEditor({ client, supplier, onClose, onSaved }) {
   }
 
   return (
-    <section className="web-card" aria-labelledby={headingId}>
-      <h2 id={headingId}>{known ? supplier.name : "Nuevo proveedor"}</h2>
-      {known && <p className="web-muted">{receiptSummary(supplier)}</p>}
+    <section className="web-card supplier-editor" aria-labelledby={headingId}>
+      <header className="supplier-editor-heading">
+        <h2 id={headingId}>{known ? supplier.name : "Nuevo proveedor"}</h2>
+        {known && <span className="supplier-pill">{receiptSummary(supplier)}</span>}
+      </header>
       <form className="web-manage-form" onSubmit={submit} onKeyDown={focusNextFieldOnEnter}>
-        <fieldset className="web-manage-fields" disabled={busy}>
+        <fieldset className="web-manage-fields supplier-fields" disabled={busy}>
           {fields.filter(([key]) => !known || key !== "name").map(([key, label, attributes]) => (
-            <label key={key}>{label}
+            <label key={key} className={`supplier-field-${key}`}>{label}
               <input {...attributes} autoFocus={key === (known ? "legal_name" : "name")} value={draft[key]}
                 onChange={(event) => { setError(""); setDraft((current) => ({ ...current, [key]: event.target.value })); }} />
             </label>
@@ -76,7 +79,7 @@ function SupplierEditor({ client, supplier, onClose, onSaved }) {
         {error && <p className="web-error" role="alert">{error}</p>}
         <div className="web-manage-actions">
           <button type="button" className="web-quiet" onClick={onClose} disabled={busy}>Cancelar</button>
-          <button className="web-primary" disabled={busy}>{busy ? "Guardando…" : "Guardar proveedor"}</button>
+          <button className="web-primary supplier-save" disabled={busy}>{busy ? "Guardando…" : "Guardar proveedor"}</button>
         </div>
       </form>
     </section>
@@ -114,31 +117,43 @@ export function RealSuppliers({ client, visible }) {
   return (
     <>
       <div className="web-page-heading"><h1>Proveedores</h1>
-        <button type="button" className="web-primary" disabled={!!editor} onClick={() => open(null)}>Nuevo proveedor</button>
+        <button type="button" className="web-primary supplier-new" disabled={!!editor} onClick={() => open(null)}>Nuevo proveedor</button>
       </div>
       <div className="web-manage product-layout" data-editing={Boolean(editor)}>
-        <section className="web-card product-catalog" aria-label="Proveedores">
-          <div className="web-card-heading">
-            <label>Buscar proveedores<input type="search" value={query} maxLength={150} disabled={!!editor}
-              placeholder="Nombre, razón social, contacto o CUIT"
-              onChange={(event) => { setQuery(event.target.value); setList(null); setError(""); }} /></label>
-          </div>
+        <section className="product-catalog supplier-board" aria-label="Proveedores">
+          <label className="supplier-search">Buscar proveedores<input type="search" value={query} maxLength={150} disabled={!!editor}
+            placeholder="Nombre, razón social, contacto o CUIT"
+            onChange={(event) => { setQuery(event.target.value); setList(null); setError(""); }} /></label>
           {notice && <p className="web-success" role="status">{notice}</p>}
           {error ? <p className="web-error" role="alert">{error}</p>
             : !list ? <p className="web-muted" role="status">Cargando…</p>
             : !list.length ? <p className="web-muted">{query.trim() ? "Sin resultados." : "Todavía no hay proveedores."}</p>
-            : <ul className="web-products">
-              {list.map((supplier) => (
-                <li key={supplier.name}>
-                  <button type="button" disabled={!!editor} aria-current={editor?.supplier?.name === supplier.name ? "true" : undefined}
-                    onClick={() => open(supplier)}>
-                    <span><strong>{supplier.name}</strong>
-                      <small>{[supplier.cuit && formatCuit(supplier.cuit), supplier.phone, supplier.contact_name].filter(Boolean).join(" · ")
-                        || (supplier.revision == null ? "Sin ficha" : "")}</small></span>
-                    <span className="web-supplier-total"><small>{receiptSummary(supplier)}</small></span>
+            : <ul className="supplier-tags">
+              {list.map((supplier) => {
+                const details = [["CUIT", supplier.cuit && formatCuit(supplier.cuit)], ["Teléfono", supplier.phone],
+                  ["Contacto", supplier.contact_name]].filter(([, value]) => value);
+                return <li key={supplier.name}>
+                  <button type="button" className="supplier-tag" disabled={!!editor}
+                    aria-current={editor?.supplier?.name === supplier.name ? "true" : undefined} onClick={() => open(supplier)}>
+                    <span className="supplier-tag-body">
+                      <strong className="supplier-tag-name">{supplier.name}</strong>
+                      {supplier.legal_name && supplier.legal_name !== supplier.name
+                        && <span className="supplier-tag-legal">{supplier.legal_name}</span>}
+                      {details.length > 0 && <span className="supplier-tag-details">
+                        {details.map(([label, value]) => <span key={label}><small>{label}</small>{value}</span>)}
+                      </span>}
+                      {supplier.revision == null && <span className="supplier-pill supplier-pill-missing">Sin ficha</span>}
+                    </span>
+                    <span className={supplier.receipt_count ? "supplier-tag-receipts" : "supplier-tag-receipts is-empty"}>
+                      {supplier.receipt_count ? <>
+                        <strong>{supplier.receipt_count}</strong>
+                        <span>{supplier.receipt_count === 1 ? "recepción" : "recepciones"}</span>
+                        <small>última {receiptDateText(supplier.last_received_on)}</small>
+                      </> : <span>Sin recepciones</span>}
+                    </span>
                   </button>
-                </li>
-              ))}
+                </li>;
+              })}
             </ul>}
         </section>
         {editor && <SupplierEditor key={editor.supplier?.name ?? "new"} client={client} supplier={editor.supplier}
