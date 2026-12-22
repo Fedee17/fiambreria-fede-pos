@@ -71,39 +71,30 @@ export function DriveBackups({ client, callback, visible }) {
     });
   }
 
-  const state = error ? 'error' : action ? 'busy' : status ?? 'busy';
   return (
-    <section hidden={!visible} className="backups-page" aria-labelledby="backups-title">
+    <section hidden={!visible} aria-labelledby="backups-title">
       <div className="web-page-heading"><h1 id="backups-title">Respaldos</h1></div>
-      <article className="backups-tag" data-state={state}>
-        <div className="backups-tag-body">
-          <svg aria-hidden="true" viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
-            <path d="M8.5 3.5h7l6 10.5-3.5 6h-12L2.5 14z" /><path d="M8.5 3.5 15 14.5H2.5M15.5 3.5 9 14.5l-3 5.5M21.5 14H9" />
-          </svg>
-          <div>
-            <h2>Google Drive</h2>
-            <p className="web-muted">Elegí la cuenta de Google Drive donde se guardarán las copias del negocio.</p>
-          </div>
-        </div>
-        <div className="backups-tag-strip">
+      <div className="settings-card backups-card">
+        <div>
+          <h2>Google Drive</h2>
           {action === 'status' && <p role="status">Comprobando conexión…</p>}
           {action === 'complete' && <p role="status">Confirmando permiso…</p>}
           {action === 'prepare' && <p role="status">Preparando carpeta…</p>}
           {status === 'ready' && <p role="status">Drive conectado. Los respaldos automáticos todavía no están activos.</p>}
           {status === 'pending_folder' && !action && <p>Permiso guardado. Falta preparar la carpeta.</p>}
-          {status === 'disconnected' && !action && !error && <p>Sin conectar</p>}
-          {error && <p role="alert">{error}</p>}
+          {status === 'disconnected' && !action && !error && <p>Sin conectar. Elegí la cuenta donde se guardarán las copias.</p>}
+          {error && <p className="backups-error" role="alert">{error}</p>}
         </div>
-      </article>
-      <div className="backups-actions">
-        {status === 'pending_folder' && <button className="web-primary" type="button"
-          onClick={() => void run('prepare', () => updateConnection('prepare'))} disabled={Boolean(action)}>Preparar carpeta</button>}
-        {status === null && error && <button className="web-quiet" type="button"
-          onClick={() => void run('status', () => updateConnection('status'))} disabled={Boolean(action)}>Revisar conexión</button>}
-        {status && <button className={status === 'disconnected' ? 'web-primary' : 'web-quiet'} type="button"
-          onClick={connect} disabled={Boolean(action)}>
-          {action === 'start' ? 'Abriendo Google…' : status === 'disconnected' ? 'Conectar Google Drive' : 'Volver a conectar Drive'}
-        </button>}
+        <div className="backups-actions">
+          {status === 'pending_folder' && <button className="web-primary" type="button"
+            onClick={() => void run('prepare', () => updateConnection('prepare'))} disabled={Boolean(action)}>Preparar carpeta</button>}
+          {status === null && error && <button className="web-quiet" type="button"
+            onClick={() => void run('status', () => updateConnection('status'))} disabled={Boolean(action)}>Revisar conexión</button>}
+          {status && <button className={status === 'disconnected' ? 'web-primary' : 'web-quiet'} type="button"
+            onClick={connect} disabled={Boolean(action)}>
+            {action === 'start' ? 'Abriendo Google…' : status === 'disconnected' ? 'Conectar Google Drive' : 'Volver a conectar Drive'}
+          </button>}
+        </div>
       </div>
     </section>
   );
