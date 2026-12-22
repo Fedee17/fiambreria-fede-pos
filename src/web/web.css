@@ -75,8 +75,6 @@ small { font-size: .8125rem; }
 .web-main { container-type: inline-size; padding-block: 1.5rem 2rem; }
 .web-main-cashier { width: 100%; padding-block: 0; }
 .web-page-heading, .web-card-heading { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin-bottom: 1rem; }
-.web-cashier { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 1rem; }
-.web-sale { display: grid; min-width: 0; gap: 1rem; }
 .web-card { background: var(--paper); border: 1.5px solid var(--line); border-radius: var(--radius); padding: clamp(.875rem, 2.2vw, 1.5rem); min-width: 0; }
 .web-signin { max-width: 24rem; margin: 2rem auto; }
 .web-signin form, .web-checkout { display: grid; gap: 1rem; margin-top: 1rem; }
@@ -107,12 +105,6 @@ input[aria-invalid="true"] { border-color: var(--danger); }
 .web-product-price { text-align: right; font-variant-numeric: tabular-nums; }
 .web-product-price { flex: none; }
 .web-supplier-total { flex: 0 1 auto; min-width: 0; max-width: 50%; text-align: right; font-variant-numeric: tabular-nums; }
-.web-open-sales, .web-park-sale { margin-top: 1rem; }
-.web-park-sale { width: 100%; }
-.web-cashier kbd, .web-open-sales kbd { color: var(--muted); font-size: .75rem; margin-inline-start: .25rem; }
-.web-cashier .web-primary kbd { color: inherit; }
-.web-ticket-quantity { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: end; gap: .25rem; width: min(100%, 12rem); }
-.web-ticket-quantity button { min-width: 2rem; padding-inline: .25rem; }
 
 .web-warning, .web-success { padding: .75rem; border: 1px solid; border-radius: .375rem; font-size: .875rem; }
 .web-warning { border-color: var(--warning-line); background: var(--warning-paper); color: var(--warning-ink); }
