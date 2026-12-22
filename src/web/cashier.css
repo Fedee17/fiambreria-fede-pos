@@ -167,7 +167,7 @@
 .cashier-quantity {
   display: grid;
   grid-area: quantity;
-  grid-template-columns: 2.25rem 5rem 1.25rem 2.25rem;
+  grid-template-columns: 2.25rem 7.75rem 2.25rem;
   align-items: center;
   justify-self: start;
   border: 1px solid var(--field-border);
@@ -176,8 +176,11 @@
 .cashier-quantity:has(input[aria-invalid="true"]) { border-color: var(--danger); }
 .cashier-quantity button { display: grid; place-items: center; height: 100%; padding: 0; border: 0; border-radius: .5rem; background: transparent; }
 .cashier-quantity button:hover:not(:disabled) { background: var(--accent-soft); }
-.cashier-quantity input:not([type="checkbox"]) { padding: .25rem; border: 0; background: transparent; font-weight: 600; text-align: end; }
-.cashier-quantity span { color: var(--muted); font-size: .8125rem; }
+/* El número y su unidad van juntos al medio; tocar en cualquier parte los edita. */
+.cashier-quantity label { display: flex; align-items: center; justify-content: center; gap: .25rem; cursor: text; }
+.cashier-quantity input:not([type="checkbox"]) { field-sizing: content; width: auto; min-width: 1.5rem; max-width: calc(100% - 1.25rem); padding: .25rem 0; border: 0; outline: 0; background: transparent; font-size: 1rem; font-weight: 600; text-align: end; }
+.cashier-quantity:has(input:focus-visible) { border-color: var(--accent); outline: 3px solid var(--gold); outline-offset: 1px; }
+.cashier-quantity span { color: var(--muted); font-size: .8125rem; font-weight: 400; }
 
 /* El cartel bordó: la venta arriba, el total y el cobro abajo. */
 .cashier-sign {
@@ -392,8 +395,17 @@
   .cashier-links button { min-height: 2rem; }
 }
 
+@container cashier-ticket (min-width: 26rem) and (max-width: 41.99rem) {
+  .cashier-quantity { grid-template-columns: 2.25rem 5.75rem 2.25rem; }
+}
+
 @container cashier-ticket (min-width: 26rem) {
   .cashier-lines li { grid-template: "name quantity amount remove" auto / minmax(0, 1fr) auto minmax(7rem, auto) 2.25rem; }
+}
+
+/* Con lugar, la cantidad queda en el medio de la fila. */
+@container cashier-ticket (min-width: 42rem) {
+  .cashier-lines li { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) 2.25rem; }
 }
 
 @container cashier-view (max-width: 36rem) {

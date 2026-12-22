@@ -13,18 +13,20 @@ function TicketQuantity({ line, update, remove, focus, onDone, disabled }) {
           if (next === null) remove(id);
           else update(id, next);
         }}><Minus size={14} weight="bold" aria-hidden="true" /></button>
-      <input id={`quantity-${id}`} inputMode={unitType === "kg" ? "decimal" : "numeric"} value={quantity}
-        data-quantity-id={id} disabled={disabled} ref={focus ? (element) => {
-          element?.focus();
-          element?.setSelectionRange(element.value.length, element.value.length);
-        } : undefined}
-        aria-label={`${description} · ${name}`} aria-invalid={!!error}
-        aria-describedby={error ? `error-${id}` : undefined} onChange={(event) => update(id, event.target.value)}
-        onKeyDown={(event) => {
-          // The reader also ends with Enter: a code it took is already prevented.
-          if (event.key === "Enter" && !event.defaultPrevented && item) onDone();
-        }} />
-      <span aria-hidden="true">{unitType === "kg" ? "kg" : "u."}</span>
+      <label>
+        <input id={`quantity-${id}`} inputMode={unitType === "kg" ? "decimal" : "numeric"} value={quantity}
+          data-quantity-id={id} disabled={disabled} ref={focus ? (element) => {
+            element?.focus();
+            element?.setSelectionRange(element.value.length, element.value.length);
+          } : undefined}
+          aria-label={`${description} · ${name}`} aria-invalid={!!error}
+          aria-describedby={error ? `error-${id}` : undefined} onChange={(event) => update(id, event.target.value)}
+          onKeyDown={(event) => {
+            // The reader also ends with Enter: a code it took is already prevented.
+            if (event.key === "Enter" && !event.defaultPrevented && item) onDone();
+          }} />
+        <span aria-hidden="true">{unitType === "kg" ? "kg" : "u."}</span>
+      </label>
       <button type="button" aria-label={`Aumentar ${name}`} disabled={disabled || (!item && quantity !== "")}
         onClick={() => update(id, stepTicketQuantity(item?.milli ?? 0, unitType, 1))}><Plus size={14} weight="bold" aria-hidden="true" /></button>
     </div>
