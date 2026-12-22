@@ -493,9 +493,3 @@
 .cashier-offline { margin: .75rem var(--cashier-gutter); }
 .cashier-offline ul { margin: .375rem 0; padding-left: 1.125rem; }
 
-/* Configuración */
-.cash-settings { max-width: 40rem; }
-.cash-settings h2 { margin: 0 0 1rem; }
-.cash-settings-fields { display: grid; gap: .75rem; border: 0; margin: 0 0 1rem; padding: 0; }
-.cash-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 0 1.25rem; padding-bottom: .75rem; border-bottom: 1px solid var(--line); }
-.cash-choice > span { flex-basis: 100%; font-weight: 600; }
