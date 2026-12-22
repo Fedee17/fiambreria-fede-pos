@@ -6,6 +6,7 @@ import { businessDateTime, formatMoney } from "./checkoutModel.js";
 import { parseMoneyCents } from "./numberInput.js";
 import { addCashMovement, closeCash, getCashStatus, openCash, voidCashMovement } from "./supabase.js";
 import { serverRejected } from "./usePendingOperation.js";
+import "./cashDialogs.css";
 
 const messages = {
   42501: "Tu cuenta no tiene acceso a Caja.",
@@ -212,19 +213,19 @@ function CountForm({ client, ownerSlot, status, blocked, onClosed, onStale }) {
           onChange={(event) => change({ left: event.target.value })} />
       </label>
     </fieldset>
-    {plan && <dl className="cash-summary">
-      <div className="cash-row"><dt>Contado</dt><dd>{formatMoney(plan.counted_cents)}</dd></div>
-      <div className={`cash-row cash-difference${plan.difference_cents ? " cash-off" : ""}`}>
-        <dt>Diferencia</dt><dd>{plan.difference_cents ? signed(plan.difference_cents) : "Sin diferencia"}</dd>
-      </div>
-      {methodDifferences(status.figures, plan.methods).map(({ method, cents }) =>
-        <div key={method} className="cash-row cash-off"><dt>{PAYMENT_METHOD_LABELS[method]}</dt><dd>{signed(cents)}</dd></div>)}
-      <div className="cash-row"><dt>Se retira</dt><dd>{formatMoney(plan.taken_cents)}</dd></div>
-    </dl>}
     {(problem || error) && <p className="web-error" role="alert">{error || problem}</p>}
     {blocked && <p className="web-warning" role="status">Esperá a que se registren las ventas sin conexión.</p>}
-    <div className="web-manage-actions">
-      <button className="web-primary" disabled={busy || blocked || (!plan && !uncertain)}>
+    <div className="cash-verdict">
+      {plan && <dl className="cash-verdict-figures">
+        <div className={`cash-row cash-difference${plan.difference_cents ? " cash-off" : ""}`}>
+          <dt>Diferencia</dt><dd>{plan.difference_cents ? signed(plan.difference_cents) : "Sin diferencia"}</dd>
+        </div>
+        <div className="cash-row"><dt>Contado</dt><dd>{formatMoney(plan.counted_cents)}</dd></div>
+        {methodDifferences(status.figures, plan.methods).map(({ method, cents }) =>
+          <div key={method} className="cash-row cash-off"><dt>{PAYMENT_METHOD_LABELS[method]}</dt><dd>{signed(cents)}</dd></div>)}
+        <div className="cash-row"><dt>Se retira</dt><dd>{formatMoney(plan.taken_cents)}</dd></div>
+      </dl>}
+      <button className="web-primary cash-close-button" disabled={busy || blocked || (!plan && !uncertain)}>
         {busy ? "Cerrando…" : uncertain ? "Reintentar" : "Cerrar caja"}
       </button>
     </div>
@@ -273,7 +274,7 @@ export function CashClosing({ client, ownerSlot, blocked, onClose }) {
     <dialog className="web-card cash-dialog" ref={dialog} onClose={onClose} aria-labelledby="cash-title">
       <header>
         <h2 id="cash-title">{daily ? "Cierre del día" : "Cierre de caja"}{status?.drawer && ` · ${ownerName(status.drawer)}`}</h2>
-        <button className="web-quiet" type="button" onClick={() => dialog.current.close()}>Cerrar</button>
+        <button className="cash-dialog-close" type="button" onClick={() => dialog.current.close()}>Cerrar</button>
       </header>
       {!status ? <p className={loaded?.error ? "web-error" : undefined} role={loaded?.error ? "alert" : "status"}>
         {loaded?.error ?? "Consultando la caja…"}</p> : <>
@@ -281,27 +282,30 @@ export function CashClosing({ client, ownerSlot, blocked, onClose }) {
         {closed && <p className="web-success" role="status">
           Caja cerrada{closed.difference_cents ? ` · diferencia ${signed(closed.difference_cents)}` : " sin diferencia"} · quedan {formatMoney(closed.left_cents)}.
         </p>}
-        <p className="web-muted">Desde {businessDateTime.format(new Date(status.period.opened_at ?? status.period.started_at))}
-          {" · "}{status.figures.sales} {status.figures.sales === 1 ? "venta" : "ventas"} · {formatMoney(status.figures.sales_cents)}</p>
-        <Summary status={status} fund={!daily && !status.period.session_id && quiet ? <OpeningFund key={reload} client={client} ownerSlot={ownerSlot} status={status} onSaved={refresh} />
-          : null} />
-        {others.length > 0 && <p className="web-muted">
-          {others.map(({ method, paid_cents, refunded_cents }) => `${PAYMENT_METHOD_LABELS[method]} ${formatMoney(paid_cents - refunded_cents)}`).join(" · ")}
-        </p>}
-        {status.settings.movements.length > 0 && <MovementForm client={client} ownerSlot={ownerSlot}
-          kinds={movementOrder.filter((kind) => status.settings.movements.includes(kind))} onSaved={refresh} />}
-        {status.movements.length > 0 && <ul className="cash-movements">
-          {status.movements.map((movement) => <li key={movement.id} className={movement.voided ? "cash-voided" : undefined}>
-            <span>{movementLabels[movement.kind]}{movement.note && ` · ${movement.note}`}
-              <small>{businessDateTime.format(new Date(movement.created_at))} · {ownerName(movement.owner_slot)}{movement.voided && " · Anulado"}</small></span>
-            <strong>{moneyOut.has(movement.kind) ? "−" : "+"}{formatMoney(movement.amount_cents)}</strong>
-            {!movement.voided && <button type="button" className="web-remove" onClick={async () => {
-              const { error } = await voidCashMovement(client, movement.id, ownerSlot).then((result) => result, (failure) => ({ error: failure }));
-              if (error) setLoaded((current) => ({ ...current, error: failureText(error, "No se pudo anular el movimiento.") ?? "No se pudo anular el movimiento. Revisá la conexión." }));
-              refresh();
-            }}>Anular</button>}
-          </li>)}
-        </ul>}
+        <div className="cash-ledger">
+          <p className="web-muted">Desde {businessDateTime.format(new Date(status.period.opened_at ?? status.period.started_at))}
+            {" · "}{status.figures.sales} {status.figures.sales === 1 ? "venta" : "ventas"} · {formatMoney(status.figures.sales_cents)}</p>
+          <Summary status={status} fund={!daily && !status.period.session_id && quiet ? <OpeningFund key={reload} client={client} ownerSlot={ownerSlot} status={status} onSaved={refresh} />
+            : null} />
+          {others.length > 0 && <p className="web-muted">
+            {others.map(({ method, paid_cents, refunded_cents }) => `${PAYMENT_METHOD_LABELS[method]} ${formatMoney(paid_cents - refunded_cents)}`).join(" · ")}
+          </p>}
+          {status.settings.movements.length > 0 && <MovementForm client={client} ownerSlot={ownerSlot}
+            kinds={movementOrder.filter((kind) => status.settings.movements.includes(kind))} onSaved={refresh} />}
+          {status.movements.length > 0 && <ul className="cash-movements">
+            {status.movements.map((movement) => <li key={movement.id} className={movement.voided ? "cash-voided" : undefined}>
+              <span>{movementLabels[movement.kind]}{movement.note && ` · ${movement.note}`}
+                <small>{businessDateTime.format(new Date(movement.created_at))} · {ownerName(movement.owner_slot)}</small></span>
+              {movement.voided && <span className="cash-pill cash-pill-strong">Anulado</span>}
+              <strong>{moneyOut.has(movement.kind) ? "−" : "+"}{formatMoney(movement.amount_cents)}</strong>
+              {!movement.voided && <button type="button" className="web-remove" onClick={async () => {
+                const { error } = await voidCashMovement(client, movement.id, ownerSlot).then((result) => result, (failure) => ({ error: failure }));
+                if (error) setLoaded((current) => ({ ...current, error: failureText(error, "No se pudo anular el movimiento.") ?? "No se pudo anular el movimiento. Revisá la conexión." }));
+                refresh();
+              }}>Anular</button>}
+            </li>)}
+          </ul>}
+        </div>
         <CountForm key={status.closings.length} client={client} ownerSlot={ownerSlot} status={status}
           blocked={blocked} onStale={refresh} onClosed={(closing) => { setClosed(closing); refresh(); }} />
         <Closings closings={status.closings} />

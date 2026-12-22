@@ -11,6 +11,7 @@ import { RealSuppliers } from "./RealSuppliers.jsx";
 import { StockLookup } from "./StockLookup.jsx";
 import { serverRejected } from "./usePendingOperation.js";
 import logo from "./fiambreria-fede-logo.png";
+import "./signin.css";
 
 function SignIn({ client }) {
   const [busy, setBusy] = useState(false);
@@ -35,13 +36,17 @@ function SignIn({ client }) {
   }
 
   return (
-    <section className="web-card web-signin" aria-labelledby="signin-title">
-      <h1 id="signin-title">Iniciar sesión</h1>
+    <section className="web-signin" aria-labelledby="signin-title">
       <form onSubmit={signIn}>
-        <label>Correo electrónico<input name="email" type="email" autoComplete="username" required /></label>
-        <label>Contraseña<input name="password" type="password" autoComplete="current-password" required /></label>
-        {error && <p className="web-error" role="alert">{error}</p>}
-        <button className="web-primary" disabled={busy}>{busy ? "Ingresando…" : "Ingresar"}</button>
+        <div className="web-signin-fields">
+          <h1 id="signin-title">Iniciar sesión</h1>
+          <label>Correo electrónico<input name="email" type="email" autoComplete="username" required /></label>
+          <label>Contraseña<input name="password" type="password" autoComplete="current-password" required /></label>
+          {error && <p className="web-error" role="alert">{error}</p>}
+        </div>
+        <div className="web-signin-strip">
+          <button className="web-primary" disabled={busy}>{busy ? "Ingresando…" : "Ingresar"}</button>
+        </div>
       </form>
     </section>
   );
@@ -187,15 +192,15 @@ export function WebApp({ client, driveEnabled = false, driveCallback = null, sim
   }
 
   return (
-    <>
-      <header className="web-header">
-        <PosIdentity />
+    <div className="web-signin-page">
+      <header className="web-signin-brand">
+        <img className="web-brand-logo web-signin-logo" src={logo} alt="Fiambrería Fede" width="150" height="150" />
       </header>
-      <main className="web-main">
-        {!client ? <p className="web-card" role="status">Configurá la conexión de Supabase para abrir Caja.</p>
-          : session === undefined ? <p role="status">Comprobando sesión…</p>
+      <main className="web-signin-main">
+        {!client ? <p className="web-notice" role="status">Configurá la conexión de Supabase para abrir Caja.</p>
+          : session === undefined ? <p className="web-notice" role="status">Comprobando sesión…</p>
           : <SignIn client={client} />}
       </main>
-    </>
+    </div>
   );
 }

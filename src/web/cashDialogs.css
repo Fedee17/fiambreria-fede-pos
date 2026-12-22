@@ -1,0 +1,355 @@
+/* Diálogos de Caja «Góndola»: Historial de ventas, Cierre de caja y Ticket común.
+   Filas tipo ticket, importes en etiqueta con franja dorada y un solo cartel bordó por diálogo. */
+
+.cashier-history-dialog, .cash-dialog {
+  width: min(42rem, calc(100% - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: clamp(1rem, 2.4vw, 1.625rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: var(--ink);
+  border-color: var(--rail);
+  border-radius: 1.375rem;
+}
+.cash-dialog { width: min(40rem, calc(100% - 1.5rem)); }
+.cashier-history-dialog::backdrop, .cash-dialog::backdrop { background: rgb(38 23 14 / 62%); }
+
+.cashier-history-dialog > header, .cash-dialog > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  margin-bottom: 1rem;
+}
+.cashier-history-dialog h2, .cash-dialog h2 {
+  margin: 0;
+  font-size: clamp(1.375rem, 2.6vw, 1.75rem);
+  font-weight: 900;
+  letter-spacing: -.035em;
+  line-height: 1.1;
+}
+.cash-dialog-close {
+  flex: none;
+  padding: .25rem .25rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.cash-dialog-close:hover { color: var(--accent-strong); }
+
+/* Insignias píldora */
+.cash-pill {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  padding: .125rem .625rem;
+  border-radius: 999px;
+  color: var(--rail);
+  background: var(--gold-soft);
+  font-size: .75rem;
+  font-weight: 800;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+.cash-pill-strong { color: var(--on-accent); background: var(--accent); }
+
+/* Filas tipo ticket: descripción a la izquierda, importe a la derecha, separador punteado. */
+.ticket-rows { display: grid; margin: 0; padding: 0; list-style: none; }
+.ticket-rows > li {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: .75rem;
+  padding-block: .5rem;
+  border-top: 1.5px dashed var(--line);
+}
+.ticket-rows > li:first-child { border-top: 0; }
+.ticket-rows > li > span { display: grid; justify-items: start; gap: .125rem; min-width: 0; overflow-wrap: anywhere; }
+.ticket-rows > li > strong { flex: none; font-weight: 800; font-variant-numeric: tabular-nums; }
+.ticket-rows small { color: var(--muted); }
+.ticket-rows .ticket-promo { color: var(--accent); font-weight: 700; }
+
+/* Historial de ventas */
+.sale-history-search { display: flex; align-items: end; gap: .625rem; margin-bottom: 1rem; }
+.sale-history-search label { flex: 1; min-width: 0; font-weight: 700; font-size: .875rem; }
+.sale-history-search input {
+  width: 100%;
+  border: 2px solid var(--accent);
+  border-radius: .875rem;
+  background: var(--paper);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.sale-history-search .web-primary { min-width: 6.5rem; border-radius: .875rem; font-weight: 900; }
+
+.sale-entries { display: grid; gap: .625rem; margin: 0; padding: 0; list-style: none; }
+.sale-entry {
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  border-radius: 1.125rem;
+  background: var(--paper);
+}
+.sale-entry[open] { border-color: var(--rail); }
+.sale-entry > summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: stretch;
+  min-height: 3.75rem;
+  padding: 0;
+  cursor: pointer;
+  list-style: none;
+}
+.sale-entry > summary::-webkit-details-marker { display: none; }
+.sale-entry > summary:focus-visible { outline-offset: -3px; border-radius: 1.125rem; }
+.sale-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .25rem .5rem;
+  padding: .625rem .875rem;
+  min-width: 0;
+}
+.sale-entry-head small { flex-basis: 100%; margin: 0; color: var(--muted); overflow-wrap: anywhere; }
+.sale-entry-number {
+  padding: .125rem .5rem;
+  border-radius: .5rem;
+  color: var(--gold);
+  background: var(--rail);
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+}
+/* El total de cada venta va en la franja dorada de la etiqueta. */
+.sale-entry-total {
+  display: flex;
+  align-items: center;
+  padding: .5rem 1rem;
+  color: var(--rail);
+  background: var(--gold);
+  font-size: clamp(1.125rem, 2.2vw, 1.375rem);
+  font-weight: 900;
+  letter-spacing: -.02em;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sale-entry-void .sale-entry-total { color: var(--muted); background: var(--canvas); text-decoration: line-through; }
+.sale-entry-body { padding: .25rem .875rem .875rem; border-top: 1.5px dashed var(--line); }
+.sale-entry-body h3 {
+  display: flex;
+  justify-content: space-between;
+  gap: .75rem;
+  margin: .75rem 0 .125rem;
+  font-size: .9375rem;
+  font-weight: 900;
+  letter-spacing: -.01em;
+}
+.sale-entry .ticket-rows { padding: 0; }
+.sale-entry .ticket-rows > li { margin: 0; }
+.sale-entry-refund { color: var(--accent); font-variant-numeric: tabular-nums; }
+.sale-entry-change { margin: .25rem 0 0; color: var(--muted); font-size: .8125rem; font-variant-numeric: tabular-nums; }
+.sale-entry .sale-entry-action {
+  margin-top: .875rem;
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  border-radius: .875rem;
+}
+
+/* Anulación y devolución */
+.sale-return {
+  display: grid;
+  gap: .75rem;
+  margin-top: .875rem;
+  padding: .875rem;
+  border: 2px solid var(--accent);
+  border-radius: 1rem;
+  background: var(--canvas);
+}
+.sale-return ul { display: grid; margin: 0; padding: 0; list-style: none; }
+.sale-return li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+  min-height: 2.75rem;
+  border-top: 1.5px dashed var(--line);
+}
+.sale-return li:first-child { border-top: 0; }
+.sale-return-item, .sale-return-quantity { display: flex; align-items: center; gap: .5rem; margin: 0; }
+.sale-return-item { min-height: 2.75rem; font-weight: 700; overflow-wrap: anywhere; cursor: pointer; }
+.sale-return-item input { flex: none; width: 1.25rem; height: 1.25rem; margin: 0; accent-color: var(--accent); }
+.sale-return-quantity input { width: 6rem; margin: 0; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.sale-return > label { font-weight: 700; font-size: .875rem; }
+.sale-return p { margin: 0; }
+.sale-return-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; }
+.sale-return-actions .web-primary { border-radius: .875rem; font-weight: 900; }
+
+/* Cierre de caja */
+.cash-ledger { min-width: 0; }
+.cash-ledger > .web-muted { margin: 0 0 .625rem; }
+.cash-dialog > .web-success, .cash-dialog > .web-error { margin: 0 0 .75rem; }
+.cash-dialog > .web-success { border-radius: .875rem; font-weight: 700; }
+
+/* En pantallas amplias, lo registrado a la izquierda y el conteo con el cartel a la derecha,
+   para que «Cerrar caja» quede a la vista sin desplazar. */
+@media (min-width: 52rem) {
+  .cash-dialog { width: min(60rem, calc(100% - 2rem)); }
+  .cash-dialog[open] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(16rem, 22rem);
+    align-items: start;
+    column-gap: 1.5rem;
+  }
+  .cash-dialog > :not(.cash-ledger, .cash-count) { grid-column: 1 / -1; }
+  .cash-dialog > .cash-count { margin-top: 0; }
+  .cash-dialog .cash-movement { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) minmax(0, 1.3fr) auto; }
+  .cash-dialog .cash-movement .web-error { grid-column: 1 / -1; }
+}
+
+/* Lo esperado en efectivo, como etiqueta de góndola: filas en papel y el importe en la franja dorada. */
+.cash-summary {
+  display: grid;
+  margin: 0 0 .75rem;
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  border-radius: 1.125rem;
+  background: var(--paper);
+}
+.cash-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 2.5rem; padding-inline: .875rem; }
+.cash-summary .cash-row + .cash-row { border-top: 1.5px dashed var(--line); }
+.cash-row dt { color: var(--muted); }
+.cash-row dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cash-summary .cash-row-total {
+  min-height: 3.25rem;
+  border-top: 0;
+  color: var(--rail);
+  background: var(--gold);
+}
+.cash-summary .cash-row-total dt { color: var(--rail); font-weight: 800; }
+.cash-summary .cash-row-total dd { font-size: clamp(1.375rem, 2.8vw, 1.75rem); font-weight: 900; letter-spacing: -.025em; }
+.cash-row dd:has(.cash-opening, .web-remove) { display: flex; align-items: center; gap: .5rem; }
+.cash-row .web-remove { text-decoration: underline; text-underline-offset: .2em; }
+
+.cash-movement, .cash-opening, .cash-count fieldset, .cash-bills, .cash-methods {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .625rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cash-movement {
+  margin-block: .75rem .25rem;
+  padding: .75rem;
+  border-radius: 1rem;
+  background: var(--canvas);
+}
+.cash-movement label { flex: 1 1 6.5rem; min-width: 0; font-size: .875rem; font-weight: 700; }
+.cash-movement label:last-of-type { flex: 2 1 9rem; }
+.cash-movement .web-quiet { border-color: var(--accent); color: var(--accent-strong); border-radius: .875rem; }
+.cash-movement .web-error, .cash-opening .web-error { flex-basis: 100%; margin: 0; }
+.cash-opening { align-items: center; justify-content: end; }
+.cash-opening input { width: 9rem; }
+.cash-count input, .cash-movement input, .cash-opening input { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+.cash-movement label:last-of-type input { text-align: left; font-weight: 400; }
+
+.cash-movements { display: grid; margin: 0 0 .5rem; padding: 0 .25rem; list-style: none; }
+.cash-movements li {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  min-height: 3rem;
+  padding-block: .375rem;
+  border-bottom: 1.5px dashed var(--line);
+}
+.cash-movements span:first-child { flex: 1; min-width: 0; font-weight: 700; overflow-wrap: anywhere; }
+.cash-movements small { display: block; color: var(--muted); font-weight: 400; }
+.cash-movements strong { font-weight: 900; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cash-movements .web-remove { text-decoration: underline; text-underline-offset: .2em; }
+.cash-voided span:first-child, .cash-voided strong { color: var(--muted); text-decoration: line-through; }
+
+.cash-count { display: grid; gap: .75rem; margin-top: 1rem; }
+.cash-count label { font-size: .875rem; font-weight: 700; }
+.cash-counted, .cash-left { flex: 1 1 12rem; }
+.cash-counted input { border: 2px solid var(--accent); border-radius: .875rem; font-size: 1.125rem; }
+.cash-bills { flex-basis: 100%; display: grid; grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); }
+.cash-bills label { min-width: 0; }
+.cash-methods { flex: 1 1 12rem; }
+.cash-methods label { flex: 1 1 9rem; min-width: 0; }
+.cash-count .web-error, .cash-count .web-warning { margin: 0; }
+
+/* El cartel bordó del cierre: la diferencia grande y el botón dorado para cerrar. */
+.cash-verdict { display: grid; gap: .875rem; }
+.cash-verdict:has(.cash-verdict-figures) {
+  padding: 1rem 1.125rem 1.125rem;
+  border-radius: 1.25rem;
+  color: var(--on-accent);
+  background: var(--accent);
+}
+.cash-verdict-figures { display: grid; margin: 0; }
+.cash-verdict .cash-row { padding-inline: 0; min-height: 2.25rem; }
+.cash-verdict .cash-row + .cash-row { border-top: 1px solid rgb(255 247 232 / 18%); }
+.cash-verdict .cash-row dt { color: #f0d3cd; }
+.cash-verdict .cash-difference { flex-wrap: wrap; align-items: baseline; padding-bottom: .375rem; }
+.cash-verdict .cash-difference dt { color: var(--on-accent); font-weight: 800; }
+.cash-verdict .cash-difference dd { font-size: clamp(1.75rem, 4.5vw, 2.5rem); font-weight: 900; letter-spacing: -.035em; line-height: 1.1; }
+.cash-verdict .cash-off dd { color: var(--gold); }
+.cash-close-button.web-primary {
+  min-height: 3.5rem;
+  border: 0;
+  border-radius: 1.125rem;
+  color: var(--rail);
+  background: var(--gold);
+  font-size: 1.125rem;
+  font-weight: 900;
+  letter-spacing: -.01em;
+}
+.cash-close-button.web-primary:hover:not(:disabled) { background: var(--gold-soft); }
+.cash-verdict:has(.cash-verdict-figures) .cash-close-button:focus-visible { outline-color: var(--gold-soft); }
+
+.cash-closings { margin-top: 1rem; }
+.cash-closings summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  color: var(--accent-strong);
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+  cursor: pointer;
+}
+.cash-closings .web-history > li { padding-block: .5rem; border-top: 1.5px dashed var(--line); }
+.cash-closings .web-history strong { font-weight: 900; font-variant-numeric: tabular-nums; }
+
+/* Ticket común en pantalla: el papel blanco sobre la etiqueta crema. Lo impreso no cambia. */
+@media screen {
+  .receipt-print-dialog {
+    width: min(24rem, calc(100% - 1.5rem));
+    padding: 1.25rem;
+    border-color: var(--rail);
+    border-radius: 1.375rem;
+    background: var(--canvas);
+  }
+  .receipt-print-dialog::backdrop { background: rgb(38 23 14 / 62%); }
+  .receipt-print-dialog h2 { margin: 0 0 .875rem; font-size: 1.5rem; font-weight: 900; letter-spacing: -.035em; }
+  .receipt-print-dialog .paper-ticket {
+    padding: 1rem .875rem 1.25rem;
+    border: 1.5px solid var(--line);
+    border-radius: .375rem .375rem 0 0;
+    box-shadow: 0 .25rem 0 var(--line);
+    font-variant-numeric: tabular-nums;
+  }
+  .receipt-print-dialog .paper-ticket-total { font-weight: 900; font-size: 1rem; }
+  .receipt-print-actions { gap: .625rem; margin-top: 1.125rem; }
+  .receipt-print-actions .web-quiet { border-radius: .875rem; }
+  .receipt-print-actions .web-primary { min-width: 8rem; border-radius: .875rem; font-weight: 900; }
+}
+
+@media (max-width: 30rem) {
+  .sale-history-search .web-primary { min-width: 0; }
+  .sale-entry-total { padding-inline: .75rem; }
+  .receipt-print-actions > * { flex: 1; }
+}

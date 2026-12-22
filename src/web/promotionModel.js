@@ -60,6 +60,19 @@ export function promotedItem(item, at = new Date()) {
   return best ? { ...item, gross, discount: best.amount, promotion: best.promotion, subtotal: gross - best.amount } : plain;
 }
 
+// The price tags of the Caja shelf: first the products on promotion today, then the rest of the
+// catalog, each group by name. `promotion` is the offer that applies today, or null.
+export function shelfOffers(products, at = new Date(), limit = 12) {
+  const today = businessDay(at);
+  const byName = (left, right) => left.product.name.localeCompare(right.product.name, "es");
+  const offers = products.flatMap((product) => {
+    if (!["unit", "kg"].includes(product.unit_type)) return [];
+    return [{ product, promotion: product.promotions?.find((offer) => promotionApplies(offer, today)) ?? null }];
+  });
+  return [...offers.filter(({ promotion }) => promotion).sort(byName), ...offers.filter(({ promotion }) => !promotion).sort(byName)]
+    .slice(0, limit);
+}
+
 // The catalog gets, for each product, the promotions that may apply to it.
 export function attachPromotions(products, promotions) {
   const byProduct = new Map();

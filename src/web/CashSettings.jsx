@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { movementOrder, movementTotals } from "./cashClosingModel.js";
 import { getCashStatus, saveCashSettings } from "./supabase.js";
 import { serverRejected } from "./usePendingOperation.js";
+import "./settings.css";
 
 const messages = {
   42501: "Hace falta permiso de gestión para cambiar la configuración.",
@@ -62,33 +63,39 @@ export function CashSettings({ client, visible }) {
   if (!visible) return null;
   return <>
     <div className="web-page-heading"><h1>Configuración</h1></div>
-    <section className="web-card cash-settings" aria-labelledby="cash-settings-title">
+    <section className="settings-card" aria-labelledby="cash-settings-title">
       <h2 id="cash-settings-title">Cierre de caja</h2>
       {!draft ? <p className={error ? "web-error" : undefined} role={error ? "alert" : "status"}>{error || "Cargando…"}</p>
         : <form onSubmit={submit}>
-          <fieldset className="cash-settings-fields" disabled={busy}>
-            {choices.map(([key, label, options]) => <div key={key} className="cash-choice" role="radiogroup" aria-label={label}>
-              <span>{label}</span>
-              {options.map(([value, text]) => <label key={value} className="web-check">
-                <input type="radio" name={key} checked={draft[key] === value} onChange={() => change({ [key]: value })} />{text}
-              </label>)}
-            </div>)}
-            <div className="cash-choice" role="group" aria-label="Movimientos">
-              <span>Movimientos</span>
-              {movementOrder.map((kind) => <label key={kind} className="web-check">
-                <input type="checkbox" checked={draft.movements.includes(kind)}
-                  onChange={(event) => change({ movements: movementOrder.filter((id) =>
-                    id === kind ? event.target.checked : draft.movements.includes(id)) })} />{movementTotals[kind]}
-              </label>)}
-            </div>
-            <label className="web-check">
+          <fieldset className="settings-fields" disabled={busy}>
+            {choices.map(([key, label, options]) => <fieldset key={key} className="settings-group">
+              <legend>{label}</legend>
+              <div className="settings-options">
+                {options.map(([value, text]) => <label key={value} className="settings-option">
+                  <input type="radio" name={key} checked={draft[key] === value} onChange={() => change({ [key]: value })} />
+                  <span>{text}</span>
+                </label>)}
+              </div>
+            </fieldset>)}
+            <fieldset className="settings-group settings-full">
+              <legend>Movimientos</legend>
+              <div className="settings-options">
+                {movementOrder.map((kind) => <label key={kind} className="settings-option" data-kind="check">
+                  <input type="checkbox" checked={draft.movements.includes(kind)}
+                    onChange={(event) => change({ movements: movementOrder.filter((id) =>
+                      id === kind ? event.target.checked : draft.movements.includes(id)) })} />
+                  <span>{movementTotals[kind]}</span>
+                </label>)}
+              </div>
+            </fieldset>
+            <label className="settings-option settings-wide" data-kind="check">
               <input type="checkbox" checked={draft.check_methods} onChange={(event) => change({ check_methods: event.target.checked })} />
-              Controlar también transferencias, tarjetas y QR
+              <span>Controlar también transferencias, tarjetas y QR</span>
             </label>
           </fieldset>
           {error && <p className="web-error" role="alert">{error}</p>}
           {notice && <p className="web-success" role="status">{notice}</p>}
-          <div className="web-manage-actions">
+          <div className="settings-actions">
             <button className="web-primary" disabled={busy || !changed}>{busy ? "Guardando…" : "Guardar"}</button>
           </div>
         </form>}

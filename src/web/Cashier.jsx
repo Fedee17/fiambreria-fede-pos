@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { CashRegister, Clock } from "@phosphor-icons/react";
 import { OwnerSwitch } from "../OwnerSwitch.jsx";
 import { cashierOwners } from "../data/cashierOwners.js";
-import { Catalog } from "./Catalog.jsx";
+import { Catalog, focusSearch } from "./Catalog.jsx";
 import { FiscalPaymentDialog } from "./FiscalPaymentDialog.jsx";
 import { Home } from "./Home.jsx";
 import { OpenSales } from "./OpenSales.jsx";
@@ -75,6 +74,14 @@ function OfflineNotice({ offline, waiting, rejected, onRetry }) {
       <button type="button" className="web-quiet" onClick={onRetry}>Reintentar</button>
     </div>}
   </>;
+}
+
+// The total as a shelf price, with the cents smaller.
+function TotalAmount({ cents }) {
+  const text = formatMoney(cents);
+  const comma = text.lastIndexOf(",");
+  // The length lets the sign shrink long totals so they stay on one line.
+  return <span className="cashier-total-amount" style={{ "--chars": text.length }}>{text.slice(0, comma)}<small>{text.slice(comma)}</small></span>;
 }
 
 const catalogTimeoutMs = 60000;
@@ -224,7 +231,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     if (focusOnReturn.current || previousDraft.current !== sales.active.id) {
       focusOnReturn.current = false;
       previousDraft.current = sales.active.id;
-      searchRef.current?.focus();
+      focusSearch(searchRef);
     }
   }, [sales.active.id, ownerSlot, visible, locked, checkoutDialogOpen]);
 
@@ -235,6 +242,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   const lines = rows.map((row) => describeItem(row, products));
   const items = lines.flatMap(({ item }) => item ? [item] : []);
   const shortages = items.filter((item) => item.insufficient);
+  const savings = items.reduce((sum, item) => sum + (item.discount ?? 0), 0);
   const heavyLines = lines.flatMap((line) => {
     const heavy = line.item && line.unitType === "kg" && heavyWeight(line.quantity);
     return heavy ? [{ ...line, ...heavy }] : [];
@@ -281,7 +289,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
 
   function saveAndStart() {
     if (!hasContent(sales.active)) {
-      searchRef.current?.focus();
+      focusSearch(searchRef);
       return;
     }
     switchSale((state) => startNextSale(state, createDraft(undefined, state.nextNumber, state.active.ownerSlot)));
@@ -420,31 +428,41 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
   return (
     <>
     <div className="web-cashier-view cashier-workspace" hidden={!visible}>
-      <header className="cashier-toolbar">
-        <h1>Caja</h1>
-        <div className="cashier-owner-row" role="group" aria-label="Cambiar dueño">
-          {cashierOwners.map(({ slot, name }) => (
-            <OwnerSwitch key={slot} owner={name} count={openDrafts.filter((draft) => draft.ownerSlot === slot).length}
-              selected={ownerSlot === slot} disabled={sales.error}
-              onClick={() => switchSale((state) => switchSaleOwner(state, slot))} />
-          ))}
-        </div>
-        <button className="web-quiet" onClick={signOut}
-          disabled={!!checkout.pending || checkout.busy || offlineSales.offline || offlineSales.queue.length > 0}>Cerrar sesión</button>
-      </header>
-      <OfflineNotice {...offlineSales} onRetry={offlineSales.retryRejected} />
-      {authError && <p className="web-error" role="alert">{authError}</p>}
-      <div className="web-cashier">
-        <div className="web-sale">
-          <Catalog key={`${sales.active.id}:${realCatalog}`} {...catalog} products={searchProducts} realCatalog={realCatalog}
-            disabled={locked || sales.error} readerActive={visible && !checkoutDialogOpen && !historyOpen && !cashOpen}
-            onAdd={add} onAddScale={addScale} onAddVariable={addVariable} onRestoreQuantity={setQuantity} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} />
-          <SaleTicket sale={sales.active} lines={lines} quantityFocus={quantityFocus} disabled={locked || sales.error} storageError={sales.error}
-            update={setQuantity}
-            remove={(id) => { setQuantityFocus(null); editTicket(rows.filter((row) => row.id !== id)); }} />
-        </div>
-        <section className="web-card cashier-totals" aria-labelledby="checkout-title">
-          <h2 id="checkout-title" ref={checkoutHeading} tabIndex={-1}>Total de la venta</h2>
+      <div className="cashier-main">
+        <header className="cashier-toolbar">
+          <h1>Caja</h1>
+          <div className="cashier-owner-row" role="group" aria-label="Cambiar dueño">
+            {cashierOwners.map(({ slot, name }) => (
+              <OwnerSwitch key={slot} owner={name} count={openDrafts.filter((draft) => draft.ownerSlot === slot).length}
+                selected={ownerSlot === slot} disabled={sales.error}
+                onClick={() => switchSale((state) => switchSaleOwner(state, slot))} />
+            ))}
+          </div>
+          <button className="web-quiet" onClick={signOut}
+            disabled={!!checkout.pending || checkout.busy || offlineSales.offline || offlineSales.queue.length > 0}>Cerrar sesión</button>
+        </header>
+        <OfflineNotice {...offlineSales} onRetry={offlineSales.retryRejected} />
+        {authError && <p className="web-error" role="alert">{authError}</p>}
+        <Catalog key={`${sales.active.id}:${realCatalog}`} {...catalog} products={searchProducts} realCatalog={realCatalog}
+          disabled={locked || sales.error} readerActive={visible && !checkoutDialogOpen && !historyOpen && !cashOpen}
+          onAdd={add} onAddScale={addScale} onAddVariable={addVariable} onRestoreQuantity={setQuantity} draftId={sales.active.id} onRefresh={refresh} searchRef={searchRef} />
+        <footer className="cashier-bottom">
+          <OpenSales drafts={openDrafts} activeId={sales.active.id} totalFor={draftTotal} pendingId={pendingId} disabled={sales.error}
+            headingRef={openSalesHeading} onDiscard={discardDraft}
+            onResume={(id) => id === sales.active.id ? focusSearch(searchRef) : switchSale((state) => resumeSale(state, id))} />
+          <div className="cashier-links">
+            <button type="button" onClick={() => setHistoryOpen(true)}>Historial de ventas</button>
+            <button type="button" onClick={() => setCashOpen(true)}>Cierre de caja</button>
+            <button type="button" onClick={() => refresh({ background: catalogLoaded.current })}
+              disabled={catalog.loading || catalog.updating}>Actualizar catálogo</button>
+          </div>
+        </footer>
+      </div>
+      <aside className="cashier-sign" aria-label="Venta y cobro">
+        <SaleTicket sale={sales.active} lines={lines} quantityFocus={quantityFocus} disabled={locked || sales.error} storageError={sales.error}
+          update={setQuantity}
+          remove={(id) => { setQuantityFocus(null); editTicket(rows.filter((row) => row.id !== id)); }} />
+        <section className="cashier-totals" aria-labelledby="checkout-title">
           {(checkout.storageError || offlineSales.error) && <p className="web-error" role="alert">
             No se puede recuperar el estado de Caja en este navegador. Verificá la sesión antes de cobrar.
           </p>}
@@ -465,36 +483,29 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
               {checkout.busy ? "Confirmando…" : "Reintentar confirmación"}
             </button>
           </div>}
+          <div className="cashier-total-heading">
+            <h2 id="checkout-title" ref={checkoutHeading} tabIndex={-1}>Total<span className="web-visually-hidden"> de la venta</span></h2>
+            {savings > 0 && <p className="cashier-savings">Ahorró {formatMoney(savings)}</p>}
+          </div>
           {!locked && (
             <div className="web-checkout">
-              {heavyLines.length > 0 && <HeavyWarning lines={heavyLines} onUse={setQuantity} />}
-              {shortages.length > 0 && <StockWarning shortages={shortages} />}
               {totalError && <p className="web-error" role="alert">{totalError}</p>}
               <div className="cashier-charge-actions">
                 <div className="web-sale-total">
                   <span className="cashier-compact-total-label" aria-hidden="true">Total</span>
-                  <strong aria-labelledby="checkout-title">{rows.length && subtotal == null ? "—" : formatMoney(subtotal ?? 0)}</strong>
+                  <strong aria-labelledby="checkout-title">{rows.length && subtotal == null ? "—" : <TotalAmount cents={subtotal ?? 0} />}</strong>
                 </div>
-                <button className="web-primary cashier-charge-button" ref={payButton} type="button" aria-keyshortcuts="F4"
-                  disabled={!ready} onClick={requestPayment}><CashRegister size={27} weight="fill" aria-hidden="true" /><kbd>F4</kbd> Cobrar</button>
+                <button className="cashier-charge-button" ref={payButton} type="button" aria-keyshortcuts="F4"
+                  disabled={!ready} onClick={requestPayment}><kbd>F4</kbd> Cobrar</button>
               </div>
             </div>
           )}
-          <button className="web-quiet web-park-sale" type="button" onClick={saveAndStart} aria-keyshortcuts="F2"
-            disabled={sales.error}>
-            <Clock size={20} aria-hidden="true" /><kbd>F2</kbd> Guardar y abrir otra venta
-          </button>
+          <button className="web-park-sale" type="button" onClick={saveAndStart} aria-keyshortcuts="F2"
+            disabled={sales.error}>F2 · Guardar y abrir otra venta</button>
+          {!locked && heavyLines.length > 0 && <HeavyWarning lines={heavyLines} onUse={setQuantity} />}
+          {!locked && shortages.length > 0 && <StockWarning shortages={shortages} />}
         </section>
-      </div>
-      <OpenSales drafts={openDrafts} activeId={sales.active.id} totalFor={draftTotal} pendingId={pendingId} disabled={sales.error}
-        headingRef={openSalesHeading} onDiscard={discardDraft}
-        onResume={(id) => id === sales.active.id ? searchRef.current?.focus() : switchSale((state) => resumeSale(state, id))} />
-      <footer className="cashier-status">
-        <button type="button" className="web-quiet" onClick={() => setHistoryOpen(true)}>Historial de ventas</button>
-        <button type="button" className="web-quiet" onClick={() => setCashOpen(true)}>Cierre de caja</button>
-        <button type="button" className="web-remove" onClick={() => refresh({ background: catalogLoaded.current })}
-          disabled={catalog.loading || catalog.updating}>Actualizar catálogo</button>
-      </footer>
+      </aside>
       {paymentOpen && <div className="web-payment-layer">
         <PaymentModal compact subtotalInCents={subtotal} onClose={closePayment} onComplete={confirmPayment}
           draftState={paymentDraft} onDraftChange={setPaymentDraft} />
@@ -505,7 +516,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
           onSimulateInvoice={!realCatalog && simulateFiscalSale ? (fiscalType) => submitPayment({ fiscalType }) : undefined} />
       </div>}
     </div>
-    {homeVisible && <Home client={client} drafts={openDrafts} activeId={sales.active.id}
+    {homeVisible && <Home client={client} drafts={openDrafts} activeId={sales.active.id} totalFor={draftTotal}
       salesError={sales.error} checkoutPending={!!checkout.pending} canManage={canManage}
       onResume={resumeFromHome} onOpenCashier={openCashier} onOpenHistory={() => setHistoryOpen(true)}
       onOpenStock={onOpenStock} />}
@@ -514,7 +525,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
     {historyOpen && <SaleHistory client={client} realCatalog={realCatalog} ownerSlot={ownerSlot} onReturned={refresh} onClose={() => setHistoryOpen(false)} />}
     {ticketToPrint && <ReceiptPrintDialog client={client} receipt={ticketToPrint} onClose={() => {
       setTicketToPrint(null);
-      searchRef.current?.focus();
+      focusSearch(searchRef);
     }} />}
     </>
   );

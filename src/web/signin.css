@@ -1,0 +1,75 @@
+/* Ingreso «Góndola»: logo original grande sobre crema y el ingreso como una etiqueta de góndola
+   con franja dorada donde vive el botón bordó. */
+.web-signin-page {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(1rem, 3vh, 1.75rem);
+  min-height: 100dvh;
+  padding: clamp(1rem, 4vh, 2.5rem) 1rem;
+  background: var(--canvas);
+}
+.web-signin-brand { display: grid; place-items: center; }
+.web-signin-brand .web-signin-logo { width: clamp(8rem, 26vh, 11.5rem); }
+.web-signin-main { display: grid; justify-items: center; width: min(100%, 25rem); }
+
+.web-signin { width: 100%; }
+.web-signin form {
+  display: grid;
+  overflow: hidden;
+  border: 1.5px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  box-shadow: 0 .25rem 0 var(--line);
+}
+.web-signin-fields { display: grid; gap: 1rem; padding: clamp(1.125rem, 3vh, 1.5rem) 1.5rem 1.25rem; }
+.web-signin h1 { font-size: clamp(1.625rem, 4vh, 2rem); }
+.web-signin label { font-size: .9375rem; }
+.web-signin input:not([type="checkbox"]) { min-height: 3rem; font-size: 1rem; }
+.web-signin .web-error { margin: 0; }
+.web-signin-strip { padding: .875rem 1.5rem 1rem; background: var(--gold); }
+.web-signin-strip .web-primary {
+  width: 100%;
+  min-height: 3.5rem;
+  border-radius: .875rem;
+  font-size: 1.1875rem;
+  font-weight: 900;
+  letter-spacing: -.015em;
+}
+.web-signin-strip .web-primary:focus-visible { outline-color: var(--rail); }
+
+/* Avisos generales: comprobando sesión, abriendo Caja, Caja en otra pestaña. */
+.web-notice {
+  width: fit-content;
+  max-width: min(100% - 2rem, 34rem);
+  margin: 2rem auto;
+  padding: .625rem 1.125rem;
+  border: 1.5px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  background: var(--paper);
+  font-size: .9375rem;
+  font-weight: 600;
+  text-align: center;
+}
+.web-signin-main .web-notice { margin: 0; }
+.web-notice.web-error { margin: 2rem auto; color: var(--danger); border-radius: var(--radius); font-size: .9375rem; }
+.web-notice-taken {
+  display: grid;
+  gap: 1rem;
+  justify-items: center;
+  padding: 1.5rem;
+  border-radius: var(--radius);
+  color: var(--ink);
+}
+.web-notice-taken p { font-size: clamp(1.25rem, 2.4vw, 1.625rem); font-weight: 900; letter-spacing: -.025em; }
+.web-notice-taken .web-primary { min-height: 3.25rem; padding-inline: 1.5rem; border-radius: .875rem; font-size: 1.0625rem; font-weight: 900; }
+
+@media (max-height: 34rem) {
+  .web-signin-page { gap: .75rem; padding-block: .75rem; }
+  .web-signin-brand .web-signin-logo { width: 6.5rem; }
+  .web-signin-fields { gap: .625rem; padding-block: .875rem .75rem; }
+  .web-signin input:not([type="checkbox"]) { min-height: 2.75rem; }
+  .web-signin-strip { padding-block: .625rem .75rem; }
+  .web-signin-strip .web-primary { min-height: 3rem; }
+}
