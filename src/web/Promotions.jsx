@@ -8,6 +8,7 @@ import {
 } from "./promotionModel.js";
 import { getPromotions, getRealProducts, savePromotion } from "./supabase.js";
 import { serverRejected } from "./usePendingOperation.js";
+import "./promotions.css";
 
 const messages = {
   42501: "Hace falta permiso de gestión para cambiar promociones.",
@@ -26,6 +27,21 @@ function validity(promotion) {
   if (promotion.weekdays?.length) parts.push(promotion.weekdays.map((day) => weekdayNames[day - 1]).join(", "));
   return parts.join(" · ");
 }
+
+// Quantities are in kg only when every chosen product is sold by weight.
+const quantityUnit = (products) => products.length && products.every((product) => product.unit_type === "kg") ? "kg" : "u.";
+
+// The big figure of the shelf sign: "−10 %", "3x2", "2ª al 50 %" or the special price.
+function offerFigure(promotion, products) {
+  if (promotion.kind === "quantity_price") {
+    return { figure: formatMoney(promotion.special_price_cents), note: `desde ${formatQuantity(promotion.min_quantity_milli)} ${quantityUnit(products)}` };
+  }
+  const summary = promotionSummary(promotion, formatMoney, formatQuantity);
+  return { figure: promotion.kind === "percent" ? `−${summary.replace(/ de descuento$/, "")}` : summary, note: "" };
+}
+
+const kindGlyphs = { percent: "−%", bundle: "3x2", quantity_price: "$" };
+const statusClass = { Activa: "is-on", Programada: "is-soon", Pausada: "is-off", Vencida: "is-off" };
 
 function ProductPicker({ client, chosen, onAdd }) {
   const [query, setQuery] = useState("");
@@ -77,6 +93,14 @@ function PromotionEditor({ client, promotion, categories, onClose, onSaved }) {
   } catch {
     // The name is suggested once the promotion is complete.
   }
+  const unit = quantityUnit(draft.products);
+  let preview = null;
+  try {
+    // The sign shows the offer as soon as its figures are valid, before choosing what it applies to.
+    preview = offerFigure(promotionPayload({ ...draft, name: "", categories: ["·"] }, { formatMoney, formatQuantity }), draft.products);
+  } catch {
+    // Incomplete figures: the sign shows only the kind.
+  }
 
   async function submit(event) {
     event.preventDefault();
@@ -100,16 +124,18 @@ function PromotionEditor({ client, promotion, categories, onClose, onSaved }) {
     }
   }
 
-  const unit = draft.products.length && draft.products.every((product) => product.unit_type === "kg") ? "kg" : "u.";
   return (
-    <section className="web-card" aria-labelledby={headingId}>
-      <h2 id={headingId}>{promotion ? promotion.name : "Nueva promoción"}</h2>
+    <section className="web-card promotion-editor" aria-labelledby={headingId}>
+      <header className="promotion-editor-sign">
+        <h2 id={headingId}>{promotion ? promotion.name : "Nueva promoción"}</h2>
+        <p aria-hidden="true"><strong>{preview?.figure ?? kindGlyphs[draft.kind]}</strong>{preview?.note && <small>{preview.note}</small>}</p>
+      </header>
       <form className="web-manage-form promotion-form" onSubmit={submit} onKeyDown={focusNextFieldOnEnter}>
         <fieldset className="promotion-fields" disabled={busy}>
-          <div className="cash-choice" role="radiogroup" aria-label="Tipo">
-            <span>Tipo</span>
-            {Object.entries(promotionKinds).map(([kind, label]) => <label key={kind} className="web-check">
-              <input type="radio" name="promotion-kind" checked={draft.kind === kind} onChange={() => change({ kind })} />{label}
+          <div className="promotion-kinds" role="radiogroup" aria-label="Tipo">
+            {Object.entries(promotionKinds).map(([kind, label]) => <label key={kind} className="promotion-kind">
+              <input type="radio" name="promotion-kind" checked={draft.kind === kind} onChange={() => change({ kind })} />
+              <b aria-hidden="true">{kindGlyphs[kind]}</b>{label}
             </label>)}
           </div>
           {draft.kind === "percent" && <div className="promotion-figures">
@@ -120,7 +146,7 @@ function PromotionEditor({ client, promotion, categories, onClose, onSaved }) {
             <label>Descuento en la última (%)<input inputMode="decimal" value={draft.groupPercent}
               onChange={(event) => change({ groupPercent: event.target.value })} /></label>
             <div className="promotion-presets" role="group" aria-label="Atajos">
-              {bundlePresets.map(([label, size, percent]) => <button key={label} type="button" className="web-quiet"
+              {bundlePresets.map(([label, size, percent]) => <button key={label} type="button" className="promotion-chip"
                 aria-pressed={draft.groupSize === String(size) && draft.groupPercent === percent}
                 onClick={() => change({ groupSize: String(size), groupPercent: percent })}>{label}</button>)}
             </div>
@@ -169,7 +195,7 @@ function PromotionEditor({ client, promotion, categories, onClose, onSaved }) {
         {error && <p className="web-error" role="alert">{error}</p>}
         <div className="web-manage-actions">
           <button type="button" className="web-quiet" onClick={onClose} disabled={busy}>Cancelar</button>
-          <button className="web-primary" disabled={busy}>{busy ? "Guardando…" : "Guardar promoción"}</button>
+          <button className="web-primary promotion-save" disabled={busy}>{busy ? "Guardando…" : "Guardar promoción"}</button>
         </div>
       </form>
     </section>
@@ -201,26 +227,31 @@ export function Promotions({ client, visible }) {
   return (
     <>
       <div className="web-page-heading"><h1>Promociones</h1>
-        <button type="button" className="web-primary" disabled={!!editor} onClick={() => setEditor({ promotion: null })}>Nueva promoción</button>
+        <button type="button" className="web-primary promotion-new" disabled={!!editor} onClick={() => setEditor({ promotion: null })}>Nueva promoción</button>
       </div>
       <div className="web-manage product-layout" data-editing={Boolean(editor)}>
-        <section className="web-card product-catalog" aria-label="Promociones">
+        <section className="product-catalog promotion-board" aria-label="Promociones">
           {error ? <p className="web-error" role="alert">{error}</p>
             : !list ? <p className="web-muted" role="status">Cargando…</p>
             : !list.length ? <p className="web-muted">Todavía no hay promociones.</p>
-            : <ul className="web-products">
+            : <ul className="promotion-signs">
               {list.map((promotion) => {
                 const status = promotionStatus(promotion);
                 const target = [...promotion.categories, ...promotion.products.map((product) => product.name)];
+                const { figure, note } = offerFigure(promotion, promotion.products);
                 return <li key={promotion.id}>
-                  <button type="button" disabled={!!editor} aria-current={editor?.promotion?.id === promotion.id ? "true" : undefined}
-                    onClick={() => setEditor({ promotion })}>
-                    <span><strong>{promotion.name}</strong>
-                      <small>{[promotionSummary(promotion, formatMoney, formatQuantity), target.join(", "), validity(promotion)]
-                        .filter(Boolean).join(" · ")}</small></span>
-                    <span className="web-supplier-total">
-                      <span className={status === "Activa" ? "promotion-status promotion-on" : "promotion-status"}>{status}</span>
-                      {promotion.sold_lines > 0 && <small>{promotion.sold_lines} {promotion.sold_lines === 1 ? "venta" : "ventas"} · −{formatMoney(promotion.discount_cents)}</small>}
+                  <button type="button" className={`promotion-sign ${statusClass[status]}`} disabled={!!editor}
+                    aria-current={editor?.promotion?.id === promotion.id ? "true" : undefined} onClick={() => setEditor({ promotion })}>
+                    <span className="promotion-sign-offer"><strong>{figure}</strong>{note && <small>{note}</small>}</span>
+                    <span className="promotion-sign-body">
+                      <strong className="promotion-sign-name">{promotion.name}</strong>
+                      <span className="promotion-sign-target">{target.join(", ")}</span>
+                      <span className="promotion-sign-meta">
+                        <span className={`promotion-status ${statusClass[status]}`}>{status}</span>
+                        <span>{validity(promotion) || "Todos los días"}</span>
+                      </span>
+                      {promotion.sold_lines > 0 && <small className="promotion-sign-sold">
+                        {promotion.sold_lines} {promotion.sold_lines === 1 ? "venta" : "ventas"} · −{formatMoney(promotion.discount_cents)}</small>}
                     </span>
                   </button>
                 </li>;
