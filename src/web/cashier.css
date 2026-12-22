@@ -193,11 +193,8 @@
   background: var(--accent);
 }
 .cashier-sign :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
-.cashier-sign-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem .75rem; }
-.cashier-sign-header h2 { font-size: 1.125rem; font-weight: 800; }
-.cashier-sign-header h2 strong { margin-inline-start: .375rem; color: var(--gold); }
-.cashier-sign-header span { display: flex; align-items: center; gap: .375rem; color: var(--sign-muted); font-size: .875rem; }
-.cashier-sign-header svg { flex: none; color: var(--gold); }
+.cashier-sign > h2 { font-size: 1.125rem; font-weight: 800; }
+.cashier-sign > h2 strong { margin-inline-start: .375rem; color: var(--gold); }
 .cashier-detail { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .cashier-detail h3 { margin: 0; padding-bottom: .5rem; border-bottom: 1px solid var(--sign-line); color: var(--sign-muted); font-size: .875rem; font-weight: 600; }
 .cashier-detail > p { margin: auto; color: var(--sign-muted); font-size: .875rem; }
@@ -241,7 +238,7 @@
 .cashier-total { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: .375rem .75rem; min-width: 0; }
 .cashier-total h2 { color: var(--sign-muted); font-size: 1rem; font-weight: 600; }
 .cashier-total p { grid-area: 1 / 2; color: var(--gold); font-size: .9375rem; font-weight: 700; }
-.cashier-total strong { grid-column: 1 / -1; font-size: 3rem; font-weight: 900; letter-spacing: -.045em; line-height: 1; white-space: nowrap; }
+.cashier-total strong { grid-column: 1 / -1; font-size: 3rem; font-weight: 900; letter-spacing: -.02em; line-height: 1; white-space: nowrap; }
 .cashier-total strong small { font-size: .5em; letter-spacing: -.02em; }
 .cashier-charge button, .cashier-park {
   display: flex;

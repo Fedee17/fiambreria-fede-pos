@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle } from "@phosphor-icons/react";
 import { OwnerSwitch } from "../OwnerSwitch.jsx";
 import { cashierOwners } from "../data/cashierOwners.js";
 import { Catalog, focusSearch } from "./Catalog.jsx";
@@ -455,10 +454,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
         </footer>
       </div>
       <aside className="cashier-sign" aria-label="Venta y cobro">
-        <header className="cashier-sign-header">
-          <h2>Venta <strong>{saleNumber(sales.active)}</strong></h2>
-          {!sales.error && <span><CheckCircle size={16} weight="fill" aria-hidden="true" /> Guardado</span>}
-        </header>
+        <h2>Venta <strong>{saleNumber(sales.active)}</strong></h2>
         <SaleDetail lines={lines} />
         <section className="cashier-totals" aria-label="Cobro" ref={checkoutSection} tabIndex={-1}>
           {(checkout.storageError || offlineSales.error) && <p className="web-error" role="alert">
