@@ -3,12 +3,12 @@ import { ownerName } from "../data/cashierOwners.js";
 import { formatMoney } from "./checkoutModel.js";
 import { saleNumber, saleTime } from "./openSales.js";
 
-// The open sales in a row at the foot of Caja; the current one in gold.
+// The open sales in a row at the foot of Caja; the current one in ink.
 export function OpenSales({ drafts, activeId, totalFor, onResume, onDiscard, pendingId, disabled, headingRef }) {
   return (
     <section className="cashier-open-sales" aria-labelledby="open-sales-title">
-      <h2 id="open-sales-title" ref={headingRef} tabIndex={-1} aria-keyshortcuts="F3">Ventas abiertas</h2>
-      {drafts.length ? <ul className="cashier-sale-list">
+      <h2 id="open-sales-title" ref={headingRef} tabIndex={-1} aria-keyshortcuts="F3">Abiertas</h2>
+      {drafts.length ? <ul className="cashier-sale-pills">
         {drafts.map((draft) => {
           const current = draft.id === activeId;
           const total = totalFor(draft);
@@ -26,7 +26,7 @@ export function OpenSales({ drafts, activeId, totalFor, onResume, onDiscard, pen
             </li>
           );
         })}
-      </ul> : <p>Ninguna</p>}
+      </ul> : <p>Sin ventas abiertas</p>}
     </section>
   );
 }

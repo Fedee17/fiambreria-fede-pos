@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Barcode } from "@phosphor-icons/react";
 import { exactScanProduct, formatMoney, formatQuantity, inferScaleQuantity, matchProducts, parseVariableAmount, scanProduct } from "./checkoutModel.js";
 import { readScaleLabel, scaleProduct } from "./scaleLabel.js";
 import { TicketInputForm } from "./TicketInputForm.jsx";
@@ -204,6 +205,7 @@ export function Catalog({ products, loading, updating, error, updateError, disab
     }}>
       <div className="cashier-search-control">
         <form className="cashier-scan-form" onSubmit={submit}>
+          <Barcode size={34} aria-hidden="true" />
           <input ref={searchRef} type="search" role="combobox" aria-autocomplete="list" aria-expanded={expanded}
             aria-label="Nombre o código de barras"
             aria-controls={expanded ? "cashier-search-results" : undefined}

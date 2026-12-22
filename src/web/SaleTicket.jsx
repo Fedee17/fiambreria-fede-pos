@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef } from "react";
 import { Minus, Plus, Trash } from "@phosphor-icons/react";
 import { formatMoney, formatQuantity, stepTicketQuantity } from "./checkoutModel.js";
-import { saleNumber } from "./openSales.js";
 
 function TicketQuantity({ line, update, remove, focus, onDone, disabled }) {
   const { id, name, unitType, quantity, item, error } = line;
@@ -32,8 +31,8 @@ function TicketQuantity({ line, update, remove, focus, onDone, disabled }) {
   );
 }
 
-// The ticket: one row per line, with whatever needs attention under its name.
-export function SaleTicket({ sale, lines, update, remove, quantityFocus, onQuantityDone, onPark, disabled, storageError }) {
+// The detail of the sale: one row per line, with whatever needs attention under its name.
+export function SaleTicket({ sale, lines, update, remove, quantityFocus, onQuantityDone, disabled, storageError }) {
   const list = useRef(null);
   const shown = useRef({ sale: sale.id, count: lines.length });
 
@@ -48,9 +47,8 @@ export function SaleTicket({ sale, lines, update, remove, quantityFocus, onQuant
   return (
     <section className="cashier-ticket" aria-labelledby="ticket-title">
       <header className="cashier-ticket-header">
-        <h2 id="ticket-title">Venta {saleNumber(sale)}</h2>
-        {lines.length > 0 && <button className="cashier-link" type="button" onClick={onPark} aria-keyshortcuts="F2"
-          disabled={storageError}>Guardar y abrir otra venta <kbd>F2</kbd></button>}
+        <h2 id="ticket-title">Detalle de la venta</h2>
+        {lines.length > 0 && <span>{lines.length === 1 ? "1 producto" : `${lines.length} productos`}</span>}
       </header>
       {storageError && <p className="web-error" role="alert">No se pueden guardar ventas abiertas en esta pestaña.</p>}
       {lines.length ? (
