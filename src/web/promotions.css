@@ -1,96 +1,71 @@
-/* Promociones: cada promoción es un cartel de oferta de góndola. */
-.web-primary.promotion-new, .web-primary.promotion-save { min-height: 3rem; border-radius: 1rem; padding-inline: 1.25rem; font-weight: 900; letter-spacing: -.01em; }
-
-.promotion-board { min-width: 0; }
-.promotion-signs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: .875rem; margin: 0; padding: 0; list-style: none; }
-.promotion-signs li { display: grid; min-width: 0; }
-
-.promotion-sign {
+/* Promociones: una fila por oferta; el formulario se abre al lado. */
+.promotion-board { min-width: 0; container: promotion-board / inline-size; }
+.promotion-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.promotion-row { display: grid; grid-template-columns: minmax(0, 1fr) 5.5rem; align-items: center; border-bottom: 1px solid var(--line); }
+.promotion-open {
   display: grid;
-  grid-template-rows: auto 1fr;
-  width: 100%;
-  padding: 0;
-  overflow: hidden;
-  border: 1.5px solid var(--line);
-  border-radius: 1.125rem;
-  background: var(--paper);
+  grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) minmax(0, 13rem) minmax(0, 11rem);
+  column-gap: 1rem;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .25rem .75rem;
+  border: 0;
+  background: transparent;
+  font-size: .9375rem;
   text-align: left;
+  overflow-wrap: anywhere;
 }
-.promotion-sign:hover:not(:disabled) { border-color: var(--accent); }
-.promotion-board .promotion-sign[aria-current="true"] { padding: 0; border: 1.5px solid var(--gold); background: var(--paper); box-shadow: 0 0 0 3px var(--gold); opacity: 1; }
-.promotion-sign-offer {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: .125rem .625rem;
-  padding: .625rem 1rem .5rem;
-  background: var(--accent);
-  color: var(--on-accent);
-}
-.promotion-sign-offer strong { color: var(--gold); font-size: 2.25rem; font-weight: 900; line-height: 1.05; letter-spacing: -.045em; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
-.promotion-sign-offer small { font-size: .875rem; font-weight: 700; }
-.promotion-sign.is-off .promotion-sign-offer { background: var(--muted); }
-.promotion-sign.is-off .promotion-sign-offer strong { color: var(--gold-soft); }
-.promotion-sign-body { display: grid; align-content: start; gap: .375rem; padding: .75rem 1rem .875rem; min-width: 0; overflow-wrap: anywhere; }
-.promotion-sign-name { font-size: 1.0625rem; font-weight: 800; letter-spacing: -.015em; line-height: 1.25; }
-.promotion-sign-target { color: var(--muted); font-size: .875rem; line-height: 1.35; }
-.promotion-sign-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem .625rem; margin-top: .25rem; font-size: .8125rem; font-weight: 600; }
-.promotion-sign-sold { color: var(--muted); font-variant-numeric: tabular-nums; }
+.promotion-open:hover:not(:disabled), .promotion-toggle:hover:not(:disabled) { background: var(--paper); }
+.promotion-open:focus-visible, .promotion-toggle:focus-visible { outline-offset: -3px; }
+.promotion-board .promotion-open[aria-current="true"] { padding-inline-start: .75rem; border: 0; background: var(--gold-soft); }
+.promotion-open strong { font-weight: 700; }
+.promotion-open b { font-weight: 600; }
+.promotion-when, .promotion-sold { color: var(--muted); font-size: .875rem; }
+.promotion-when b { color: var(--ink); }
+.promotion-row[data-off="true"] .promotion-open > :not(.promotion-when) { color: var(--muted); }
+.promotion-row > .web-error { grid-column: 1 / -1; margin: 0; padding: 0 .75rem .5rem; }
+.promotion-toggle, .promotion-more { border: 0; border-radius: .625rem; background: transparent; font-size: .875rem; font-weight: 600; text-decoration: underline; text-underline-offset: .2em; }
+.promotion-toggle { min-height: 2.75rem; padding-inline: .5rem; }
+.promotion-more { justify-self: start; padding-inline: 0; }
 
-.promotion-status { display: inline-block; padding: .1875rem .625rem; border-radius: 999px; font-size: .75rem; font-weight: 800; background: var(--canvas); color: var(--muted); border: 1px solid var(--line); }
-.promotion-status.is-on { background: var(--success-paper); color: var(--success-ink); border-color: var(--success-line); }
-.promotion-status.is-soon { background: var(--gold-soft); color: var(--rail); border-color: var(--gold); }
-
-/* Editor: el cartel de arriba muestra la oferta mientras se carga. */
-.web-card.promotion-editor { padding: 0; overflow: hidden; }
-.promotion-editor-sign { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .25rem 1rem; padding: .875rem clamp(.875rem, 2.2vw, 1.5rem); background: var(--accent); color: var(--on-accent); }
-.promotion-editor-sign h2 { min-width: 0; font-size: 1.25rem; font-weight: 900; letter-spacing: -.03em; overflow-wrap: anywhere; }
-.promotion-editor-sign p { display: flex; align-items: baseline; gap: .5rem; }
-.promotion-editor-sign strong { color: var(--gold); font-size: 2rem; font-weight: 900; line-height: 1; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
-.promotion-editor-sign small { font-weight: 700; }
-.promotion-editor .promotion-form { margin: 0; padding: clamp(.875rem, 2.2vw, 1.5rem); }
-
-.promotion-fields { display: grid; gap: 1.125rem; border: 0; margin: 0; padding: 0; min-width: 0; }
-.promotion-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .625rem; }
-.promotion-kind {
-  position: relative;
-  display: grid;
-  justify-items: start;
-  align-content: start;
-  gap: .25rem;
-  min-height: 5.5rem;
-  padding: .75rem .875rem;
-  border: 1.5px solid var(--line);
-  border-radius: 1.125rem;
-  background: var(--paper);
-  font-size: .875rem;
-  font-weight: 700;
-  line-height: 1.25;
-  cursor: pointer;
-}
-.promotion-kind input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
-.promotion-kind b { color: var(--accent); font-size: 1.75rem; font-weight: 900; line-height: 1; letter-spacing: -.04em; }
-.promotion-kind:hover { border-color: var(--accent); }
-.promotion-kind:has(:checked) { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.promotion-kind:has(:checked) b { color: var(--gold); }
-.promotion-kind:has(:focus-visible) { outline: 3px solid var(--gold); outline-offset: 3px; }
+.promotion-form { margin-top: .75rem; }
+/* Guardar queda a la vista aunque se abran las fechas. */
+.promotion-form .web-manage-actions .web-error { flex: 1 1 12rem; align-self: center; margin: 0; }
+.promotion-form .web-manage-actions { position: sticky; bottom: 0; padding-block: .5rem; background: var(--paper); }
+.promotion-fields { display: grid; gap: .875rem; border: 0; margin: 0; padding: 0; min-width: 0; }
+.promotion-kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--field-border); border-radius: .625rem; }
+.promotion-kind { position: relative; display: grid; place-items: center; min-height: 2.75rem; padding: .25rem .5rem; border-radius: .5625rem; font-size: .875rem; font-weight: 600; text-align: center; cursor: pointer; }
+.promotion-kind input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; margin: 0; opacity: 0; cursor: pointer; }
+.promotion-kind:has(:checked), .promotion-chip[aria-pressed="true"] { background: var(--gold); color: var(--rail); }
+.promotion-kind:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
 
 .promotion-figures { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; align-items: end; }
-.promotion-presets { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: .5rem; }
-.promotion-presets .promotion-chip { min-height: 2.75rem; padding-inline: 1rem; font-size: 1rem; font-weight: 900; letter-spacing: -.02em; }
-.promotion-target { display: grid; gap: .5rem; }
-.promotion-label { font-size: .875rem; font-weight: 600; }
-.promotion-chips { display: flex; flex-wrap: wrap; gap: .375rem; }
-.promotion-chip { min-height: 2.25rem; padding: .25rem .875rem; border: 1.5px solid var(--line); border-radius: 999px; background: var(--paper); font-size: .875rem; font-weight: 700; }
+.promotion-chips, .promotion-days, .promotion-chosen { display: flex; flex-wrap: wrap; align-items: center; gap: .375rem; }
+.promotion-chips { grid-column: 1 / -1; }
+.promotion-days > span { margin-right: .375rem; font-size: .875rem; font-weight: 600; }
+.promotion-chip { min-height: 2.75rem; padding: .25rem .75rem; border: 1px solid var(--field-border); border-radius: .625rem; background: var(--paper); font-size: .875rem; font-weight: 600; }
 .promotion-chip:hover:not(:disabled) { border-color: var(--accent); }
-.promotion-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
-.promotion-chosen { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: .375rem; }
-.promotion-chosen li { display: inline-flex; align-items: center; gap: .125rem; padding: .125rem .25rem .125rem .75rem; border-radius: 999px; background: var(--gold-soft); color: var(--rail); font-size: .875rem; font-weight: 700; }
-.promotion-chosen .web-remove { min-height: 2rem; color: var(--rail); }
-.promotion-active { align-self: end; }
 
-@media (max-width: 640px) {
-  .promotion-figures { grid-template-columns: 1fr; }
-  .promotion-kinds { grid-template-columns: 1fr; }
-  .promotion-kind { grid-template-columns: 3.25rem minmax(0, 1fr); align-items: center; min-height: 3.5rem; }
+.promotion-picker { position: relative; }
+.promotion-options { position: absolute; z-index: 2; inset: 100% 0 auto; max-height: 15rem; margin: .25rem 0 0; padding: 0; overflow: auto; list-style: none; border: 1px solid var(--field-border); border-radius: .625rem; background: var(--paper); }
+.promotion-options li + li { border-top: 1px solid var(--line); }
+.promotion-options button { display: flex; justify-content: space-between; align-items: center; gap: .75rem; width: 100%; padding: .25rem .75rem; border: 0; background: transparent; font-size: .9375rem; text-align: left; overflow-wrap: anywhere; }
+.promotion-options button:hover { background: var(--accent-soft); }
+.promotion-options button:focus-visible { outline-offset: -3px; }
+.promotion-options span + span { flex: none; }
+.promotion-options small, .promotion-chosen small { color: var(--muted); }
+.promotion-options span > small { margin-left: .5rem; }
+.promotion-chosen { margin: 0; padding: 0; list-style: none; }
+.promotion-chosen li { display: inline-flex; align-items: center; padding-left: .75rem; border: 1px solid var(--line); border-radius: .625rem; font-size: .875rem; font-weight: 600; }
+.promotion-chosen .web-remove { min-width: 2.75rem; }
+
+/* Al lado del formulario, o en una pantalla angosta: la oferta y sobre qué, y debajo cuándo rige. */
+@container promotion-board (max-width: 48rem) {
+  .promotion-open { grid-template-columns: minmax(0, 8rem) minmax(0, 1fr); padding-block: .5rem; }
+  .promotion-when { grid-column: 2; }
+  .promotion-sold { display: none; }
+}
+@container promotion-board (max-width: 30rem) {
+  .promotion-open { grid-template-columns: minmax(0, 1fr); }
+  .promotion-when { grid-column: 1; }
 }
