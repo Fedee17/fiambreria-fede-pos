@@ -336,7 +336,8 @@ export function RealReceipts({ client, userId, visible }) {
   }
 
   const figures = lines.map(lineFigures);
-  const linesTotal = figures.reduce((sum, figure) => sum + (figure?.subtotalCents ?? 0), 0);
+  // What is owed to the supplier does not depend on the gain, which is the last field to be typed.
+  const linesTotal = lines.reduce((sum, line) => sum + (lineFigures({ ...line, gain: "0" })?.subtotalCents ?? 0), 0);
 
   const updateLine = (productId, field, value) => setLines((current) =>
     current.map((line) => line.product.id === productId ? { ...line, [field]: value } : line));
