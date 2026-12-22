@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { MagnifyingGlass } from "@phosphor-icons/react";
 import {
   catalogDraft, catalogPayload, changeProductDraft, gainCents, productCategoryOptions, productFields, receiptDateText,
   receiptQuantityText, roundUpToHundredPesos, scaledText, suggestedRealPrice, unusualChange,
@@ -8,6 +9,7 @@ import { parseCostMicros, parseMoneyCents } from "./numberInput.js";
 import { focusNextFieldOnEnter } from "./formNavigation.js";
 import { ShelfLabelDialog } from "./ShelfLabelDialog.jsx";
 import { getRealProductDetails, getRealProducts, saveRealProduct } from "./supabase.js";
+import "./products.css";
 
 const pageSize = 50;
 
@@ -214,88 +216,91 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
   }
 
   return (
-    <section className="web-card" aria-labelledby={headingId}>
+    <section className="products-editor" aria-labelledby={headingId}>
       <h2 id={headingId}>{baseline ? `Editar ${baseline.name}` : "Nuevo producto"}</h2>
-      <form className="web-manage-form" onSubmit={submit} onKeyDown={focusNextFieldOnEnter}>
-        <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
-          <legend>Principal</legend>
-          {fields(["name"])}
-          <label>Unidad de venta
-            <select value={draft.unit_type} onChange={(event) => change("unit_type", event.target.value)}>
-              {Object.entries(unitNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-            </select>
-          </label>
-          <label className="web-check product-active"><input type="checkbox" checked={draft.active}
+      <form className="products-form" onSubmit={submit} onKeyDown={focusNextFieldOnEnter}>
+        <fieldset className="products-block" disabled={busy || stale}>
+          <legend>Producto</legend>
+          <div className="products-name-row">
+            {fields(["name"])}
+            <label>Unidad de venta
+              <select value={draft.unit_type} onChange={(event) => change("unit_type", event.target.value)}>
+                {Object.entries(unitNames).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+              </select>
+            </label>
+          </div>
+          <div className="products-pair">{fields(["category", "barcode"])}</div>
+          <label className="products-active"><input type="checkbox" checked={draft.active}
             onChange={(event) => change("active", event.target.checked)} />Activo en Caja</label>
-          {!variable && <>
-          <label>Último costo de compra
-            <input inputMode="decimal" value={draft.last_purchase_cost_micros}
-              onChange={(event) => change("last_purchase_cost_micros", event.target.value)} />
-          </label>
-          {fields(["gain_basis_points"])}
-          <label>Proveedor habitual
-            <input list={suppliersId} maxLength={150} value={draft.usual_supplier} autoComplete="off"
-              placeholder="Elegí o escribí un proveedor" onChange={(event) => change("usual_supplier", event.target.value)} />
-            <datalist id={suppliersId}>{suppliers.map((name) => <option key={name} value={name} />)}</datalist>
-          </label>
-          {baseline && <div className="web-amount-preview">
-            <span>Último proveedor que lo entregó</span>
-            <output>{receipts == null ? (linkError ? "No se pudo consultar" : "Consultando…")
-              : receipts.length ? receipts[0].supplier : "Sin recepciones"}</output>
-            {receipts?.length > 0 && <small>{receiptDateText(receipts[0].received_on)}</small>}
-          </div>}
-          {fields(["price_cents"])}
-          <div className="web-amount-preview product-price-preview">
-            <span>Precio final en Caja</span>
-            <output>{price == null ? "—" : formatMoney(price)}</output>
-            {changingPrice && !linkedUnits && <small>{linkError
-              ? "No se pudo consultar si el precio actualiza otros artículos."
-              : "Consultando artículos vinculados…"}</small>}
-            {changingPrice && linkedUnits?.map(({ name, units_per_pack: quantity }) => {
-              const units = BigInt(quantity);
-              const unitPrice = ((price / 10000n + units - 1n) / units) * 10000n;
-              return <p key={name}>{name} quedará a <strong>{formatMoney(unitPrice)}</strong>.</p>;
-            })}
-          </div>
-          <div className="web-amount-preview">
-            <span>Ganancia en pesos</span>
-            <output>{gain == null ? "—" : formatMoney(gain)}</output>
-          </div>
-          {baseline && <div className="web-amount-preview">
-            <span>Costo promedio</span>
-            <output>{baseline?.average_cost_micros > 0 ? formatCostMicros(baseline.average_cost_micros) : "Sin compras registradas"}</output>
-          </div>}
-          </>}
         </fieldset>
-        <div className="product-sections">
-          <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
-            <legend>Código de barras y rubro</legend>
-            {fields(["barcode", "category"])}
-          </fieldset>
-          {!variable && <fieldset className="web-manage-fields product-fields" disabled={busy || stale}>
-            <legend>Inventario</legend>
+        {!variable && <fieldset className="products-block" disabled={busy || stale}>
+          <legend>Precio</legend>
+          <div className="products-pair">
+            <label>Último costo de compra
+              <input inputMode="decimal" value={draft.last_purchase_cost_micros}
+                onChange={(event) => change("last_purchase_cost_micros", event.target.value)} />
+            </label>
+            {fields(["gain_basis_points"])}
+          </div>
+          <div className="products-price-row">
+            {fields(["price_cents"])}
+            <div className="products-price-tag" data-alert={priceAlert ? "true" : undefined}>
+              <p><strong>{draft.name.trim() || "Nuevo producto"}</strong><span>Precio final en Caja</span></p>
+              <p className="products-price-strip"><output>{price == null ? "—" : formatMoney(price)}</output>
+                <small>{draft.unit_type === "kg" ? "/kg" : "u."}</small></p>
+            </div>
+          </div>
+          {changingPrice && !linkedUnits && <p className="products-linked">{linkError
+            ? "No se pudo consultar si el precio actualiza otros artículos."
+            : "Consultando artículos vinculados…"}</p>}
+          {changingPrice && linkedUnits?.map(({ name, units_per_pack: quantity }) => {
+            const units = BigInt(quantity);
+            const unitPrice = ((price / 10000n + units - 1n) / units) * 10000n;
+            return <p key={name} className="products-linked">{name} quedará a <strong>{formatMoney(unitPrice)}</strong>.</p>;
+          })}
+          <dl className="products-figures">
+            <div><dt>Ganancia en pesos</dt><dd>{gain == null ? "—" : formatMoney(gain)}</dd></div>
+            {baseline && <div><dt>Costo promedio</dt>
+              <dd>{baseline?.average_cost_micros > 0 ? formatCostMicros(baseline.average_cost_micros) : "Sin compras registradas"}</dd></div>}
+          </dl>
+        </fieldset>}
+        {!variable && <fieldset className="products-block" disabled={busy || stale}>
+          <legend>Compras e inventario</legend>
+          <div className="products-pair">
+            <label>Proveedor habitual
+              <input list={suppliersId} maxLength={150} value={draft.usual_supplier} autoComplete="off"
+                placeholder="Elegí o escribí un proveedor" onChange={(event) => change("usual_supplier", event.target.value)} />
+              <datalist id={suppliersId}>{suppliers.map((name) => <option key={name} value={name} />)}</datalist>
+            </label>
+            {baseline && <div className="products-last-supplier">
+              <span>Último proveedor que lo entregó</span>
+              <output>{receipts == null ? (linkError ? "No se pudo consultar" : "Consultando…")
+                : receipts.length ? receipts[0].supplier : "Sin recepciones"}</output>
+              {receipts?.length > 0 && <small>{receiptDateText(receipts[0].received_on)}</small>}
+            </div>}
+          </div>
+          <div className="products-pair">
             {draft.unit_type === "kg" && <label>PLU de balanza
               <input inputMode="numeric" maxLength={5} value={draft.scale_plu}
                 onChange={(event) => change("scale_plu", event.target.value)} />
             </label>}
             {fields(["stock_min_milli"])}
-          </fieldset>}
-        </div>
-        {receipts?.length > 0 && <section className="product-receipts" aria-labelledby={`${headingId}-receipts`}>
-          <h3 id={`${headingId}-receipts`}>Últimas recepciones</h3>
-          <ul>
-            {receipts.map((receipt, index) => <li key={index}>
-              <span>{receiptDateText(receipt.received_on)} · <strong>{receipt.supplier}</strong></span>
-              <span>{receiptQuantityText(receipt.quantity_milli, receipt.unit_type)}
-                {receipt.effective_cost_micros != null && ` · costo ${formatCostMicros(receipt.effective_cost_micros)}`}</span>
-            </li>)}
-          </ul>
-        </section>}
-        {priceAlert && <p className="web-warning" role="status"><strong>Revisá el precio:</strong> {formatMoney(price)} es {priceAlert} ({formatMoney(baseline.price_cents)}).</p>}
+          </div>
+          {receipts?.length > 0 && <section className="products-receipts" aria-labelledby={`${headingId}-receipts`}>
+            <h3 id={`${headingId}-receipts`}>Últimas recepciones</h3>
+            <ul>
+              {receipts.map((receipt, index) => <li key={index}>
+                <span>{receiptDateText(receipt.received_on)} · <strong>{receipt.supplier}</strong></span>
+                <span>{receiptQuantityText(receipt.quantity_milli, receipt.unit_type)}
+                  {receipt.effective_cost_micros != null && ` · costo ${formatCostMicros(receipt.effective_cost_micros)}`}</span>
+              </li>)}
+            </ul>
+          </section>}
+        </fieldset>}
         {error && <p className="web-error" role="alert">{error}</p>}
         {stale && !conflict && <button type="button" className="web-quiet" disabled={checking}
           onClick={reviewLatest}>{checking ? "Consultando…" : "Revisar versión actual"}</button>}
-        {conflict && <section className="web-warning" aria-label="Cambios desde que abriste la ficha">
+        {conflict && <section className="web-warning products-conflict" aria-label="Cambios desde que abriste la ficha">
           <strong>Cambios desde que abriste la ficha</strong>
           {updatedFields.length ? <ul>
             {updatedFields.map((key) => <li key={key}>{fieldLabels[key]} · Actual: {displayedValue(key, current[key])}
@@ -306,12 +311,13 @@ function ProductEditor({ client, product, initialBarcode, initialFields, categor
             <button type="button" className="web-quiet" onClick={() => rebaseDraft(true)}>Conservar mis cambios</button>
           </div>
         </section>}
-        <div className="web-manage-actions">
-          {baseline && !variable && <button type="button" className="web-quiet" disabled={busy || !(baseline.price_cents > 0) || labelOutdated}
+        <div className="products-actions">
+          {priceAlert && <p className="products-price-alert" role="status"><strong>Revisá el precio:</strong> {formatMoney(price)} es {priceAlert} ({formatMoney(baseline.price_cents)}).</p>}
+          {baseline && !variable && <button type="button" className="products-link" disabled={busy || !(baseline.price_cents > 0) || labelOutdated}
             title={labelOutdated ? "Guardá los cambios antes de imprimir la etiqueta." : undefined}
             onClick={() => setLabel(true)}>Imprimir etiqueta</button>}
           <button type="button" className="web-quiet" onClick={onClose} disabled={busy}>Cancelar</button>
-          <button className="web-primary" disabled={busy || stale}>{busy ? "Guardando…" : "Guardar producto"}</button>
+          <button className="web-primary products-save" disabled={busy || stale}>{busy ? "Guardando…" : "Guardar producto"}</button>
         </div>
       </form>
       {label && <ShelfLabelDialog product={baseline} onClose={() => setLabel(false)} />}
@@ -380,44 +386,53 @@ export function RealProducts({ client, visible, onCreate }) {
 
   return (
     <>
-      <div className="web-page-heading"><h1>Productos</h1>
-        <button type="button" className="web-primary" onClick={onCreate}>Nuevo producto</button>
+      <div className="web-page-heading products-heading"><h1>Productos</h1>
+        <button type="button" className="web-primary products-new" onClick={onCreate}>Nuevo producto</button>
       </div>
-      <div className="web-manage product-layout" data-editing={Boolean(editor)}>
-        <section className="web-card product-catalog" aria-label="Catálogo real">
-          <div className="web-card-heading">
-            <label>Buscar productos<input type="search" value={query} maxLength={150} disabled={!!editor}
-              placeholder="Nombre, código de barras o proveedor"
-              onChange={(event) => {
-                setQuery(event.target.value);
-                setResult(null);
-                setOffset(0);
-                setError("");
-              }} /></label>
-            <button type="button" className="web-quiet" disabled={!!editor} onClick={() => loadPage(offset)}>Actualizar</button>
+      <div className="web-manage product-layout products-layout" data-editing={Boolean(editor)}>
+        <section className="product-catalog products-catalog" aria-label="Catálogo real">
+          <div className="products-search-row">
+            <label className="products-search"><span className="products-hidden-label">Buscar productos</span>
+              <MagnifyingGlass size={24} weight="bold" aria-hidden="true" />
+              <input type="search" value={query} maxLength={150} disabled={!!editor}
+                placeholder="Nombre, código de barras o proveedor"
+                onChange={(event) => {
+                  setQuery(event.target.value);
+                  setResult(null);
+                  setOffset(0);
+                  setError("");
+                }} /></label>
+            <button type="button" className="products-link" disabled={!!editor} onClick={() => loadPage(offset)}>Actualizar</button>
           </div>
           {notice && <p className="web-success" role="status">{notice}</p>}
           {error ? <p className="web-error" role="alert">{error}</p>
             : !result ? <p className="web-muted" role="status">Cargando…</p>
             : !result.products.length ? <p className="web-muted">Sin resultados.</p>
-            : <ul className="web-products">
+            : <ul className="products-shelf">
               {result.products.map((product) => (
                 <li key={product.id}>
-                  <button type="button" disabled={!!editor} aria-current={editor?.id === product.id ? "true" : undefined} onClick={() => {
-                    setNotice("");
-                    setEditor(product);
-                  }}>
-                    <span><strong>{product.name}</strong>
-                      <small>{product.active ? "Activo" : "Inactivo"}{product.usual_supplier && ` · ${product.usual_supplier}`}</small></span>
-                    <span className="web-product-price">
+                  <button type="button" className="products-tag" data-inactive={product.active ? undefined : "true"}
+                    disabled={!!editor} aria-current={editor?.id === product.id ? "true" : undefined} onClick={() => {
+                      setNotice("");
+                      setEditor(product);
+                    }}>
+                    <span className="products-tag-body">
+                      <strong>{product.name}</strong>
+                      <small>{[product.category, unitNames[product.unit_type] ?? unitNames.unit].filter(Boolean).join(" · ")}</small>
+                      {product.usual_supplier && <small>{product.usual_supplier}</small>}
+                      <span className="products-status">{product.active ? "Activo" : "Inactivo"}</span>
+                    </span>
+                    <span className="products-tag-price">
                       <strong>{product.unit_type === "variable" ? unitNames.variable
                         : product.price_cents > 0 ? formatMoney(product.price_cents) : "Sin precio"}</strong>
+                      {product.unit_type !== "variable" && product.price_cents > 0
+                        && <small>{product.unit_type === "kg" ? "/kg" : "u."}</small>}
                     </span>
                   </button>
                 </li>
               ))}
             </ul>}
-          {result && (offset > 0 || result.has_more) && <div className="web-manage-actions">
+          {result && (offset > 0 || result.has_more) && <div className="web-manage-actions products-pages">
             <button type="button" className="web-quiet" disabled={!offset || !!editor} onClick={() => loadPage(offset - pageSize)}>Anterior</button>
             <button type="button" className="web-quiet" disabled={!result.has_more || !!editor} onClick={() => loadPage(offset + pageSize)}>Siguiente</button>
           </div>}

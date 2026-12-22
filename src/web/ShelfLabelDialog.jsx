@@ -20,7 +20,7 @@ export function ShelfLabelDialog({ product, onClose }) {
   }
 
   return createPortal(
-    <dialog ref={dialog} className="web-card receipt-print-dialog" aria-labelledby={titleId}
+    <dialog ref={dialog} className="web-card receipt-print-dialog shelf-label-dialog" aria-labelledby={titleId}
       onCancel={(event) => { event.preventDefault(); close(); }}>
       <h2 id={titleId}>Etiqueta de góndola</h2>
       <article className="paper-ticket shelf-label">
