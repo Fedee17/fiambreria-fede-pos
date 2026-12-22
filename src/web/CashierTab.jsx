@@ -48,12 +48,12 @@ export function CashierTab({ client, userId, visible, homeVisible, canManage, on
       simulateFiscalSale={simulateFiscalSale} />;
   }
   return <div className={visible ? "web-cashier-view" : undefined} hidden={!visible && !homeVisible}>
-    {status.taken ? <div className="web-card web-manage-actions" role="status">
+    {status.taken ? <div className="web-notice web-notice-taken" role="status">
       <p>Caja está abierta en otra pestaña.</p>
       <button type="button" className="web-primary" onClick={() => {
         setStatus({ message: "Abriendo Caja…" });
         setSteal((count) => count + 1);
       }}>Usar Caja acá</button>
-    </div> : <p className="web-card" role={status.error ? "alert" : "status"}>{status.error ?? status.message}</p>}
+    </div> : <p className={status.error ? "web-notice web-error" : "web-notice"} role={status.error ? "alert" : "status"}>{status.error ?? status.message}</p>}
   </div>;
 }

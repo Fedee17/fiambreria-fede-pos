@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight } from "@phosphor-icons/react";
+import { ArrowRight, CashRegister, ClockCounterClockwise, Stack } from "@phosphor-icons/react";
 import { ownerName } from "../data/cashierOwners.js";
+import { formatMoney } from "./checkoutModel.js";
 import { saleNumber, saleTime } from "./openSales.js";
 import { SaleHistoryEntry } from "./SaleHistory.jsx";
 import { getRealRestock, getRealSaleHistory } from "./supabase.js";
 import { stockAmount } from "./stockModel.js";
+import "./home.css";
 
 const homeLimit = 5;
 
@@ -53,23 +55,22 @@ function RestockPanel({ client, onOpenStock }) {
 
   const current = response?.offset === offset && response.attempt === attempt ? response : null;
   const data = current?.data;
-  return <section className="web-card" aria-labelledby="home-restock-title">
-    <div className="web-home-card-heading">
-      <h2 id="home-restock-title">Productos a reponer</h2>
-      <button className="web-quiet" type="button" onClick={() => onOpenStock()}>Ver Stock</button>
-    </div>
+  return <section className="web-card web-home-panel" aria-labelledby="home-restock-title">
+    <h2 id="home-restock-title">Productos a reponer
+      {data?.count > 0 && <span className="web-home-count web-home-count-alert">{data.count}</span>}</h2>
     {!current ? <p className="web-muted" role="status">Consultando existencias…</p>
       : current.error ? <>
         <p className="web-error" role="alert">No se pudo consultar la reposición.</p>
         <button type="button" className="web-quiet" onClick={() => setAttempt((value) => value + 1)}>Reintentar</button>
       </> : <>
-        {data.products.length ? <ul className="web-history">{data.products.map((product) => (
+        {data.products.length ? <ul className="web-home-list">{data.products.map((product) => (
           <li key={product.id}>
-            <button className="web-home-sale web-home-stock" type="button" onClick={() => onOpenStock(product.id)}>
-              <span><strong>{product.name}</strong></span>
-              <span><strong>{product.stock_milli <= 0 ? "Sin stock" : stockAmount(product.stock_milli, product.unit_type)}</strong>
+            <button className="web-home-row" type="button" onClick={() => onOpenStock(product.id)}>
+              <span><strong>{product.name}</strong>
                 <small>Mínimo {stockAmount(product.stock_min_milli, product.unit_type)}</small></span>
-              <ArrowRight size={18} aria-hidden="true" />
+              <span className="web-home-shortage">
+                {product.stock_milli <= 0 ? "Sin stock" : stockAmount(product.stock_milli, product.unit_type)}
+              </span>
             </button>
           </li>
         ))}</ul> : <p className="web-muted">{offset ? "Sin más productos."
@@ -78,7 +79,7 @@ function RestockPanel({ client, onOpenStock }) {
         {data.without_stock > 0 && <p className="web-muted">
           {data.without_stock === 1 ? "1 sin existencia cargada." : `${data.without_stock} sin existencia cargada.`}
         </p>}
-        {(offset > 0 || data.count > homeLimit) && <div className="web-manage-actions">
+        {(offset > 0 || data.count > homeLimit) && <div className="web-home-pager">
           <button type="button" className="web-quiet" disabled={!offset} onClick={() => setOffset(offset - homeLimit)}>Anterior</button>
           <button type="button" className="web-quiet" disabled={offset + homeLimit >= data.count}
             onClick={() => setOffset(offset + homeLimit)}>Siguiente</button>
@@ -88,7 +89,7 @@ function RestockPanel({ client, onOpenStock }) {
 }
 
 export function Home({
-  client, drafts, activeId, salesError, checkoutPending, canManage,
+  client, drafts, activeId, totalFor, salesError, checkoutPending, canManage,
   onResume, onOpenCashier, onOpenHistory, onOpenStock,
 }) {
   const heading = useRef(null);
@@ -97,39 +98,51 @@ export function Home({
 
   return (
     <div className="web-home">
-      <div className="web-page-heading">
-        <h1 ref={heading} tabIndex={-1}>Inicio</h1>
-        <button className="web-primary" type="button" onClick={onOpenCashier}>Ir a Caja</button>
-      </div>
+      <h1 ref={heading} tabIndex={-1}>Inicio</h1>
+      <nav className="web-home-shortcuts" aria-label="Accesos rápidos">
+        <button className="web-home-shortcut web-home-shortcut-main" type="button" onClick={onOpenCashier}>
+          <CashRegister size={34} aria-hidden="true" /><strong>Ir a Caja</strong><ArrowRight size={26} aria-hidden="true" />
+        </button>
+        <button className="web-home-shortcut" type="button" onClick={onOpenHistory}>
+          <ClockCounterClockwise size={28} aria-hidden="true" /><strong>Historial de ventas</strong>
+        </button>
+        {canManage && <button className="web-home-shortcut" type="button" onClick={() => onOpenStock()}>
+          <Stack size={28} aria-hidden="true" /><strong>Stock</strong>
+        </button>}
+      </nav>
       <div className="web-home-grid">
-        <section className="web-card" aria-labelledby="home-drafts-title">
-          <h2 id="home-drafts-title">Ventas abiertas</h2>
+        <section className="web-card web-home-panel" aria-labelledby="home-drafts-title">
+          <h2 id="home-drafts-title">Ventas abiertas
+            {!salesError && drafts.length > 0 && <span className="web-home-count">{drafts.length}</span>}</h2>
           {salesError ? <p className="web-error" role="alert">No se pudieron recuperar los borradores en este navegador.</p>
             : <>
               {checkoutPending && <p className="web-warning">Hay un cobro pendiente de verificar en Caja.</p>}
               {!drafts.length && <p className="web-muted">Sin ventas abiertas.</p>}
-              <ul className="web-history web-home-drafts">
-                {drafts.map((draft) => (
-                  <li key={draft.id}>
-                    <button type="button" className="web-home-sale"
-                      aria-label={`Retomar venta ${saleNumber(draft)}`} onClick={() => onResume(draft.id)}>
-                      <span>
-                        <strong>{saleNumber(draft)}{draft.id === activeId && <span className="web-home-current">Actual</span>}</strong>
-                        <small>{ownerName(draft.ownerSlot)}{saleTime(draft) && ` · ${saleTime(draft)}`}</small>
-                      </span>
-                      <ArrowRight size={18} aria-hidden="true" />
-                    </button>
-                  </li>
-                ))}
+              <ul className="web-home-tags">
+                {drafts.map((draft) => {
+                  const total = totalFor(draft);
+                  return (
+                    <li key={draft.id}>
+                      <button type="button" className="web-home-tag"
+                        aria-label={`Retomar venta ${saleNumber(draft)}`} onClick={() => onResume(draft.id)}>
+                        <span className="web-home-tag-body">
+                          <strong>{saleNumber(draft)}{draft.id === activeId && <span className="web-home-current">Actual</span>}</strong>
+                          <small>{ownerName(draft.ownerSlot)}{saleTime(draft) && ` · ${saleTime(draft)}`}</small>
+                        </span>
+                        <span className="web-home-tag-price">
+                          {total == null ? "—" : formatMoney(total)}
+                          <ArrowRight size={18} aria-hidden="true" />
+                        </span>
+                      </button>
+                    </li>
+                  );
+                })}
               </ul>
             </>}
         </section>
         {canManage && <RestockPanel client={client} onOpenStock={onOpenStock} />}
-        <section className="web-card" aria-labelledby="home-recent-title">
-          <div className="web-home-card-heading">
-            <h2 id="home-recent-title">Ventas recientes</h2>
-            <button className="web-quiet" type="button" onClick={onOpenHistory}>Ver historial</button>
-          </div>
+        <section className="web-card web-home-panel web-home-recent" aria-labelledby="home-recent-title">
+          <h2 id="home-recent-title">Ventas recientes</h2>
           <HomeList {...recentSales} emptyMessage="Todavía no hay ventas registradas."
             errorMessage="No se pudieron consultar las ventas recientes.">
             {(sales) => sales.map((sale) => <li key={sale.id}><SaleHistoryEntry sale={sale} /></li>)}

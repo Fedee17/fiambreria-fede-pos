@@ -514,7 +514,7 @@ export function Cashier({ client, keys, signal, visible, homeVisible, canManage,
           onSimulateInvoice={!realCatalog && simulateFiscalSale ? (fiscalType) => submitPayment({ fiscalType }) : undefined} />
       </div>}
     </div>
-    {homeVisible && <Home client={client} drafts={openDrafts} activeId={sales.active.id}
+    {homeVisible && <Home client={client} drafts={openDrafts} activeId={sales.active.id} totalFor={draftTotal}
       salesError={sales.error} checkoutPending={!!checkout.pending} canManage={canManage}
       onResume={resumeFromHome} onOpenCashier={openCashier} onOpenHistory={() => setHistoryOpen(true)}
       onOpenStock={onOpenStock} />}
