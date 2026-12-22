@@ -4,12 +4,12 @@ import "@fontsource/schibsted-grotesk/400.css";
 import "@fontsource/schibsted-grotesk/600.css";
 import "@fontsource/schibsted-grotesk/700.css";
 import "@fontsource/schibsted-grotesk/900.css";
-import { WebApp } from "./WebApp.jsx";
-import { takeDriveCallback } from "./driveConnection.js";
-import { connectSupabase } from "./supabase.js";
 import "./web.css";
 import "./cashier.css";
 import "./payment.css";
+import { WebApp } from "./WebApp.jsx";
+import { takeDriveCallback } from "./driveConnection.js";
+import { connectSupabase } from "./supabase.js";
 
 const driveCallback = takeDriveCallback(window);
 const driveEnabled = import.meta.env.VITE_POS_DRIVE_BACKUP === "1";

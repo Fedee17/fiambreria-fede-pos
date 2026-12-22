@@ -203,4 +203,4 @@ input[aria-invalid="true"] { border-color: var(--danger); }
   .web-header-inner, .web-main { width: calc(100% - 1.25rem); }
   .web-main-cashier { width: 100%; }
 }
-.web-badge { display: inline-block; margin-left: .5rem; padding: 0 .4rem; border: 1px solid var(--warning-line); border-radius: .25rem; background: var(--warning-paper); color: var(--warning-ink); font-size: .75rem; font-weight: 600; vertical-align: middle; }
+.web-badge { display: inline-block; margin-left: .5rem; padding: .0625rem .5rem; border: 1px solid var(--warning-line); border-radius: 999px; background: var(--warning-paper); color: var(--warning-ink); font-size: .75rem; font-weight: 800; vertical-align: middle; }
