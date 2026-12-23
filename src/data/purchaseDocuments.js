@@ -17,7 +17,9 @@ function onlyDigits(value) {
 }
 
 export function normalizePurchaseDocument(purchase) {
-  const type = getPurchaseDocumentType(purchase.documentTypeCode ?? purchase.docType) ?? getPurchaseDocumentType("invoice_a");
+  const requestedType = purchase.documentTypeCode ?? purchase.docType ?? "invoice_a";
+  const type = getPurchaseDocumentType(requestedType);
+  if (!type) throw new Error("Elegí un tipo de comprobante válido.");
   const externalReference = String(purchase.externalReference ?? purchase.reference ?? "").trim();
   const otherDescription = String(purchase.otherDescription ?? "").trim();
   if (type.fiscal) {
@@ -38,7 +40,12 @@ export function normalizePurchaseDocument(purchase) {
   }
   const reference = type.code === "other" ? otherDescription : externalReference;
   if (!reference) throw new Error(type.code === "other" ? "Describí el comprobante Otro." : "Ingresá una referencia externa.");
-  const normalizedReference = reference.replace(/\s+/g, " ").slice(0, 80);
+  const normalizedReference = reference.replace(/\s+/g, " ");
+  if (normalizedReference.length > 80) {
+    throw new Error(type.code === "other"
+      ? "La descripción del comprobante Otro no puede superar 80 caracteres."
+      : "La referencia externa no puede superar 80 caracteres.");
+  }
   return {
     documentTypeCode: type.code,
     documentTypeLabel: type.code === "other" ? `Otro: ${normalizedReference}` : type.label,

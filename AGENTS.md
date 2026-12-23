@@ -37,9 +37,43 @@ Estas decisiones ya existían en el proyecto y deben conservarse:
 - Cuando el usuario confirme una preferencia o decisión de diseño duradera, registrala en este archivo.
 - Si se implementa a partir de un mockup elegido, tratá ese mockup como fuente de verdad para layout, anatomía de componentes, densidad, espaciado, color, tipografía, contenido visible y jerarquía.
 - Concepto visual seleccionado: opción 1, **“Caja enfocada”**.
-- Conservá una interfaz clara y tranquila, con acentos verde bosque moderados.
+- Conservá una interfaz clara y tranquila, con acentos verde bosque moderados en el escritorio.
+- En el POS web, usá siempre la paleta del logo de Fiambrería Fede. Bordó para acciones y selección, crema para fondos, marrón para texto, dorado para foco y avisos, y oliva para confirmaciones. Reutilizá los colores de `src/web/web.css` y verificá el contraste.
+- En el POS web, usá la referencia externa como guía de organización, incluida Caja. Para el rediseño de Caja, acercá catálogo, pedido y cobro, con las ventas recientes accesibles desde la misma pantalla. Construí una identidad visual propia con la paleta del logo. El relevamiento está en `docs/WEB_POS.md`.
+- La Caja web tiene el título y los dueños en píldoras arriba, el buscador grande con borde bordó, debajo el carrito (como en Cobrando) y a la derecha un panel bordó a toda la altura con el número de venta, el «Detalle de la venta» para leer, el total grande, Cobrar en dorado y «F2 · Guardar y abrir otra venta». Las ventas abiertas van en píldoras al pie. No se muestra ninguna lista ni tarjetas de productos fuera de los resultados del buscador.
+- El POS web conserva la identidad «Góndola» (paleta del logo, letra Schibsted Grotesk, riel oscuro con el módulo activo en dorado) con una interfaz limpia, pensada para trabajar rápido en el mostrador. El color es una señal: el bordó marca la única acción principal de la pantalla y lo que necesita atención; el dorado, lo activo. Los productos y registros se muestran en listas compactas, con el precio como texto y sin franjas, insignias ni recuadros repetidos. Lo normal no se rotula, solo la excepción. El peso 900 queda para el total a cobrar. Cada pantalla guarda sus estilos en su propio archivo CSS; `web.css` tiene los tokens y lo compartido.
+- En el POS web, ubicá el encabezado de navegación a la izquierda en pantallas amplias y arriba en ventanas angostas. Conservá su posición al cambiar de módulo.
+- Mostrá el logo original de Fiambrería Fede en el encabezado del POS web, incluida la pantalla de inicio de sesión.
+- Conservá la operación de Caja de la app propia, con escaneo directo, cambio de dueño y de ticket, ventas abiertas, atajos y guardado. Adaptá la distribución en pantallas chicas y mostrá datos de la sesión activa.
 - La pantalla principal de cobro debe priorizar búsqueda/escaneo, ticket activo, total, cobro y recuperación rápida de ventas abiertas.
-- Los dueños comparten una sola PC con Windows 11. Cambiar de dueño o de venta abierta debe requerir un solo clic, sin PIN ni autenticación adicional.
+- En el modal de cobro web, mostrá el total una sola vez. En efectivo simple, precargá el importe exacto y alineá el dinero recibido editable con el vuelto.
+- En la Caja web, el lector debe cargar productos al ticket sin exigir foco en el buscador. La venta actual se identifica por su número y no incluye un campo de referencia.
+- En la Caja web, el buscador despliega el catálogo al hacer clic, entrar con Tab o escribir, y filtra mientras se escribe. Cuando el sistema devuelve el cursor al buscador (por ejemplo, después de cobrar), el catálogo no se despliega solo. El desplegable se cierra al elegir un producto, pulsar Escape o salir del buscador, sin mover el ticket.
+- En Productos web, Rubro se elige de un desplegable con opciones iniciales y rubros del catálogo. El código interno lo asigna el sistema (el próximo número libre) y no se muestra en pantalla, porque el negocio no lo usa. Un producto nuevo queda activo por defecto y, al guardarlo, se vuelve a la lista sin aviso intermedio. En el piloto, la base identifica los productos de prueba por separado.
+- En Productos web, los artículos por kilo pueden tener un PLU de balanza opcional y único. El PLU se guarda con cinco dígitos y se edita de forma independiente del código interno.
+- En Productos web, la Unidad de venta (junto al nombre) ofrece Por unidad, Por kilo e Importe variable. Un artículo de Importe variable no tiene precio, costo ni stock; activo, aparece en Caja real.
+- Los dueños comparten una sola PC con Windows 11. En la app y en Caja web comparten una sesión de Caja. Cambiar de dueño o de venta abierta debe requerir un solo clic, sin PIN ni autenticación adicional.
+- En la Caja web, los tres dueños pueden ingresar el monto de un artículo configurado como Importe variable. Cada ingreso crea un renglón independiente y no genera un movimiento de stock.
+- En el POS web, la interfaz es sencilla y sin fricción: sin textos explicativos salvo que sean imprescindibles (errores y estados vacíos breves), sin confirmaciones ni pasos que el sistema pueda resolver solo. Si un dato se deduce, se completa automáticamente.
+- En el modal de cobro web, el medio de pago por defecto es Efectivo con el importe exacto: F4 y Enter cobran. Los demás medios y el pago combinado quedan a un clic.
+- En Caja web, mientras la facturación electrónica no esté habilitada, «Facturar» se muestra deshabilitado con la marca «Pendiente». Los dos botones siguen visibles.
+- En Caja web, el stock insuficiente se muestra como aviso y no exige confirmación. La base sigue rechazando el cobro si la existencia cambió desde que se mostró el aviso.
+- En Recepción de mercadería web, «Registrar recepción» registra en un solo paso; cada renglón muestra el precio nuevo de Caja mientras se carga. El tipo de comprobante por defecto es Factura. Cada recepción lleva un solo número de comprobante.
+- En Recepción de mercadería web, Enter pasa al campo siguiente y nunca registra la recepción. «Registrar recepción» queda siempre a la vista y F4 la registra desde cualquier campo. En un producto sin stock configurado, la cantidad recibida pasa a ser el stock inicial, sin pedir confirmación; si ya había unidades, se corrige con Recuento.
+- En Caja web, una venta sin productos no se guarda ni se cuenta entre las ventas abiertas. Después de cobrar, el cursor vuelve al buscador.
+- En Caja web, «Ventas abiertas» y la barra de historial quedan al fondo de la ventana en todos los anchos.
+- En Caja web se cobra aunque no haya conexión. Si el servidor no responde en 5 segundos, la venta se cierra igual, se puede imprimir el ticket común (sin número) y queda guardada en esa PC. Se registra sola al volver la conexión, en orden, con la misma solicitud y la hora del cobro.
+- Una venta cobrada sin conexión se registra al precio cobrado aunque el precio haya cambiado, el producto se haya desactivado o el stock quede en negativo. Si la base la rechaza por otro motivo, queda a la vista y nunca se descarta sola.
+- En Caja web, el aviso es «Sin conexión · N ventas por registrar». Mientras haya ventas por registrar no se puede cerrar la sesión. Caja abre sin conexión si ya se usó en ese navegador con la sesión iniciada; los demás módulos necesitan conexión.
+- En Caja web, agregar a mano un fiambre ya cargado suma la nueva pesada en el mismo renglón («0,300+0,250»). Un peso de 20 kg o más se avisa junto a Cobrar, sin bloquear.
+- En Productos y Recepción de mercadería web, un precio o costo tres veces mayor o menor que el anterior se avisa junto al botón de guardar, sin bloquear.
+- En Stock web, cualquier usuario puede ajustar la existencia de un producto que controla stock eligiendo un motivo habitual: Recuento (se ingresa el stock contado), Vencimiento o merma, Rotura, Consumo propio, Devolución a proveedor, Devolución de cliente y Corrección (suma o resta).
+- Si Caja web está abierta en otra pestaña, «Usar Caja acá» la toma con un clic; la otra pestaña se detiene y ofrece el mismo botón.
+- En Caja web, cualquier dueño puede anular una venta entera o por producto desde Historial de ventas, sin límite de tiempo. La mercadería vuelve al stock, la venta queda marcada y deja de sumar, y se guardan dueño, fecha y motivo. Una venta con factura electrónica no se anula así.
+- En Compras web se puede anular una recepción. Se resta el stock que entró, y costo y precio vuelven a los de antes, salvo que después se hayan cambiado a mano o por otra compra.
+- «Tablero» muestra las métricas del negocio a las cuentas con permiso de gestión. Suma lo cobrado sin lo devuelto, en el día de la venta original, y compara con un período del mismo largo. La ganancia es estimada y usa solo los renglones con costo. Priorizá lo que sirve para decidir y conservá una presentación cuidada, con la paleta del logo.
+- En Caja web, el cierre de caja es configurable por comercio en Configuración, con valores por defecto: por turnos o uno por día, caja compartida o una por dueño, movimientos habilitados (retiros, pagos a proveedores, gastos, ingresos), conteo total o por billete y control opcional de los demás medios. Lo que queda en caja pasa a ser el fondo siguiente. Las reglas que varían entre comercios se hacen configurables con un valor por defecto.
+- En Promociones web, las cuentas de gestión crean descuentos por porcentaje, «Llevá N, pagá menos» (2x1, 3x2, 2ª al 50 %) y precio especial desde una cantidad, para productos o rubros, con fechas y días opcionales. Cada renglón de Caja recibe la mejor promoción vigente, una sola. Una venta sin promoción se registra igual que antes. Sin conexión vale el descuento que se cobró. Al anular, se devuelve la parte proporcional. Los combos de productos distintos quedan para más adelante.
 
 ## 3. Stack y arquitectura
 
@@ -97,6 +131,7 @@ No uses números de punto flotante para persistir o calcular dinero crítico.
 - Debe impedir duplicados del mismo comprobante para el mismo proveedor.
 - Un fallo debe hacer rollback completo: no pueden quedar compra, stock, costos o movimientos parciales.
 - El costo promedio se conserva para valuación del stock.
+- En el POS web, el costo promedio lo calcula solamente Recepción de mercadería. Productos lo muestra y no permite editarlo.
 - El precio de venta se forma con el **último costo unitario efectivo de la factura**, no con el costo promedio.
 - Fórmula confirmada:
 
@@ -104,6 +139,8 @@ No uses números de punto flotante para persistir o calcular dinero crítico.
 
 - El descuento del ítem debe formar parte del costo efectivo y distribuirse correctamente sobre la cantidad.
 - Cada ítem debe conservar snapshots suficientes para auditar costo, porcentaje y precio anterior/posterior.
+- En el POS web, el precio de venta se redondea hacia arriba a la centena de pesos, tanto al editarlo en Productos como al calcularlo en Recepción de mercadería.
+- En Recepción de mercadería, una factura y un remito del mismo proveedor pueden compartir número; el mismo tipo y número no puede repetirse.
 - Productos sin control de stock no generan movimientos ni existencia ficticia, aunque pueden actualizar costo y precio si corresponde.
 - No cambies esta política de precios sin una decisión explícita del usuario.
 
@@ -140,7 +177,8 @@ Después de calcular el pago, la elección entre los dos botones de facturación
 ### Botón 2
 
 - Pertenece al usuario y está fuera del alcance normal de Codex.
-- No modificar su callback, comportamiento, texto, destino ni pruebas baseline.
+- En Caja web, el botón 2 se llama «Venta sin factura electrónica». No tiene ninguna conexión con ARCA/AFIP: confirma la venta y da la opción de imprimir un ticket común o no. Ofrece «Confirmar venta sin imprimir» y «Confirmar e imprimir». Ambas opciones confirman la venta con sus pagos y descuentan el stock controlado en la misma transacción. «Confirmar venta sin imprimir» abre una venta nueva. «Confirmar e imprimir» prepara el ticket no fiscal de la venta confirmada y abre el diálogo de impresión del navegador. Cancelar la impresión no revierte ni repite la venta. Ninguna de las dos opciones aparece destacada ni preseleccionada.
+- No modificar su callback, comportamiento, texto, destino ni pruebas baseline en escritorio.
 - Si un cambio compartido pudiera afectarlo, demostrá mediante diff y tests que permanece idéntico.
 - Solo tocarlo cuando el usuario lo pida expresamente.
 
@@ -176,7 +214,7 @@ Reglas concretas:
 - `inventario.xls` es una fuente local potencialmente real y debe permanecer ignorado.
 - `src/data/inventorySeed.js`, si deriva de ese inventario real, también debe permanecer ignorado y no versionarse.
 - Para desarrollo y pruebas usá datos inequívocamente sintéticos.
-- Los códigos de prueba deben comenzar con `TEST-`.
+- Los códigos de los fixtures deben comenzar con `TEST-`. Cuando una prueba de Producto web necesita validar otro código, identificá la ficha con un nombre sintético `TEST-*`.
 - El CUIT sintético autorizado para fixtures es `20-11111111-2`.
 - Nunca migres, limpies o modifiques datos reales para facilitar una prueba.
 - Antes de un commit, revisá staged files y buscá secretos o datos comerciales.
@@ -206,7 +244,7 @@ La dirección visual es simple, sobria y orientada al mostrador.
 
 - Preservá todas las funciones necesarias, pero reducí ruido y densidad.
 - Procurá una sola acción primaria dominante por pantalla.
-- Usá verde principalmente para acción primaria, selección activa y foco.
+- En escritorio, usá verde principalmente para acción primaria, selección activa y foco. En la web, aplicá la paleta del logo.
 - Evitá paneles, bordes y sombras innecesarios.
 - Los errores deben explicar el problema de negocio; nunca mostrar `Error invoking remote method`, stack traces o mensajes IPC al operador.
 - Los estados vacíos deben explicar qué falta y ofrecer la siguiente acción.

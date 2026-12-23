@@ -1,0 +1,29 @@
+/* Ingreso: logo original y dos campos sobre crema. */
+.web-signin-page {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: clamp(1rem, 3vh, 1.75rem);
+  min-height: 100dvh;
+  padding: 1rem;
+  background: var(--canvas);
+}
+.web-signin-brand .web-signin-logo { width: clamp(6.5rem, 26vh, 11.5rem); }
+.web-signin-main { display: grid; justify-items: center; width: min(100%, 22rem); }
+.web-signin { display: grid; gap: 1rem; width: 100%; }
+.web-signin input, .web-signin .web-primary { min-height: 3rem; font-size: 1rem; }
+.web-signin .web-error { margin: 0; }
+
+/* Avisos generales: comprobando sesión, abriendo Caja, Caja en otra pestaña. */
+.web-notice {
+  width: fit-content;
+  max-width: min(100% - 2rem, 34rem);
+  margin: 2rem auto;
+  color: var(--muted);
+  font-size: .9375rem;
+  text-align: center;
+}
+.web-signin-main .web-notice { margin: 0; }
+.web-notice.web-error { color: var(--danger); }
+.web-notice-taken { display: grid; gap: 1rem; justify-items: center; color: var(--ink); }
+.web-notice-taken p { font-size: 1.25rem; font-weight: 700; }

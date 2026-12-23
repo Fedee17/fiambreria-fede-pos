@@ -79,10 +79,18 @@ export function createProductRepository(database) {
     },
     save(product) {
       const at = nowIso();
-      const id = optionalString(product.id) ?? `product-${Date.now()}`;
+      const requestedId = optionalString(product.id);
+      const id = requestedId ?? `product-${Date.now()}`;
+      const existing = requestedId ? getById.get(requestedId) : null;
       const unitType = assertAllowed(product.unitType ?? "unit", ["unit", "kg", "variable"], "product.unitType");
       const controlsStock = unitType !== "variable" && product.controlsStock !== false;
-      const stockMilli = controlsStock ? quantityToMilli(product.stock ?? 0, "product.stock") : null;
+      if (existing?.controls_stock === 1 && !controlsStock && existing.stock_quantity_milli !== 0) {
+        throw new Error("Ajustá el stock a cero antes de desactivar el control de stock.");
+      }
+      const keptStock = existing?.controls_stock === 1 ? existing.stock_quantity_milli : null;
+      const keptImportedStock = existing?.controls_stock === 1 ? existing.imported_stock_quantity_milli : null;
+      const stockMilli = controlsStock ? (keptStock ?? (existing ? 0 : quantityToMilli(product.stock ?? 0, "product.stock"))) : null;
+      const importedStockMilli = controlsStock ? (keptImportedStock ?? (existing ? 0 : quantityToMilli(product.importedStock ?? 0, "product.importedStock"))) : null;
       database.prepare(`
         INSERT INTO products (
           id, internal_code, barcode, name, category, unit_type, sale_price_cents,
@@ -125,7 +133,7 @@ export function createProductRepository(database) {
         gainPercentToBasisPoints(product.gainPercent, "product.gainPercent"),
         optionalString(product.priceAutoUpdatedAt),
         stockMilli,
-        controlsStock ? quantityToMilli(product.importedStock ?? 0, "product.importedStock") : null,
+        importedStockMilli,
         quantityToMilli(product.stockMin, "product.stockMin"),
         booleanToInteger(controlsStock),
         booleanToInteger(product.isGeneric || unitType === "variable"),
@@ -168,6 +176,7 @@ export function createProductRepository(database) {
     },
     deactivate(id) {
       const productId = requireString(id, "product.id");
+      if (!getById.get(productId)) throw new Error("El producto seleccionado ya no existe.");
       const count = historyCount.get(productId, productId, productId).count;
       database.prepare("UPDATE products SET active = 0, updated_at = ? WHERE id = ?").run(nowIso(), productId);
       return { deactivated: true, hadHistory: count > 0 };

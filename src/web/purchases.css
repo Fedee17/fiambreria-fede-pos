@@ -1,0 +1,182 @@
+/* Compras: cargar una factura larga con el teclado. Los renglones son una tabla; el buscador queda
+   pegado arriba y «Registrar recepción» pegado al pie, sin tapar nunca el campo que se carga. */
+.web-purchases { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.5rem; }
+.purchase-form { display: grid; gap: .75rem; }
+.purchase-page .web-error { margin: 0; }
+.purchase-page > .web-success { margin: 0 0 .75rem; }
+
+.purchase-head {
+  display: grid;
+  grid-template-columns: minmax(0, 2.4fr) minmax(0, 1.1fr) minmax(0, 1.1fr) minmax(0, 1.3fr) minmax(0, 1.2fr);
+  gap: .75rem;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.purchase-head > label { align-content: end; }
+.purchase-head b { color: var(--accent); }
+
+/* Buscador: los resultados empujan los renglones, y el pie sigue a la vista. */
+.purchase-search { position: sticky; top: 0; z-index: 3; padding-block: .25rem; background: var(--canvas); }
+.purchase-scan {
+  display: flex;
+  align-items: center;
+  gap: .625rem;
+  padding-inline: .75rem;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--paper);
+  cursor: text;
+}
+.purchase-scan:focus-within { border-color: var(--accent); outline: 3px solid var(--gold); outline-offset: 1px; }
+.purchase-scan svg { flex: none; color: var(--muted); }
+.purchase-scan input:not([type="checkbox"]) { min-height: 3rem; padding: 0; border: 0; outline: 0; background: transparent; font-size: 1rem; }
+.purchase-results {
+  max-height: min(18rem, 34dvh);
+  margin-top: .25rem;
+  scroll-margin-block: 4rem var(--bar-room);
+  overflow: auto;
+  border: 1px solid var(--field-border);
+  border-radius: var(--radius);
+  background: var(--paper);
+}
+.purchase-results > p { margin: 0; padding: .75rem; }
+.purchase-results .web-products { margin: 0; }
+.purchase-results .web-products button { min-height: 2.75rem; padding: .375rem .75rem; }
+.purchase-results .web-products button:focus-visible { outline-offset: -3px; background: var(--accent-soft); }
+.purchase-results .web-products small { margin: 0; }
+
+/* Renglones: una fila por producto. */
+.purchase-lines { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: .9375rem; }
+.purchase-lines thead :is(th, td) { position: sticky; top: 3.5rem; z-index: 1; padding: 0 .25rem .25rem; background: var(--canvas); color: var(--muted); font-size: .8125rem; font-weight: 600; text-align: end; }
+.purchase-lines thead th:first-child { padding-inline-start: 0; text-align: start; }
+.purchase-lines thead th:nth-child(2) { width: 7.5rem; padding-inline-end: 2.25rem; }
+.purchase-lines thead th:nth-child(3) { width: 8rem; }
+.purchase-lines thead th:nth-child(4) { width: 7rem; }
+.purchase-lines thead th:nth-child(5) { width: 6.5rem; }
+.purchase-lines thead th:nth-child(6) { width: 9rem; }
+.purchase-lines thead td { width: 3rem; }
+.purchase-lines tbody tr { border-top: 1px solid var(--line); }
+.purchase-lines tbody :is(th, td) { padding: .1875rem .25rem; vertical-align: middle; }
+.purchase-lines tbody th { padding-inline-start: 0; font-weight: 600; line-height: 1.25; text-align: start; overflow-wrap: anywhere; }
+.purchase-lines small { color: var(--muted); font-weight: 400; }
+.purchase-lines tbody th small { display: block; }
+.purchase-lines input { text-align: end; }
+.purchase-quantity { display: flex; align-items: center; gap: .25rem; }
+.purchase-quantity small { flex: none; width: 1.5rem; }
+.purchase-lines .purchase-price { line-height: 1.25; text-align: end; }
+.purchase-price :is(span, s) { color: var(--muted); }
+.purchase-price s { display: block; font-size: .8125rem; }
+.purchase-price strong { font-weight: 700; }
+.purchase-lines [data-alert] .purchase-price strong { color: var(--danger); }
+.purchase-remove button { display: grid; place-items: center; width: 2.75rem; padding: 0; border: 0; border-radius: var(--radius); color: var(--muted); background: transparent; }
+.purchase-remove button:hover { color: var(--accent); background: var(--accent-soft); }
+
+.purchase-link {
+  min-height: 2.75rem;
+  padding: .25rem;
+  border: 0;
+  color: var(--accent-strong);
+  background: transparent;
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.purchase-link:hover:not(:disabled) { color: var(--accent); }
+
+/* Pie fijo: total, avisos y registro. */
+.purchase-bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: .5rem 1.25rem;
+  padding-block: .625rem;
+  border-top: 1px solid var(--field-border);
+  background: var(--canvas);
+}
+.purchase-bar > :is(.web-warning, .web-error) { flex: 1 0 100%; max-height: 4.5rem; overflow: auto; }
+.purchase-bar .web-warning { display: flex; flex-wrap: wrap; gap: 0 .75rem; padding: .375rem .75rem; }
+.purchase-bar .web-warning ul { display: flex; flex: 1; flex-wrap: wrap; gap: 0 1rem; margin: 0; padding: 0; list-style: none; }
+.purchase-total { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .75rem; margin-inline-end: auto; }
+.purchase-total span { color: var(--muted); font-size: .875rem; }
+.purchase-total strong { font-size: 1.5rem; font-weight: 700; letter-spacing: -.025em; line-height: 1.2; overflow-wrap: anywhere; }
+.purchase-submit { min-width: 16rem; min-height: 3rem; font-size: 1rem; }
+.purchase-submit kbd { margin-inline-end: .375rem; padding: .125rem .375rem; border-radius: .375rem; background: rgb(255 247 232 / 16%); font: 600 .8125rem var(--font); }
+/* El campo activo se desplaza hasta quedar entre el buscador y el pie, que crece con un aviso. */
+.purchase-form { --bar-room: 5.5rem; }
+.purchase-form:has(.purchase-bar > :is(.web-warning, .web-error)) { --bar-room: 10.5rem; }
+.purchase-form:has(.purchase-bar > .web-warning):has(.purchase-bar > .web-error) { --bar-room: 15.5rem; }
+.purchase-form > :is(.purchase-head, .purchase-lines, .web-check) :is(input, select, button) { scroll-margin-block: 6rem var(--bar-room); }
+
+/* Recepciones recientes: una fila por comprobante, con el detalle al abrirla. */
+.purchase-history { margin: .5rem 0 0; padding: 0; list-style: none; }
+.purchase-history > li { border-top: 1px solid var(--line); }
+.purchase-history summary {
+  display: grid;
+  grid-template-columns: 6rem minmax(0, 1fr) minmax(0, 1fr) 12rem;
+  align-items: center;
+  gap: 0 1rem;
+  min-height: 2.75rem;
+  padding: .375rem .25rem;
+  font-size: .9375rem;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.purchase-history summary:hover { background: var(--accent-soft); }
+.purchase-history summary:focus-visible { outline-offset: -3px; }
+.purchase-history summary strong { font-weight: 600; }
+.purchase-history-document { color: var(--muted); }
+.purchase-history-total { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 .75rem; }
+.purchase-history-total b { font-weight: 600; }
+.purchase-history [data-voided] summary { color: var(--muted); }
+.purchase-history [data-voided] summary strong { font-weight: 400; }
+.purchase-history [data-voided] .purchase-history-total > span { text-decoration: line-through; }
+.purchase-history details ul { display: grid; gap: .375rem; margin: 0; padding: .25rem .25rem .5rem 7rem; list-style: none; }
+.purchase-history details li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 0 1rem; font-size: .875rem; overflow-wrap: anywhere; }
+.purchase-history details small { color: var(--muted); }
+.purchase-history details small b { color: var(--ink); font-weight: 600; }
+.purchase-void { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; padding: 0 .25rem .5rem 7rem; }
+.purchase-void .web-error { flex-basis: 100%; }
+
+@container (max-width: 55rem) {
+  .purchase-head { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .purchase-head > .purchase-supplier { grid-column: 1 / -1; }
+  .purchase-lines thead th:nth-child(2) { width: 6.75rem; }
+  .purchase-lines thead th:nth-child(3) { width: 6.5rem; }
+  .purchase-lines thead th:nth-child(4) { width: 5.75rem; }
+  .purchase-lines thead th:nth-child(5) { width: 5.5rem; }
+  .purchase-lines thead th:nth-child(6) { width: 7.5rem; }
+}
+
+/* Celular: el producto arriba, sus cuatro campos en una línea y el precio nuevo debajo. */
+@container (max-width: 40rem) {
+  .purchase-head { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .purchase-lines, .purchase-lines tbody { display: block; }
+  .purchase-lines thead { display: none; }
+  .purchase-lines tbody tr { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .25rem .5rem; align-items: center; padding-block: .375rem .5rem; }
+  .purchase-lines tbody :is(th, td) { padding: 0; }
+  .purchase-lines tbody th { grid-column: 1 / 4; }
+  .purchase-lines td:not(.purchase-remove)::before { content: attr(data-label); color: var(--muted); font-size: .8125rem; }
+  .purchase-lines td.purchase-price { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 .5rem; grid-column: 1 / -1; }
+  .purchase-remove { grid-area: 1 / 4; justify-self: end; }
+  .purchase-quantity small { display: none; }
+  .purchase-lines input:not([type="checkbox"]) { padding-inline: .5rem; }
+  .purchase-total { display: grid; flex: 1; }
+  .purchase-submit { flex: 1 0 100%; min-width: 0; }
+  .purchase-form { --bar-room: 10rem; }
+  .purchase-form:has(.purchase-bar > :is(.web-warning, .web-error)) { --bar-room: 15rem; }
+  .purchase-form:has(.purchase-bar > .web-warning):has(.purchase-bar > .web-error) { --bar-room: 20rem; }
+  .purchase-bar .web-warning ul { flex-basis: 100%; }
+  .purchase-submit kbd { display: none; }
+  .purchase-history summary { grid-template-columns: minmax(0, 1fr) auto; }
+  .purchase-history details li { grid-template-columns: minmax(0, 1fr); }
+  .purchase-history summary > strong { grid-area: 1 / 1; }
+  .purchase-history-total { grid-area: 1 / 2; }
+  .purchase-history details ul, .purchase-void { padding-inline-start: .25rem; }
+}

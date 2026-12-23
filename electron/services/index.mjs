@@ -17,7 +17,7 @@ export function createServices(database, repositories, options = {}) {
     products: createProductService(database, repositories, backupService),
     purchases: createPurchaseService(database, repositories, backupService),
     sales: createSaleService(database, repositories),
-    stock: createStockService(database, repositories),
+    stock: createStockService(database, repositories, backupService),
     system: createSystemService({ database, repositories, migrationService, backupService, supportMode: options.supportMode === true }),
     suppliers: createSupplierService(database, repositories, backupService),
     testDataCleanup: createTestDataCleanupService({ database, backupService }),

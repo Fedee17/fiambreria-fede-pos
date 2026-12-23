@@ -1,0 +1,103 @@
+/* Cobro en la web. PaymentModal es compartido con el escritorio: acá solo se estiliza su versión compacta. */
+.web-payment-layer .modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  padding: .75rem;
+  background: rgb(48 32 21 / .53);
+}
+.web-payment-layer .payment-modal {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  width: min(36rem, 100%);
+  max-height: calc(100dvh - 1.5rem);
+  padding: 1rem 1.5rem 1.5rem;
+  border: 0;
+  border-radius: var(--radius);
+  color: var(--ink);
+  background: var(--paper);
+  overflow: hidden;
+}
+.web-payment-layer .modal-header { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.web-payment-layer .modal-header h2 { font-size: 1.25rem; }
+.web-payment-layer .modal-header h2:focus { outline: none; }
+.web-payment-layer button { border: 1px solid var(--field-border); border-radius: .625rem; background: var(--paper); font-weight: 600; }
+.web-payment-layer button:hover:not(:disabled) { background: var(--accent-soft); }
+.web-payment-layer .icon-button { display: grid; place-items: center; flex: none; width: 2.75rem; margin-right: -.625rem; border-color: transparent; color: var(--muted); }
+
+/* Medios de pago: los cinco en una fila; el combinado, como enlace. */
+.web-payment-layer .quick-payments { display: grid; grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr)); gap: .5rem; }
+.web-payment-layer .quick-payments button { display: grid; place-items: center; align-content: center; gap: .25rem; min-height: 4.25rem; padding: .25rem; font-size: .8125rem; }
+.web-payment-layer .back-link, .web-payment-layer .combined-toggle {
+  justify-self: start;
+  align-self: start;
+  padding: 0;
+  border: 0;
+  color: var(--accent-strong);
+  font-size: .875rem;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.web-payment-layer .back-link:hover, .web-payment-layer .combined-toggle:hover { background: none; }
+
+/* El importe y «Cobrar» quedan a la vista; si falta lugar se desplaza solo el medio. */
+.web-payment-layer .payment-flow { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 1rem; min-height: 0; }
+.web-payment-layer .payment-flow-body { display: grid; gap: .75rem; margin: -.25rem; padding: .25rem; overflow: auto; }
+.web-payment-layer .compact-payment-method { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.web-payment-layer .confirm-payment {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+  border-color: var(--accent);
+  color: var(--on-accent);
+  background: var(--accent);
+  font-weight: 700;
+}
+.web-payment-layer .payment-modal-footer .confirm-payment { width: 100%; min-height: 3.25rem; font-size: 1.0625rem; }
+.web-payment-layer .confirm-payment:hover:not(:disabled) { background: var(--accent-strong); }
+.web-payment-layer .discount-row { color: var(--success-ink); }
+.web-payment-layer .surcharge-row, .web-payment-layer .allocation-warning { color: var(--danger); }
+
+.web-payment-layer .compact-payment-summary { display: grid; gap: .375rem; }
+.web-payment-layer .compact-payment-summary > div { display: flex; align-items: baseline; justify-content: space-between; gap: .5rem; }
+.web-payment-layer .compact-payment-summary dd { font-weight: 600; }
+.web-payment-layer .compact-payment-summary small { display: block; }
+.web-payment-layer .compact-payment-total dt { font-weight: 600; }
+.web-payment-layer .compact-payment-summary .compact-payment-total dd { font-size: 2.25rem; font-weight: 700; letter-spacing: -.03em; line-height: 1.15; }
+
+/* Efectivo: lo recibido se escribe; el vuelto se lee, grande y sin recuadro. */
+.web-payment-layer .amount-input {
+  display: flex;
+  align-items: center;
+  gap: .375rem;
+  padding-inline: .75rem;
+  border: 1px solid var(--field-border);
+  border-radius: .625rem;
+}
+.web-payment-layer .amount-input:focus-within { outline: 3px solid var(--gold); outline-offset: 1px; border-color: var(--accent); }
+.web-payment-layer .amount-input input { padding: 0; border: 0; outline: none; background: transparent; font-size: inherit; font-weight: 700; }
+.web-payment-layer .compact-cash { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.web-payment-layer .compact-cash > * { display: grid; grid-template-rows: auto 1fr; gap: .375rem; font-size: .875rem; font-weight: 600; }
+.web-payment-layer .compact-cash .amount-input { min-height: 3.25rem; font-size: 1.25rem; }
+.web-payment-layer .compact-change { justify-items: end; }
+.web-payment-layer .compact-change output { align-self: center; font-size: 1.5rem; font-weight: 700; letter-spacing: -.02em; }
+
+.web-payment-layer .combined-builder { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .625rem .75rem; }
+
+/* Paso final: facturar o venta sin factura electrónica. Ninguna opción del botón 2 se destaca. */
+.web-payment-layer .fiscal-payment-dialog { max-width: calc(100% - 1.5rem); margin: auto; overflow: auto; }
+.fiscal-payment-dialog::backdrop { background: rgb(48 32 21 / .53); }
+.fiscal-payment-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.fiscal-payment-actions button { display: flex; align-items: center; justify-content: center; gap: .5rem; min-height: 3.25rem; font-size: .9375rem; }
+.web-payment-layer .fiscal-payment-actions button:disabled { opacity: 1; border-color: var(--line); color: var(--muted); background: transparent; }
+.fiscal-payment-actions .web-badge { margin: 0; padding: 0; color: inherit; background: none; font-weight: 400; }
+.fiscal-invoice-draft { display: grid; gap: .75rem; }
+
+@media (max-width: 30rem) {
+  .web-payment-layer .payment-modal { padding-inline: 1rem; }
+  .fiscal-payment-actions { grid-template-columns: 1fr; }
+}

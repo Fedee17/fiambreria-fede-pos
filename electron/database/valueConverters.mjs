@@ -90,6 +90,16 @@ export function lineSubtotalCents(quantityMilli, unitPriceCents) {
   return divideRoundHalfUp(BigInt(quantityMilli) * BigInt(unitPriceCents), QUANTITY_SCALE, "line subtotal");
 }
 
+export function sumSafeIntegers(values, field = "total") {
+  const total = values.reduce((sum, value) => {
+    if (!Number.isSafeInteger(value)) throw new Error(`${field} contiene un importe fuera de rango.`);
+    return sum + BigInt(value);
+  }, 0n);
+  const number = Number(total);
+  if (!Number.isSafeInteger(number)) throw new Error(`${field} está fuera del rango seguro.`);
+  return number;
+}
+
 export function purchaseSubtotalCents(quantityMilli, unitCostMicros, discountCents = 0) {
   const gross = divideRoundHalfUp(BigInt(quantityMilli) * BigInt(unitCostMicros), BigInt(QUANTITY_SCALE) * BigInt(COST_SCALE / MONEY_SCALE), "purchase subtotal");
   return Math.max(0, gross - discountCents);

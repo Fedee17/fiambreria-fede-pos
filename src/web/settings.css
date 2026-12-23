@@ -1,0 +1,21 @@
+/* Configuración y Respaldos: una fila por ajuste, nombre a la izquierda y control a la derecha. */
+.settings-card { max-width: 56rem; padding: 1rem 1.25rem; border: 1px solid var(--line); border-radius: var(--radius); background: var(--paper); }
+.settings-fields { min-width: 0; margin: .5rem 0 0; padding: 0; border: 0; }
+.settings-row { display: grid; grid-template-columns: 12rem minmax(0, 1fr); align-items: center; gap: 0 1.5rem; padding-block: .125rem; border-top: 1px solid var(--line); font-size: .9375rem; }
+.settings-row > span { font-weight: 600; }
+.settings-options { display: flex; flex-wrap: wrap; column-gap: 1.75rem; }
+.settings-option { display: flex; align-items: center; gap: .5rem; min-height: 2.75rem; font-size: inherit; font-weight: 400; cursor: pointer; }
+.settings-option input:is([type="radio"], [type="checkbox"]) { flex: none; width: 1.125rem; height: 1.125rem; min-height: 0; margin: 0; padding: 0; accent-color: var(--ink); }
+.settings-option input:focus-visible { outline-color: var(--focus); outline-offset: 2px; }
+.settings-card .web-error { margin: .75rem 0 0; }
+.settings-saved { margin-top: .75rem; color: var(--success-ink); font-size: .875rem; font-weight: 600; }
+.settings-card form > .web-primary { margin-top: .75rem; }
+
+.backups-card { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem 1.5rem; }
+.backups-card p { margin-top: .25rem; color: var(--muted); font-size: .875rem; }
+.backups-card .backups-error { color: var(--danger); }
+.backups-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+
+@media (max-width: 36rem) {
+  .settings-row { grid-template-columns: minmax(0, 1fr); padding-block: .5rem; }
+}

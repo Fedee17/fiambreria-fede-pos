@@ -13,10 +13,20 @@ import {
   quantityToMilli,
   runInTransaction,
   salePriceCentsFromCostAndGain,
+  sumSafeIntegers,
   weightedAverageMicros,
 } from "../database/valueConverters.mjs";
 
 const DUPLICATE_MESSAGE = "Ya existe una compra de este proveedor con ese comprobante.";
+
+function isValidDocumentDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [year, month, day] = value.split("-").map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
+}
 
 function requireActiveSupplier(repositories, supplierId) {
   if (!String(supplierId ?? "").trim()) throw new Error("Elegí un proveedor existente.");
@@ -27,6 +37,7 @@ function requireActiveSupplier(repositories, supplierId) {
 }
 
 function validateItem(repositories, item, index, purchaseId) {
+  if (!item || typeof item !== "object" || Array.isArray(item)) throw new Error("El ítem de la compra no es válido.");
   const product = repositories.products.getRow(item.productId);
   if (!product) throw new Error("El producto seleccionado no existe.");
   if (product.active !== 1) throw new Error("El producto seleccionado está inactivo.");
@@ -35,16 +46,34 @@ function validateItem(repositories, item, index, purchaseId) {
     quantityMilli = quantityToMilli(item.quantity ?? item.qty, "purchaseItem.quantity");
   } catch (error) {
     if (String(error?.message ?? "").includes("cannot be negative")) throw new Error("La cantidad debe ser mayor que cero.");
-    throw error;
+    throw new Error("Ingresá una cantidad válida.");
   }
   if (!quantityMilli || quantityMilli <= 0) throw new Error("La cantidad debe ser mayor que cero.");
   if (product.unit_type === "unit" && quantityMilli % 1000 !== 0) throw new Error("Los productos por unidad aceptan cantidades enteras.");
   if (Number(item.cost ?? item.unitCost) < 0) throw new Error("El costo no puede ser negativo.");
-  const unitCostMicros = costToMicros(item.cost ?? item.unitCost, "purchaseItem.cost");
-  if (unitCostMicros === null || unitCostMicros < 0) throw new Error("El costo no puede ser negativo.");
-  const discountCents = moneyToCents(item.discount ?? 0, "purchaseItem.discount") ?? 0;
+  let unitCostMicros = null;
+  try {
+    unitCostMicros = costToMicros(item.cost ?? item.unitCost, "purchaseItem.cost");
+  } catch (error) {
+    if (String(error?.message ?? "").includes("cannot be negative")) throw new Error("El costo no puede ser negativo.");
+    throw new Error("Ingresá un costo válido.");
+  }
+  if (unitCostMicros === null) throw new Error("Ingresá un costo válido.");
+  if (unitCostMicros < 0) throw new Error("El costo no puede ser negativo.");
+  let discountCents = 0;
+  try {
+    discountCents = moneyToCents(item.discount ?? 0, "purchaseItem.discount") ?? 0;
+  } catch (error) {
+    if (String(error?.message ?? "").includes("cannot be negative")) throw new Error("El descuento no puede ser negativo.");
+    throw new Error("Ingresá un descuento válido.");
+  }
   if (discountCents < 0) throw new Error("El descuento no puede ser negativo.");
-  const grossCents = purchaseSubtotalCents(quantityMilli, unitCostMicros, 0);
+  let grossCents;
+  try {
+    grossCents = purchaseSubtotalCents(quantityMilli, unitCostMicros, 0);
+  } catch {
+    throw new Error("El subtotal del ítem está fuera del rango permitido.");
+  }
   if (discountCents > grossCents) throw new Error("El descuento no puede superar el subtotal del ítem.");
   const subtotalCents = grossCents - discountCents;
   const controlsStock = product.controls_stock === 1;
@@ -56,14 +85,22 @@ function validateItem(repositories, item, index, purchaseId) {
   const averageCostAfterMicros = controlsStock
     ? weightedAverageMicros(stockBeforeMilli, averageCostBeforeMicros, quantityMilli, costForAverageMicros)
     : product.average_cost_micros;
-  const gainPercentBasisPoints = priceManaged
-    ? gainPercentToBasisPoints(item.gainPercent ?? item.gain_percent ?? (product.gain_percent_basis_points == null ? null : product.gain_percent_basis_points / 100), "purchaseItem.gainPercent")
-    : null;
+  let gainPercentBasisPoints = null;
+  if (priceManaged) {
+    try {
+      gainPercentBasisPoints = gainPercentToBasisPoints(item.gainPercent ?? item.gain_percent ?? (product.gain_percent_basis_points == null ? null : product.gain_percent_basis_points / 100), "purchaseItem.gainPercent");
+    } catch (error) {
+      if (String(error?.message ?? "").includes("cannot be negative")) throw new Error("La ganancia sobre costo no puede ser negativa.");
+      throw new Error("Ingresá una ganancia sobre costo válida.");
+    }
+  }
   if (priceManaged && gainPercentBasisPoints === null) throw new Error("Completá Ganancia sobre costo (%) para cada producto.");
   const salePriceBeforeCents = priceManaged ? product.sale_price_cents : null;
   const salePriceAfterCents = priceManaged ? salePriceCentsFromCostAndGain(costForAverageMicros, gainPercentBasisPoints) : null;
+  const id = String(item.id ?? `${purchaseId}-item-${index + 1}`).trim();
+  if (!id) throw new Error("Falta el identificador de un ítem de la compra.");
   return {
-    id: item.id ?? `${purchaseId}-item-${index + 1}`,
+    id,
     product,
     productId: product.id,
     internalCode: product.internal_code,
@@ -87,7 +124,7 @@ function validateItem(repositories, item, index, purchaseId) {
     stockAfterMilli,
     averageCostBeforeMicros,
     averageCostAfterMicros,
-    stockMovementId: controlsStock ? `${purchaseId}-stock-${item.id ?? index + 1}` : null,
+    stockMovementId: controlsStock ? `${purchaseId}-stock-${id}` : null,
     controlsStock,
     priceManaged,
   };
@@ -97,17 +134,44 @@ export function createPurchaseService(database, repositories, backupService) {
   function preparePurchase(purchase) {
     if (!purchase || typeof purchase !== "object") throw new Error("La compra no es válida.");
     const id = String(purchase.id ?? `purchase-${randomUUID()}`).trim();
+    if (!id) throw new Error("Falta el identificador de la compra.");
     const idempotencyKey = String(purchase.idempotencyKey ?? purchase.idempotency_key ?? "").trim();
     if (!idempotencyKey) throw new Error("Falta la clave de idempotencia de la compra.");
     const supplier = requireActiveSupplier(repositories, purchase.supplierId);
     const document = normalizePurchaseDocument(purchase);
     const documentDate = String(purchase.documentDate ?? purchase.date ?? "").trim();
     if (!documentDate) throw new Error("Ingresá la fecha del comprobante.");
+    if (!isValidDocumentDate(documentDate)) throw new Error("Ingresá una fecha de comprobante válida con formato AAAA-MM-DD.");
     const items = Array.isArray(purchase.items) ? purchase.items : [];
     if (!items.length) throw new Error("Agregá al menos un producto.");
+    if (items.length > 500) throw new Error("La compra supera el máximo de 500 ítems.");
+    if (items.some((item) => !item || typeof item !== "object" || Array.isArray(item))) throw new Error("El ítem de la compra no es válido.");
+    const productIds = items.map((item) => String(item?.productId ?? "").trim());
+    if (new Set(productIds).size !== productIds.length) throw new Error("Unificá las líneas repetidas del mismo producto antes de confirmar.");
     const preparedItems = items.map((item, index) => validateItem(repositories, item, index, id));
-    const totalCents = preparedItems.reduce((sum, item) => sum + item.subtotalCents, 0);
+    const itemIds = preparedItems.map((item) => item.id);
+    if (new Set(itemIds).size !== itemIds.length) throw new Error("Hay ítems repetidos en la compra. Volvé a agregarlos antes de confirmar.");
+    const totalCents = sumSafeIntegers(preparedItems.map((item) => item.subtotalCents), "El total de la compra");
     if (totalCents < 0) throw new Error("El total no puede ser negativo.");
+    if (purchase.total != null && purchase.total !== "") {
+      let suppliedTotalCents;
+      try {
+        suppliedTotalCents = moneyToCents(purchase.total, "purchase.total");
+      } catch {
+        throw new Error("El total calculado de la compra no es válido.");
+      }
+      if (suppliedTotalCents !== totalCents) throw new Error("El total calculado de la compra no coincide con sus ítems.");
+    }
+    if (purchase.declaredTotal != null && String(purchase.declaredTotal).trim() !== "") {
+      if (String(purchase.declaredTotal).trim().startsWith("-")) throw new Error("El total declarado no puede ser negativo.");
+      let declaredTotalCents;
+      try {
+        declaredTotalCents = moneyToCents(purchase.declaredTotal, "purchase.declaredTotal");
+      } catch {
+        throw new Error("Ingresá un total declarado válido.");
+      }
+      if (declaredTotalCents !== totalCents) throw new Error("El total de los ítems no coincide con el total declarado del comprobante.");
+    }
     const owner = purchase.ownerName || purchase.owner ? repositories.owners.ensureByName(purchase.ownerName ?? purchase.owner) : null;
     return {
       id,
@@ -141,6 +205,8 @@ export function createPurchaseService(database, repositories, backupService) {
     const existing = repositories.purchases.getByIdempotencyKey(purchase?.idempotencyKey);
     if (existing) return { duplicate: true, purchase: repositories.purchases.getComplete(existing.id) };
     const prepared = preparePurchase(purchase);
+    const existingId = repositories.purchases.get(prepared.id);
+    if (existingId?.status === "confirmed") throw new Error("La compra ya fue confirmada.");
     const duplicate = repositories.purchases.findDuplicate({
       supplierId: prepared.supplier.id,
       documentTypeCode: prepared.document.documentTypeCode,

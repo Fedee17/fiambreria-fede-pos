@@ -1,0 +1,72 @@
+/* Inicio: lo que requiere una acción a la izquierda y las últimas ventas a la derecha, en filas clicables. */
+.web-home { display: grid; gap: 1.25rem 1.5rem; align-items: start; }
+/* El menú ya marca «Inicio»: el título queda para lectores de pantalla. */
+.web-home h1 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.web-home-column { display: grid; gap: 1.25rem; min-width: 0; }
+.web-home-column section { min-width: 0; }
+.web-home-column p { margin: 0; }
+.web-home h2, .web-home-column > p { min-height: 2.75rem; align-content: center; }
+.web-home header { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.web-home-count { margin-inline-start: .25rem; color: var(--muted); font-weight: 400; }
+.web-home-link {
+  padding: 0;
+  border: 0;
+  color: var(--accent);
+  background: transparent;
+  font-size: .875rem;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.web-home-pending { width: 100%; font-weight: 600; text-align: start; }
+.web-home-error { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; }
+
+.web-home-list {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--paper);
+  list-style: none;
+}
+.web-home-list li + li { border-top: 1px solid var(--line); }
+.web-home-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: .375rem .875rem;
+  border: 0;
+  background: transparent;
+  font-size: .9375rem;
+  text-align: start;
+}
+.web-home-row:hover { background: var(--accent-soft); }
+.web-home-row:focus-visible { outline-color: var(--focus); outline-offset: -3px; }
+.web-home-row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.web-home-row small { color: var(--muted); }
+.web-home-row strong { font-weight: 700; }
+.web-home-amount { flex: none; }
+
+.web-home-shortage { display: flex; flex: none; align-items: baseline; gap: .75rem; text-align: end; }
+.web-home-shortage strong { color: var(--accent); }
+.web-home-shortage small { min-width: 6.5rem; }
+.web-home-foot { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.web-home-foot > * { margin-top: .5rem; }
+.web-home-pager { display: flex; gap: .5rem; margin-inline-start: auto; }
+
+.web-home-sale { min-height: 3.25rem; }
+.web-home-items { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.web-home-sale[data-state="void"] .web-home-amount { color: var(--muted); text-decoration: line-through; }
+
+@container (min-width: 50rem) {
+  .web-home:has(> :nth-child(3)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@container (max-width: 30rem) {
+  .web-home-shortage { flex-direction: column; align-items: flex-end; gap: 0; }
+  .web-home-shortage small { min-width: 0; }
+}
