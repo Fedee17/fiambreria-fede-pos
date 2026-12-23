@@ -17,7 +17,10 @@ export function cashierFiles(bundle) {
     viteMetadata?.importedAssets.forEach((file) => files.add(file));
   };
   visit(entry.fileName);
-  return [...files].filter((file) => !/\.woff2?$/.test(file) || /inter-latin-\d+-normal.*\.woff2$/.test(file)).sort();
+  // Whatever the typeface is: a change of font must not leave Caja without letters offline.
+  const isLatinFont = (file) => /-latin-\d+-normal.*\.woff2$/.test(file);
+  if (![...files].some(isLatinFont)) throw new Error("Falta la letra de Caja para usarla sin conexión.");
+  return [...files].filter((file) => !/\.woff2?$/.test(file) || isLatinFont(file)).sort();
 }
 
 export function cashierOffline() {
